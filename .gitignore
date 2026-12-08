@@ -1,0 +1,45 @@
+# Unity が自動生成するフォルダ（Git に入れない）
+/[Ll]ibrary/
+/[Tt]emp/
+/[Oo]bj/
+/[Bb]uild/
+/[Bb]uilds/
+/[Ll]ogs/
+/[Uu]ser[Ss]ettings/
+/[Mm]emoryCaptures/
+/[Rr]ecordings/
+
+# エディタ・IDE の一時ファイル
+.vs/
+.vscode/
+.idea/
+.gradle/
+*.csproj
+*.unityproj
+*.sln
+*.suo
+*.tmp
+*.user
+*.userprefs
+*.pidb
+*.booproj
+*.svd
+*.pdb
+*.mdb
+*.opendb
+*.VC.db
+*.pidb.meta
+*.pdb.meta
+*.mdb.meta
+sysinfo.txt
+crashlytics-build.properties
+
+# ビルド成果物（ただし docs/ は GitHub Pages 公開用なので入れる）
+*.apk
+*.aab
+*.unitypackage
+*.app
+
+# OS のファイル
+.DS_Store
+Thumbs.db
