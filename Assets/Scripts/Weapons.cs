@@ -222,13 +222,15 @@ public class TargetField : MonoBehaviour
 public class MainCannon : MonoBehaviour
 {
     public const float ShipHitRadius = 3.2f;
-    public float coolRate = 28f;       // 1秒で下がる熱
+    public const float MaxGunEnergy = 100f;
+    public float gunRegen = 14f;       // 射撃エネルギーが1秒で回復する量
+    public float gunRegenDelay = 0.4f; // 撃ち終わってから回復が始まるまで
     public float assistRange = 750f;
     public float aimError;             // CPU の狙いのぶれ（度）
 
     public WeaponSpec weapon = WeaponSpec.Rapid;
-    public float Heat { get; private set; }
-    public bool Overheated { get; private set; }
+    public float GunEnergy { get; private set; } = MaxGunEnergy; // 射撃用エネルギー（ブーストとは別）
+    public bool Overheated { get; private set; }  // 射撃エネルギー切れ（少し回復するまで撃てない）
     public int ShotsFired { get; private set; }   // 音の合図
     public int OverheatCount { get; private set; } // 音の合図
     public int DryFires { get; private set; }      // エネルギー不足で撃てなかった（音の合図）
@@ -246,7 +248,7 @@ public class MainCannon : MonoBehaviour
     HoverShip ship;
     TargetField field;
     List<Racer> racers;
-    float cooldown;
+    float cooldown, gunWait;
     bool side;
 
     const int Pool = 36;
@@ -299,8 +301,10 @@ public class MainCannon : MonoBehaviour
         if (ship == null) return;
         float dt = Time.deltaTime;
 
-        Heat = Mathf.Max(0f, Heat - coolRate * (Overheated ? 0.8f : 1f) * dt);
-        if (Overheated && Heat <= 25f) Overheated = false;
+        // 射撃エネルギーの回復（撃っている間は回復しない）
+        gunWait -= dt;
+        if (gunWait <= 0f) GunEnergy = Mathf.Min(MaxGunEnergy, GunEnergy + gunRegen * dt);
+        if (Overheated && GunEnergy >= 30f) Overheated = false;
 
         FindLock();
 
@@ -308,11 +312,12 @@ public class MainCannon : MonoBehaviour
         if (ship.input.fire && ship.controlEnabled && !Overheated && cooldown <= 0f)
         {
             cooldown = weapon.interval;
-            if (ship.UseEnergy(weapon.energy))
+            if (GunEnergy >= weapon.energy)
             {
+                GunEnergy -= weapon.energy;
+                gunWait = gunRegenDelay;
                 Fire();
-                Heat += weapon.heat;
-                if (Heat >= 100f) { Heat = 100f; Overheated = true; OverheatCount++; }
+                if (GunEnergy < weapon.energy) { Overheated = true; OverheatCount++; }
             }
             else DryFires++;
         }

@@ -15,8 +15,7 @@ public class WeaponSpec
     public string name;
     public float interval;     // 連射の間隔（秒）
     public float damage;       // 1発の威力（的の耐久は3）
-    public float energy;       // 1発で使うエネルギー
-    public float heat;         // 1発でたまる熱（100でオーバーヒート）
+    public float energy;       // 1発で使う射撃エネルギー（射撃用ゲージ100、ブーストとは別）
     public float bulletSpeed;
     public float assistCone;   // 照準補正の角度（度）
     public float bulletSize;
@@ -24,12 +23,12 @@ public class WeaponSpec
 
     public static readonly WeaponSpec Rapid = new WeaponSpec
     {
-        name = "RAPID", interval = 0.1f, damage = 1f, energy = 1.2f, heat = 6.5f,
+        name = "RAPID", interval = 0.1f, damage = 1f, energy = 3.5f,
         bulletSpeed = 520f, assistCone = 11f, bulletSize = 1f, material = "GlowYellow",
     };
     public static readonly WeaponSpec Heavy = new WeaponSpec
     {
-        name = "HEAVY", interval = 0.24f, damage = 2.6f, energy = 2.6f, heat = 13f,
+        name = "HEAVY", interval = 0.24f, damage = 2.6f, energy = 8.5f,
         bulletSpeed = 450f, assistCone = 8f, bulletSize = 1.9f, material = "GlowOrange",
     };
     public static WeaponSpec Of(WeaponType t) => t == WeaponType.Heavy ? Heavy : Rapid;

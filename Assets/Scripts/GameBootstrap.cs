@@ -299,8 +299,8 @@ public class GameBootstrap : MonoBehaviour
             float push = (BodyWidth - dist) * 0.5f;
             // 後ろからぶつかった方が少しだけ遅くなる
             bool aBehind = dp > 0f;
-            a.Push(-n.x * push, -n.y * push, aBehind ? 0.985f : 1f);
-            b.Push(n.x * push, n.y * push, aBehind ? 1f : 0.985f);
+            a.Push(-n.x * push, -n.y * push, aBehind ? 1f - 0.3f * dt : 1f);
+            b.Push(n.x * push, n.y * push, aBehind ? 1f : 1f - 0.3f * dt);
         }
     }
 

@@ -18,7 +18,7 @@ public class ChaseCamera : MonoBehaviour
         float dt = Time.deltaTime;
         var track = ship.track;
 
-        float k = 1f - Mathf.Exp(-7f * dt);
+        float k = 1f - Mathf.Exp(-14f * dt); // 機体の横・縦の位置にすばやく付いていく（チューブで一周するときも遅れない）
         camX = Mathf.Lerp(camX, ship.X, k);
         camY = Mathf.Lerp(camY, ship.Y, k);
         camYaw = Mathf.Lerp(camYaw, ship.Yaw, 1f - Mathf.Exp(-4f * dt));

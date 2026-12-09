@@ -31,10 +31,10 @@ public static class Scenery
         {
             var q = new Vector3(R(b.min.x - 900f, b.max.x + 900f), 0f, R(b.min.z - 900f, b.max.z + 900f));
             float d = track.DistanceToTrackXZ(q);
-            if (d < 90f) continue;
+            if (d < 240f) continue;
             float w = R(20f, 60f), dd = R(20f, 60f);
             // コースの近くは低め、遠くは高め
-            float h = d < 250f ? R(20f, 90f) : R(60f, 380f);
+            float h = d < 380f ? R(20f, 60f) : R(60f, 380f);
             var rot = Quaternion.Euler(0f, R(0f, 90f), 0f);
             towers.AddBox(new Vector3(q.x, y + h / 2f, q.z), rot, new Vector3(w, h, dd));
             if (rnd.NextDouble() < 0.35)

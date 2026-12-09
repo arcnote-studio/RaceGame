@@ -47,8 +47,6 @@ public class AIPilot : MonoBehaviour
     float boostTimer, boostCooldown = 2f;
     float burst, fireWait = 1f;
 
-    static Vector2 RightOf(float roll) => new Vector2(Mathf.Cos(roll), Mathf.Sin(roll));
-    static Vector2 UpOf(float roll) => new Vector2(-Mathf.Sin(roll), Mathf.Cos(roll));
 
     void Update()
     {
@@ -67,18 +65,15 @@ public class AIPilot : MonoBehaviour
         float ahead = ship.Progress + ship.Speed * 0.5f;
         Vector2 bd = track.Bounds2D(ahead);
         float tube = Mathf.Max(track.TubeAmount(ahead), track.TubeAmount(ship.Progress));
-        float spread = Mathf.Lerp(0.7f, 0.45f, tube); // チューブでは中央寄りを飛ぶ
+        float spread = Mathf.Lerp(0.5f, 0.45f, tube); // チューブでは中央寄りを飛ぶ
         float tx = laneX * bd.x * spread, ty = laneY * bd.y * spread;
 
-        // --- 通り道に向かうように左右・上下の向きを決める ---
+        // --- 通り道に向かう速さを、スティックの量に直す ---
         Vector2 err = new Vector2(tx - ship.X, ty - ship.Y);
-        Vector2 rc = RightOf(ship.ControlRoll), uc = UpOf(ship.ControlRoll);
+        Vector2 rc = ship.ControlRight, uc = ship.ControlUp;
         float ex = Vector2.Dot(err, rc), ey = Vector2.Dot(err, uc);
-        float sp = Mathf.Max(ship.Speed, 30f);
-        float wantYaw = Mathf.Asin(Mathf.Clamp(ex * 0.9f / sp, -0.3f, 0.3f));
-        float wantPitch = Mathf.Asin(Mathf.Clamp(ey * 0.9f / sp, -0.3f, 0.3f));
-        ship.input.steer = Mathf.Clamp((wantYaw - ship.Yaw) * 6f, -1f, 1f);
-        ship.input.lift = Mathf.Clamp((wantPitch - ship.Pitch) * 6f, -1f, 1f);
+        ship.input.steer = Mathf.Clamp(ex * 1.2f / ship.lateralSpeed, -1f, 1f);
+        ship.input.lift = Mathf.Clamp(ey * 1.2f / ship.verticalSpeed, -1f, 1f);
         ship.input.brake = false;
 
         // --- ブースト（エネルギーに余裕があるとき、ときどき） ---
@@ -94,7 +89,7 @@ public class AIPilot : MonoBehaviour
         // --- 射撃（前に狙える相手がいれば、短く連射） ---
         fireWait -= dt;
         burst -= dt;
-        bool canShoot = gun != null && gun.HasLock && !gun.Overheated && gun.Heat < 75f && ship.Energy > 20f;
+        bool canShoot = gun != null && gun.HasLock && !gun.Overheated && gun.GunEnergy > 25f;
         if (canShoot && burst <= 0f && fireWait <= 0f)
         {
             burst = Random.Range(0.4f, 1.1f);

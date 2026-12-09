@@ -25,15 +25,17 @@ public class RaceHUD : MonoBehaviour
     Texture2D white, circle, ring;
     GUIStyle style;
     float fps = 60f;
+    bool debugInfo;
 
     float Unit => Mathf.Min(Screen.width, Screen.height);
     Vector2 FireCenter => new Vector2(Screen.width - Unit * 0.19f, Unit * 0.21f);
     float FireR => Unit * 0.14f;
-    Vector2 BoostCenter => new Vector2(Screen.width - Unit * 0.47f, Unit * 0.13f);
-    float BoostR => Unit * 0.1f;
-    Vector2 BrakeCenter => new Vector2(Screen.width - Unit * 0.16f, Unit * 0.5f);
-    float BrakeR => Unit * 0.085f;
+    Vector2 BoostCenter => new Vector2(Screen.width - Unit * 0.5f, Unit * 0.15f);
+    float BoostR => Unit * 0.12f;
+    Vector2 BrakeCenter => new Vector2(Screen.width - Unit * 0.17f, Unit * 0.52f);
+    float BrakeR => Unit * 0.11f;
     float StickRange => Unit * 0.15f;
+    const float StickDead = 0.15f;
 
 #if UNITY_WEBGL && !UNITY_EDITOR
     [System.Runtime.InteropServices.DllImport("__Internal")] static extern void RG_InitTouch();
@@ -52,6 +54,7 @@ public class RaceHUD : MonoBehaviour
         Input.simulateMouseWithTouches = false;
 #endif
         white = Texture2D.whiteTexture;
+        debugInfo = Application.absoluteURL.Contains("debug");
         circle = Mats.CircleTexture(false);
         ring = Mats.CircleTexture(true);
     }
@@ -72,8 +75,7 @@ public class RaceHUD : MonoBehaviour
         {
             int id = (int)touchBuf[i * 3];
             var p = new Vector2(touchBuf[i * 3 + 1] * Screen.width, touchBuf[i * 3 + 2] * Screen.height);
-            if (id >= 0) usedTouch = true; // -1 はPCのマウス
-            else id = 999;
+            if (id < 1000000) usedTouch = true; // 1000000 以上はPCのマウス
             curIds.Add(id);
             HandlePointer(id, p, !prevIds.Contains(id), false, ref stickSeen);
         }
@@ -174,7 +176,8 @@ public class RaceHUD : MonoBehaviour
     {
         if (began) taps.Add(new Vector2(p.x, Screen.height - p.y));
         if (game.phase == GameBootstrap.Phase.Select || game.phase == GameBootstrap.Phase.Results) return;
-        if (began && stickId < 0 && p.x < Screen.width * 0.45f)
+        // 画面の左半分はスティック、右半分はボタン（右半分ならどこを押しても、いちばん近いボタンになる）
+        if (began && stickId < 0 && p.x < Screen.width * 0.5f)
         {
             stickId = id;
             stickOrigin = p;
@@ -187,7 +190,10 @@ public class RaceHUD : MonoBehaviour
             Vector2 d = p - stickOrigin;
             // 指が範囲の外まで行ったら基準点も一緒に動かす（すぐ反対に切り返せるように）
             if (d.magnitude > range) { stickOrigin = p - d.normalized * range; d = d.normalized * range; }
-            touchStick = d / range;
+            // 真ん中付近は遊び（指を置いただけで動かないように）
+            Vector2 v = d / range;
+            float mag = v.magnitude;
+            touchStick = mag < StickDead ? Vector2.zero : v * ((mag - StickDead) / ((1f - StickDead) * mag));
             return;
         }
         if (ended) { fingerButton.Remove(id); return; }
@@ -195,12 +201,12 @@ public class RaceHUD : MonoBehaviour
         // 指が触れたときに押したボタンを覚えておき、指が少しずれても離すまで押しっぱなしにする
         if (!fingerButton.TryGetValue(id, out int btn))
         {
-            float df = (p - FireCenter).magnitude / (FireR * 1.6f);
-            float db = (p - BoostCenter).magnitude / (BoostR * 1.7f);
-            float dk = (p - BrakeCenter).magnitude / (BrakeR * 1.4f);
+            if (p.x < Screen.width * 0.5f) return; // 左半分の2本目の指は使わない
+            float df = (p - FireCenter).magnitude / FireR;
+            float db = (p - BoostCenter).magnitude / BoostR;
+            float dk = (p - BrakeCenter).magnitude / BrakeR;
             float m = Mathf.Min(df, Mathf.Min(db, dk));
-            btn = m > 1f ? 0 : (m == df ? 1 : (m == db ? 2 : 3));
-            if (btn == 0) return; // ボタンの外は、触れた位置に近づいても反応させない
+            btn = m == df ? 1 : (m == db ? 2 : 3);
             fingerButton[id] = btn;
         }
         if (btn == 1) touchFire = true;
@@ -420,12 +426,14 @@ public class RaceHUD : MonoBehaviour
                 if (r.isPlayer) continue;
                 Vector3 wp = r.ship.transform.position;
                 float dist = Vector3.Distance(wp, cam.transform.position);
-                if (dist > 1200f) continue;
+                if (dist > 1200f || dist < 35f) continue; // 近くの機体は見えるので目印なし
                 Vector3 sp = cam.WorldToScreenPoint(wp + r.ship.ShipUp * 2.5f);
                 if (sp.z <= 0f) continue;
-                float sz = Mathf.Clamp(u * 3f / Mathf.Max(sp.z, 1f), u * 0.012f, u * 0.03f);
-                Circle(new Vector2(sp.x, sp.y + sz * 1.5f), sz, circle, new Color(r.ship.spec.color.r, r.ship.spec.color.g, r.ship.spec.color.b, 0.9f));
-                Label(new Rect(sp.x - u * 0.1f, H - sp.y - sz * 1.5f - u * 0.065f, u * 0.2f, u * 0.04f), r.position.ToString(), 0.03f, TextAnchor.MiddleCenter, Color.white);
+                // 小さな点と順位の数字を、機体の少し上に出す（機体が隠れないように）
+                float sz = u * 0.007f;
+                float lift = Mathf.Clamp(u * 6f / Mathf.Max(sp.z, 1f), u * 0.02f, u * 0.06f);
+                Circle(new Vector2(sp.x, sp.y + lift), sz, circle, new Color(r.ship.spec.color.r, r.ship.spec.color.g, r.ship.spec.color.b, 0.85f));
+                Label(new Rect(sp.x - u * 0.05f, H - sp.y - lift - sz - u * 0.035f, u * 0.1f, u * 0.03f), r.position.ToString(), 0.022f, TextAnchor.MiddleCenter, new Color(1f, 1f, 1f, 0.8f));
             }
 
             // --- 照準（機体の進む先）とロックオン ---
@@ -442,7 +450,7 @@ public class RaceHUD : MonoBehaviour
                     Vector3 tp = cam.WorldToScreenPoint(gun.LockPos);
                     if (tp.z > 0f)
                     {
-                        float size = Mathf.Clamp(u * 12f / tp.z, u * 0.035f, u * 0.12f);
+                        float size = Mathf.Clamp(u * 8f / tp.z, u * 0.03f, u * 0.07f);
                         float pulse = 1f + Mathf.Sin(Time.time * 12f) * 0.08f;
                         Circle(new Vector2(tp.x, tp.y), size * pulse, ring, new Color(1f, 0.25f, 0.2f, 0.95f));
                         Label(new Rect(tp.x - u * 0.1f, H - tp.y + size, u * 0.2f, u * 0.04f), "LOCK", 0.028f, TextAnchor.MiddleCenter, new Color(1f, 0.35f, 0.3f));
@@ -452,24 +460,24 @@ public class RaceHUD : MonoBehaviour
         }
         if (!racing) return;
 
-        // --- エネルギーと熱（上中央） ---
-        float bw = W * 0.38f, bh = u * 0.035f;
-        var bar = new Rect((W - bw) / 2f, u * 0.05f, bw, bh);
+        // --- ブースト用と射撃用のエネルギー（上中央に2本） ---
+        float bw = W * 0.22f, bh = u * 0.035f, gap = W * 0.02f;
+        var bar = new Rect(W / 2f - gap / 2f - bw, u * 0.06f, bw, bh);
         Fill(new Rect(bar.x - 3, bar.y - 3, bar.width + 6, bar.height + 6), new Color(0, 0, 0, 0.55f));
         float e = ship.Energy / ship.maxEnergy;
         Color ec = ship.Boosting ? new Color(1f, 0.6f, 0.1f) : (e < 0.15f ? new Color(1f, 0.25f, 0.2f) : new Color(0.2f, 0.95f, 1f));
         Fill(new Rect(bar.x, bar.y, bar.width * e, bar.height), ec);
-        Label(new Rect(bar.x, bar.y - u * 0.045f, bar.width, u * 0.04f), "ENERGY", 0.03f, TextAnchor.LowerCenter, new Color(1, 1, 1, 0.85f));
+        Label(new Rect(bar.x, bar.y - u * 0.045f, bar.width, u * 0.04f), "BOOST", 0.03f, TextAnchor.LowerCenter, new Color(0.6f, 0.95f, 1f, 0.9f));
         if (gun != null)
         {
-            var hb = new Rect(bar.x + bar.width * 0.2f, bar.yMax + u * 0.015f, bar.width * 0.6f, u * 0.016f);
-            Fill(new Rect(hb.x - 2, hb.y - 2, hb.width + 4, hb.height + 4), new Color(0, 0, 0, 0.5f));
-            float h = gun.Heat / 100f;
-            Color hc = gun.Overheated ? new Color(1f, 0.2f, 0.15f) : Color.Lerp(new Color(1f, 0.85f, 0.3f), new Color(1f, 0.35f, 0.1f), h);
-            Fill(new Rect(hb.x, hb.y, hb.width * h, hb.height), hc);
+            var gb = new Rect(W / 2f + gap / 2f, bar.y, bw, bh);
+            Fill(new Rect(gb.x - 3, gb.y - 3, gb.width + 6, gb.height + 6), new Color(0, 0, 0, 0.55f));
+            float g = gun.GunEnergy / MainCannon.MaxGunEnergy;
+            Color gc = gun.Overheated ? new Color(1f, 0.25f, 0.2f) : new Color(1f, 0.85f, 0.25f);
+            Fill(new Rect(gb.x, gb.y, gb.width * g, gb.height), gc);
             bool blink = gun.Overheated && Mathf.Repeat(Time.time, 0.4f) < 0.25f;
-            Label(new Rect(hb.x, hb.yMax, hb.width, u * 0.04f), gun.Overheated ? (blink ? "OVERHEAT" : "") : "HEAT", 0.026f, TextAnchor.UpperCenter,
-                gun.Overheated ? new Color(1f, 0.3f, 0.2f) : new Color(1, 1, 1, 0.6f));
+            Label(new Rect(gb.x, gb.y - u * 0.045f, gb.width, u * 0.04f), gun.Overheated ? (blink ? "GUN EMPTY" : "") : "GUN", 0.03f, TextAnchor.LowerCenter,
+                gun.Overheated ? new Color(1f, 0.3f, 0.2f) : new Color(1f, 0.9f, 0.5f, 0.9f));
         }
 
         // --- 速度（右上） ---
@@ -477,6 +485,8 @@ public class RaceHUD : MonoBehaviour
         Label(new Rect(W - u * 0.62f, u * 0.02f, u * 0.45f, u * 0.13f), ship.KmH.ToString("0"), 0.11f, TextAnchor.MiddleRight, sc);
         Label(new Rect(W - u * 0.165f, u * 0.05f, u * 0.15f, u * 0.09f), "km/h", 0.04f, TextAnchor.MiddleLeft, new Color(1, 1, 1, 0.8f));
         Label(new Rect(W - u * 0.3f, u * 0.14f, u * 0.28f, u * 0.04f), "FPS " + fps.ToString("0"), 0.025f, TextAnchor.MiddleRight, new Color(1, 1, 1, 0.45f));
+        if (debugInfo) // 確認用（URL に debug を付けたときだけ）
+            Label(new Rect(W * 0.3f, H * 0.5f, W * 0.4f, u * 0.05f), string.Format("X {0:0} Y {1:0} ROLL {2:0} TUBE {3:0.00} WALL {4} ST {5:0.00},{6:0.00}", ship.X, ship.Y, ship.ControlRoll * Mathf.Rad2Deg, ship.TubeAmount, ship.OnWall, ShipInput.Steer, ShipInput.Lift), 0.03f, TextAnchor.MiddleCenter, Color.green);
         if (ship.slip > 0.6f)
             Label(new Rect(W - u * 0.6f, u * 0.18f, u * 0.58f, u * 0.05f), "SLIPSTREAM", 0.032f, TextAnchor.MiddleRight, new Color(0.5f, 1f, 1f, 0.6f + 0.4f * ship.slip));
 
@@ -539,7 +549,7 @@ public class RaceHUD : MonoBehaviour
             {
                 Label(new Rect(0, H - u * 0.22f, W * 0.45f, u * 0.1f), "DRAG TO FLY", 0.04f, TextAnchor.MiddleCenter, new Color(1, 1, 1, 0.35f));
             }
-            bool canFire = gun != null && !gun.Overheated && ship.Energy >= gun.shotEnergy;
+            bool canFire = gun != null && !gun.Overheated && gun.GunEnergy >= gun.shotEnergy;
             Button(FireCenter, FireR, "FIRE", new Color(1f, 0.85f, 0.2f), ShipInput.Fire, canFire, 0.045f);
             Button(BoostCenter, BoostR, "BOOST", new Color(1f, 0.55f, 0.1f), ShipInput.Boost && ship.Boosting, ship.Energy > 1f || ship.Boosting, 0.034f);
             if (ship.BoostDenied && Mathf.Repeat(Time.time, 0.4f) < 0.25f)

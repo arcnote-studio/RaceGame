@@ -7,13 +7,13 @@ using UnityEngine;
 // で表す。飛べる空間の断面は楕円で、チューブ区間では円（筒の中）、開けた区間では横長になる。
 public class Track : MonoBehaviour
 {
-    public const float GroundY = -40f; // 地面の高さ
+    public const float GroundY = -110f; // 地面の高さ
 
     // 飛べる範囲（楕円の半径）
-    public const float OpenHalfW = 85f, OpenHalfH = 38f; // 開けた区間
+    public const float OpenHalfW = 170f, OpenHalfH = 95f; // 開けた区間
     public const float TubeR = 49f;                      // チューブ区間（見た目の筒はこれより少し大きい）
     const float TubeVisualR = 50f;
-    const float Blend = 140f;                            // 区間の切り替わりの長さ
+    const float Blend = 400f;                            // 区間の切り替わりの長さ
     const float Funnel = 50f;                            // 入口の何m手前で筒の大きさになるか
 
     public float Length { get; private set; }
@@ -205,6 +205,24 @@ public class Track : MonoBehaviour
         return new Vector2(Mathf.Lerp(OpenHalfW, TubeR, t), Mathf.Lerp(OpenHalfH, TubeR, t));
     }
 
+    // 飛べる範囲の形。開けた区間はほぼ四角（角の丸い長方形）、チューブは円。
+    // 返す値が大きいほど四角に近い（2なら楕円）
+    public float BoundsPower(float s) => Mathf.Lerp(8f, 2f, TubeAmount(s));
+
+    // 位置 (x, y) が範囲のどれくらい外か（1以下なら内側）
+    public static float BoundsRatio(Vector2 p, Vector2 bd, float pw)
+    {
+        float qx = Mathf.Abs(p.x) / bd.x, qy = Mathf.Abs(p.y) / bd.y;
+        return Mathf.Pow(Mathf.Pow(qx, pw) + Mathf.Pow(qy, pw), 1f / pw);
+    }
+
+    // 範囲の縁での外向きの向き
+    public static Vector2 BoundsNormal(Vector2 p, Vector2 bd, float pw)
+    {
+        float qx = Mathf.Abs(p.x) / bd.x, qy = Mathf.Abs(p.y) / bd.y;
+        return new Vector2(Mathf.Sign(p.x) * Mathf.Pow(qx, pw - 1f) / bd.x, Mathf.Sign(p.y) * Mathf.Pow(qy, pw - 1f) / bd.y).normalized;
+    }
+
     public Bounds GetBounds()
     {
         var b = new Bounds(pos[0], Vector3.zero);
@@ -309,23 +327,17 @@ public class Track : MonoBehaviour
         }
         tube.ToObject("Tubes", Mats.Clone("Tunnel", Mats.TunnelTexture()), transform);
 
-        // 輪（飛べる範囲の目印）。開けた区間に一定間隔で置き、チューブの入口・出口も光らせる
+        // 輪はチューブの入口・出口だけに置く（開けた区間には置かない）
         var ringA = new MeshBuilder();
         var ringB = new MeshBuilder();
-        int gi = 0;
-        for (float s = 80f; s < Length - 40f; s += 160f)
-        {
-            if (InTube(s, 30f)) continue;
-            AddRing(gi++ % 2 == 0 ? ringA : ringB, s, Bounds2D(s) + new Vector2(3f, 3f), 1.2f);
-        }
         foreach (var t in tubes)
         {
             AddRing(ringA, t.x, new Vector2(TubeVisualR + 1f, TubeVisualR + 1f), 3f);
             AddRing(ringA, t.y, new Vector2(TubeVisualR + 1f, TubeVisualR + 1f), 3f);
             // 入口・出口の手前の漏斗を示す輪
-            for (int k = 0; k < 3; k++)
+            for (int k = 0; k < 1; k++)
             {
-                float sa = t.x - Funnel - k * 45f, sb = t.y + Funnel + k * 45f;
+                float sa = t.x - Funnel - k * 120f, sb = t.y + Funnel + k * 120f;
                 AddRing(ringB, sa, Bounds2D(sa) + new Vector2(2f, 2f), 1.5f);
                 AddRing(ringB, sb, Bounds2D(sb) + new Vector2(2f, 2f), 1.5f);
             }
@@ -348,7 +360,7 @@ public class Track : MonoBehaviour
 
         // スタートゲート
         var startGate = new MeshBuilder();
-        AddRing(startGate, 0f, Bounds2D(0f) + new Vector2(4f, 4f), 3f);
+        AddRing(startGate, 0f, new Vector2(90f, 55f), 3f); // スタート・ゴールの門
         {
             Frame(0f, out var p, out var f, out var r, out var u);
             var rot = Quaternion.LookRotation(f, u);
