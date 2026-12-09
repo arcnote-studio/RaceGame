@@ -5,7 +5,7 @@ using UnityEngine;
 // 「スタートから何m地点か（s）」と「中心から左右に何mずれているか（x）」で位置を表す。
 public class Track : MonoBehaviour
 {
-    public float halfWidth = 18f;     // 道幅の半分（m）
+    public float halfWidth = 28f;     // 道幅の半分（m）。射撃を見据えて広め
     public const float GroundY = -60f; // 地面の高さ
 
     public float Length { get; private set; }
@@ -31,8 +31,11 @@ public class Track : MonoBehaviour
         new Vector3(850, 5, 650),
         new Vector3(1000, 0, 350),
         new Vector3(1350, 15, 150),
-        new Vector3(1450, 40, -300),
-        new Vector3(1200, 55, -700),
+        new Vector3(1460, 35, -250),
+        // 急カーブ（ドリフト向け）
+        new Vector3(1480, 45, -430),
+        new Vector3(1390, 55, -480),
+        new Vector3(1200, 55, -640),
         new Vector3(750, 45, -820),
         new Vector3(450, 25, -650),
         new Vector3(200, 10, -620),
@@ -120,6 +123,9 @@ public class Track : MonoBehaviour
             for (int k = -Win; k <= Win; k++) sum += rawK[(i + k + count) % count];
             curv[i] = sum / (2 * Win + 1);
         }
+        float maxK = 0f; int maxAt = 0;
+        for (int i = 0; i < count; i++) if (Mathf.Abs(curv[i]) > maxK) { maxK = Mathf.Abs(curv[i]); maxAt = i; }
+        Debug.Log($"[Track] length={Length:0}m  tightest radius={1f / Mathf.Max(maxK, 1e-5f):0}m at s={maxAt}");
         for (int i = 0; i < count; i++)
         {
             Vector3 f = fwd[i];
@@ -240,7 +246,7 @@ public class Track : MonoBehaviour
         // トンネル（筒）
         var tube = new MeshBuilder();
         const int Seg = 20;
-        const float R = 26f;
+        const float R = 36f;
         float tubeRepeat = 12f;
         foreach (var t in tunnels)
         {
@@ -250,7 +256,7 @@ public class Track : MonoBehaviour
             {
                 float s = Mathf.Min(t.x + i * MStep, t.y);
                 Frame(s, out var p, out _, out var r, out var u);
-                Vector3 c = p + u * 5f;
+                Vector3 c = p + u * 8f;
                 for (int k = 0; k <= Seg; k++)
                 {
                     float th = k / (float)Seg * Mathf.PI * 2f;

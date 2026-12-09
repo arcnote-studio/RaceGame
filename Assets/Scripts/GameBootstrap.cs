@@ -49,6 +49,7 @@ public class GameBootstrap : MonoBehaviour
         new GameObject("SpeedLines").AddComponent<SpeedLines>().Init(ship);
 
         gameObject.AddComponent<RaceHUD>().game = this;
+        gameObject.AddComponent<SoundFx>().Init(this);
     }
 
     void Update()

@@ -8,7 +8,14 @@ public class HoverShip : MonoBehaviour
     public float maxSpeed = 155f;       // 通常の最高速 ≒ 558 km/h
     public float boostMaxSpeed = 225f;  // ブースト中の最高速 ≒ 810 km/h
     public float accelRate = 0.45f;     // 加速の強さ
-    public float brakePower = 110f;
+    public float brakePower = 150f;     // ブレーキの強さ（押している間はアクセルも切れる）
+
+    [Header("ドリフト（ブレーキ＋ハンドルで発動）")]
+    public float driftSteerRate = 3.0f; // ドリフト中の曲がりやすさ
+    public float driftDecel = 18f;      // ドリフト中の減速（ふつうのブレーキより弱い）
+    public float driftBodyAngle = 0.55f;// ドリフト中に車体が横を向く角度（ラジアン ≒ 31度）
+    public float driftRegenBonus = 2.5f;// ドリフト中はエネルギーの回復が速い
+    public float driftExitBoost = 12f;  // 1秒以上ドリフトして抜けると少し加速
 
     [Header("ハンドル")]
     public float steerRate = 1.5f;      // ハンドルを切ったときの向きの変わりやすさ
@@ -38,8 +45,14 @@ public class HoverShip : MonoBehaviour
     public float SteerVisual { get; private set; }
     public float Impact { get; private set; }    // 壁にぶつかった強さ（カメラの揺れ用）
     public float KmH => Speed * 3.6f;
+    public bool Drifting { get; private set; }
+    public float DriftAngle { get; private set; } // 進む向きに対する車体の向き
+    public bool Braking { get; private set; }
+    public int WallHits { get; private set; }     // 壁に当たった回数（音を鳴らす合図）
+    public int DriftBoosts { get; private set; }  // ドリフト後の加速の回数（音の合図）
 
     float regenWait;
+    float driftDir, driftTime;
     Transform[] flames;
     Vector3[] flameBaseScale;
 
@@ -60,6 +73,25 @@ public class HoverShip : MonoBehaviour
         bool wantBoost = controlEnabled && ShipInput.Boost;
         bool brake = controlEnabled && ShipInput.Brake;
 
+        // --- ドリフト: ブレーキを押しながらハンドルを切ると発動。ブレーキを離すと終わる ---
+        if (!Drifting && brake && Mathf.Abs(steer) > 0.25f && Speed > 70f)
+        {
+            Drifting = true;
+            driftDir = Mathf.Sign(steer);
+            driftTime = 0f;
+        }
+        if (Drifting && (!brake || Speed < 45f))
+        {
+            Drifting = false;
+            if (driftTime > 1f && controlEnabled)
+            {
+                Speed += driftExitBoost;
+                DriftBoosts++;
+            }
+        }
+        if (Drifting) driftTime += dt;
+        Braking = brake && !Drifting;
+
         // --- エネルギーとブースト ---
         if (wantBoost && Energy > (Boosting ? 0f : 10f)) Boosting = true;
         else if (!wantBoost || Energy <= 0f) Boosting = false;
@@ -72,11 +104,20 @@ public class HoverShip : MonoBehaviour
         else
         {
             regenWait -= dt;
-            if (regenWait <= 0f) Energy = Mathf.Min(maxEnergy, Energy + regen * dt);
+            float rg = regen * (Drifting ? driftRegenBonus : 1f);
+            if (regenWait <= 0f) Energy = Mathf.Min(maxEnergy, Energy + rg * dt);
         }
 
-        // --- 速度（アクセルは常にオン） ---
-        if (controlEnabled)
+        // --- 速度（ブレーキ・ドリフト中以外はアクセル常にオン） ---
+        if (Drifting)
+        {
+            Speed = Mathf.Max(0f, Speed - driftDecel * dt);
+        }
+        else if (brake)
+        {
+            Speed = Mathf.Max(0f, Speed - brakePower * dt);
+        }
+        else if (controlEnabled)
         {
             float target = Boosting ? boostMaxSpeed : maxSpeed;
             if (Speed < target)
@@ -91,16 +132,28 @@ public class HoverShip : MonoBehaviour
                 Speed = Mathf.MoveTowards(Speed, target, 22f * dt);
             }
         }
-        if (brake) Speed = Mathf.Max(0f, Speed - brakePower * dt);
-
         // --- ハンドル ---
         float k = track.Curvature(Progress);
         float yaw = Yaw;
-        yaw += steer * steerRate * dt;
-        yaw -= k * Speed * curveDrift * dt;   // カーブではまっすぐ進もうとして外にふくらむ
-        yaw -= yaw * yawDamping * dt;         // 自然にコースの向きにそろう
-        yaw = Mathf.Clamp(yaw, -maxYaw, maxYaw);
+        if (Drifting)
+        {
+            // ドリフト中は曲がる方向が固定され、ハンドルで曲がり具合を調整する
+            float amount = Mathf.Clamp(0.55f + 0.45f * steer * driftDir, 0.15f, 1f);
+            yaw += driftDir * amount * driftSteerRate * dt;
+            yaw -= k * Speed * curveDrift * 0.4f * dt;
+            yaw -= yaw * yawDamping * 0.6f * dt;
+            yaw = Mathf.Clamp(yaw, -maxYaw * 1.6f, maxYaw * 1.6f);
+        }
+        else
+        {
+            yaw += steer * steerRate * dt;
+            yaw -= k * Speed * curveDrift * dt;   // カーブではまっすぐ進もうとして外にふくらむ
+            yaw -= yaw * yawDamping * dt;         // 自然にコースの向きにそろう
+            yaw = Mathf.Clamp(yaw, -maxYaw, maxYaw);
+        }
         Yaw = yaw;
+        float targetDrift = Drifting ? driftDir * driftBodyAngle : 0f;
+        DriftAngle = Mathf.Lerp(DriftAngle, targetDrift, 1f - Mathf.Exp(-(Drifting ? 6f : 4f) * dt));
 
         float x = X + Speed * Mathf.Sin(Yaw) * dt;
         Progress += Speed * Mathf.Cos(Yaw) * dt;
@@ -118,6 +171,7 @@ public class HoverShip : MonoBehaviour
                 Speed *= 0.88f;
                 Energy = Mathf.Max(0f, Energy - wallEnergyCost);
                 Impact = Mathf.Clamp01(lateral / 40f);
+                WallHits++;
             }
             else
             {
@@ -136,8 +190,9 @@ public class HoverShip : MonoBehaviour
         track.Frame(Progress, out var p, out var f, out var r, out var u);
         float bob = Mathf.Sin(Time.time * 3.1f) * 0.08f + Mathf.Sin(Time.time * 7.3f) * 0.03f;
         transform.position = p + r * X + u * (hoverHeight + bob);
-        Vector3 shipFwd = Quaternion.AngleAxis(Yaw * Mathf.Rad2Deg, u) * f;
-        float roll = -SteerVisual * 30f;
+        // 車体の向き = 進む向き + ドリフトで横を向いた分
+        Vector3 shipFwd = Quaternion.AngleAxis((Yaw + DriftAngle) * Mathf.Rad2Deg, u) * f;
+        float roll = -SteerVisual * 22f - DriftAngle * Mathf.Rad2Deg * 0.5f;
         float pitch = Boosting ? -2f : 0f;
         transform.rotation = Quaternion.LookRotation(shipFwd, u) * Quaternion.Euler(pitch, 0f, roll);
 

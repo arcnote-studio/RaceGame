@@ -200,12 +200,16 @@ public class RaceHUD : MonoBehaviour
                 best ? new Color(1f, 0.9f, 0.3f) : Color.white);
         }
 
+        // --- ドリフト表示 ---
+        if (ship.Drifting)
+            Label(new Rect(0, H * 0.5f, W, u * 0.1f), "DRIFT", 0.07f, TextAnchor.MiddleCenter, new Color(0.4f, 1f, 1f, 0.9f));
+
         // --- 操作説明（最初だけ） ---
-        if (game.countdown > -3f)
+        if (game.countdown > -6f)
         {
             string help = usedTouch || Input.touchSupported
-                ? "LEFT: drag to steer     RIGHT: BOOST / BRAKE"
-                : "A/D or arrows: steer    SPACE/W: boost    S: brake    R: restart";
+                ? "LEFT: drag to steer   RIGHT: BOOST / BRAKE   BRAKE + steer = DRIFT"
+                : "A/D: steer   SPACE/W: boost   S: brake (+steer = DRIFT)   R: restart";
             Fill(new Rect(0, H * 0.62f, W, u * 0.07f), new Color(0, 0, 0, 0.45f));
             Label(new Rect(0, H * 0.62f, W, u * 0.07f), help, 0.035f, TextAnchor.MiddleCenter, Color.white);
         }
