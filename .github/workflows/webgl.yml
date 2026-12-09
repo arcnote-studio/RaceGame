@@ -67,7 +67,7 @@ jobs:
         with:
           deploy_key: ${{ secrets.PLAY_DEPLOY_KEY }}
           external_repository: arcnote-studio/RaceGame-Play
-          publish_branch: gh-pages
+          publish_branch: main
           publish_dir: ./docs
           force_orphan: true
           commit_message: "Deploy ${{ github.sha }}"
