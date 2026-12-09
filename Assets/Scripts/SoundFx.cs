@@ -37,7 +37,13 @@ public class SoundFx : MonoBehaviour
         explodeClip = MakeExplosion();
         overheatClip = MakeAlarm();
         dryClip = MakeBeep(220f, 0.06f);
+        shipHitClip = MakeBeep(1100f, 0.06f);
+        cpClip = MakeBeep(1568f, 0.2f);
     }
+
+    AudioClip shipHitClip, cpClip;
+    int lastShipHits, lastTaken, lastCp;
+    bool finishPlayed;
 
     void UpdateWeapons()
     {
@@ -53,11 +59,25 @@ public class SoundFx : MonoBehaviour
             }
             if (gun.OverheatCount != lastOverheat) { lastOverheat = gun.OverheatCount; oneShot.PlayOneShot(overheatClip, 0.5f); }
             if (gun.DryFires != lastDry) { lastDry = gun.DryFires; oneShot.PlayOneShot(dryClip, 0.3f); }
+            if (gun.ShipHits != lastShipHits) { lastShipHits = gun.ShipHits; oneShot.PlayOneShot(shipHitClip, 0.35f); }
+        }
+        var me = game.player;
+        if (me != null)
+        {
+            // 撃たれた
+            if (me.ship.HitsTaken != lastTaken) { lastTaken = me.ship.HitsTaken; oneShot.PlayOneShot(hitClip, 0.3f); }
+            // チェックポイント通過（順位がよいほど高い音）
+            if (me.cp != lastCp)
+            {
+                lastCp = me.cp;
+                if (me.cp > 0 && !me.finished) oneShot.PlayOneShot(cpClip, 0.5f);
+            }
+            if (me.finished && !finishPlayed) { finishPlayed = true; oneShot.PlayOneShot(lapClip, 0.8f); }
         }
         if (tg != null)
         {
-            if (tg.Hits != lastTargetHits) { lastTargetHits = tg.Hits; oneShot.PlayOneShot(targetHitClip, 0.25f); }
-            if (tg.Destroyed != lastDestroyed) { lastDestroyed = tg.Destroyed; oneShot.PlayOneShot(explodeClip, 0.8f); }
+            if (tg.PlayerHits != lastTargetHits) { lastTargetHits = tg.PlayerHits; oneShot.PlayOneShot(targetHitClip, 0.25f); }
+            if (tg.PlayerDestroyed != lastDestroyed) { lastDestroyed = tg.PlayerDestroyed; oneShot.PlayOneShot(explodeClip, 0.8f); }
         }
     }
 

@@ -36,6 +36,51 @@ public class HoverShip : MonoBehaviour
     [HideInInspector] public Track track;
     [HideInInspector] public bool controlEnabled;
 
+    // レース用
+    [HideInInspector] public ShipControl input;   // CPU はここに操作を入れる
+    [HideInInspector] public bool usePlayerInput; // true ならタッチ・キーボードの操作で動く
+    [HideInInspector] public ShipSpec spec;
+    [HideInInspector] public float speedMul = 1f; // CPU の速さの調整（離れすぎないように）
+    [HideInInspector] public float slip;          // スリップストリーム（前の機体の真後ろ）0～1
+    public float Armor { get; private set; } = 1f;
+    public int HitsTaken { get; private set; }    // 撃たれた回数（音の合図）
+    public float HitFlash { get; private set; }
+
+    // 基準機の値（特性の割合をかける元）
+    const float BaseMax = 155f, BaseBoostMax = 225f, BaseAccel = 0.45f, BaseSteer = 1.5f, BasePitch = 1.3f, BaseMaxYaw = 0.38f;
+    const float SlipBonus = 0.08f;   // スリップストリーム中は最高速が8%上がる
+    const float HitSlow = 3.2f;      // 被弾1ダメージあたりの失速（m/s、装甲100のとき）
+
+    public void ApplySpec(ShipSpec s)
+    {
+        spec = s;
+        float sp = s.speed / 100f, ac = s.accel / 100f, ha = s.handling / 100f;
+        maxSpeed = BaseMax * sp;
+        boostMaxSpeed = BaseBoostMax * sp;
+        accelRate = BaseAccel * ac;
+        steerRate = BaseSteer * ha;
+        pitchRate = BasePitch * ha;
+        maxYaw = BaseMaxYaw * Mathf.Sqrt(ha);
+        Armor = s.armor / 100f;
+        if (accentMat != null) accentMat.SetColor("_BaseColor", s.color);
+    }
+
+    // 弾が当たった: 少し失速する（装甲が厚いほど少ない）
+    public void TakeHit(float damage)
+    {
+        Speed = Mathf.Max(0f, Speed - HitSlow * damage / Armor);
+        HitsTaken++;
+        HitFlash = 1f;
+        Impact = Mathf.Max(Impact, 0.25f);
+    }
+
+    // 機体同士がぶつかったときの押し合い
+    public void Push(float dx, float dy, float speedScale)
+    {
+        X += dx; Y += dy;
+        Speed *= speedScale;
+    }
+
     public float Progress { get; private set; }
     public float X { get; private set; }
     public float Y { get; private set; }
@@ -63,13 +108,15 @@ public class HoverShip : MonoBehaviour
     float regenWait;
     float driftDir, driftTime;
     float pitchVisual;
+    Material accentMat;
     Transform[] flames;
     Vector3[] flameBaseScale;
 
-    public void Init(Track t, float startProgress)
+    public void Init(Track t, float startProgress, float startX = 0f)
     {
         track = t;
         Progress = startProgress;
+        X = startX;
         Y = -Track.OpenHalfH + 6f; // 最初は床の近くから
         Energy = maxEnergy;
         BuildModel();
@@ -106,10 +153,16 @@ public class HoverShip : MonoBehaviour
     {
         float dt = Mathf.Min(Time.deltaTime, 0.05f);
 
-        float steer = controlEnabled ? ShipInput.Steer : 0f;
-        float lift = controlEnabled ? ShipInput.Lift : 0f;
-        bool wantBoost = controlEnabled && ShipInput.Boost;
-        bool brake = controlEnabled && ShipInput.Brake;
+        if (usePlayerInput)
+        {
+            input.steer = ShipInput.Steer; input.lift = ShipInput.Lift;
+            input.boost = ShipInput.Boost; input.brake = ShipInput.Brake; input.fire = ShipInput.Fire;
+        }
+        HitFlash = Mathf.MoveTowards(HitFlash, 0f, dt * 4f);
+        float steer = controlEnabled ? input.steer : 0f;
+        float lift = controlEnabled ? input.lift : 0f;
+        bool wantBoost = controlEnabled && input.boost;
+        bool brake = controlEnabled && input.brake;
         TubeAmount = track.TubeAmount(Progress);
 
         // --- ドリフト ---
@@ -151,7 +204,7 @@ public class HoverShip : MonoBehaviour
         else if (brake) Speed = Mathf.Max(0f, Speed - brakePower * dt);
         else if (controlEnabled)
         {
-            float target = Boosting ? boostMaxSpeed : maxSpeed;
+            float target = (Boosting ? boostMaxSpeed : maxSpeed) * speedMul * (1f + SlipBonus * slip);
             if (Speed < target)
             {
                 float rate = Boosting ? 1.3f : accelRate;
@@ -369,7 +422,11 @@ public class HoverShip : MonoBehaviour
         accent.AddBox(new Vector3(-2.15f, 0.35f, -1.3f), Quaternion.identity, new Vector3(0.1f, 0.8f, 0.9f));
         accent.AddBox(new Vector3(2.15f, 0.35f, -1.3f), Quaternion.identity, new Vector3(0.1f, 0.8f, 0.9f));
         accent.AddBox(new Vector3(0, 0.24f, 0.0f), Quaternion.identity, new Vector3(0.5f, 0.06f, 3.0f));
-        accent.ToObject("ShipAccent", Mats.Get("ShipAccent"), transform);
+        accent.AddBox(new Vector3(-2.2f, -0.05f, -1.0f), Quaternion.identity, new Vector3(0.5f, 0.16f, 1.2f)); // 翼の先（機体の色）
+        accent.AddBox(new Vector3(2.2f, -0.05f, -1.0f), Quaternion.identity, new Vector3(0.5f, 0.16f, 1.2f));
+        accentMat = new Material(Mats.Get("ShipAccent"));
+        if (spec != null) accentMat.SetColor("_BaseColor", spec.color);
+        accent.ToObject("ShipAccent", accentMat, transform);
 
         var canopy = new MeshBuilder();
         canopy.AddBox(new Vector3(0, 0.32f, 0.9f), Quaternion.Euler(-6f, 0, 0), new Vector3(0.6f, 0.3f, 1.2f));

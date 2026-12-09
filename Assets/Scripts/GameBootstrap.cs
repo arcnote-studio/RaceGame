@@ -1,23 +1,41 @@
+using System.Collections.Generic;
 using UnityEngine;
 
-// ゲーム全体の準備と、レースの進行（カウントダウン・周回タイム）を受け持つ。
+// ゲーム全体の準備と、レースの進行を受け持つ。
+// 流れ: 機体選択 → カウントダウン → 3周のレース → リザルト。
 // シーンにはこのスクリプトとカメラ・ライトだけを置き、コースや機体は起動時にプログラムで作る。
 public class GameBootstrap : MonoBehaviour
 {
-    public Track track;
-    public HoverShip ship;
-    public TargetField targets;
-    public MainCannon cannon;
+    public enum Phase { Select, Countdown, Race, Results }
 
-    public float countdown = 3f;   // 0 になったらスタート（マイナスはスタート後の経過）
+    public Track track;
+    public HoverShip ship;          // プレイヤーの機体
+    public TargetField targets;
+    public MainCannon cannon;       // プレイヤーの砲
+    public readonly List<Racer> racers = new List<Racer>();
+    public Racer player;
+
+    public Phase phase = Phase.Select;
+    public int selected;            // 選んでいる機体（ShipSpec.All の番号）
+    public float countdown = 3f;    // 0 になったらスタート（マイナスはスタート後の経過）
     public int lap;
     public float lastLap = -1f, bestLap = -1f;
-    public float lapFlash;            // 周回したときの表示時間
+    public float lapFlash;          // 周回したときの表示時間
+    public float raceTime;
+    public float resultsDelay = -1f;
     float lapStart;
+    public int CpTotal => Laps * CpPerLap;
 
+    public const int Laps = 3, CpPerLap = 4, ShipCount = 8, PlayerSlot = 4;
     public const float StartProgress = -25f;
+    // チェックポイントを通過した順の点（1位～8位）
+    public static readonly int[] CpPoints = { 1000, 800, 650, 550, 450, 350, 250, 150 };
+    // ゴールした順のボーナス
+    public static readonly int[] FinishBonus = { 3000, 2400, 2000, 1600, 1300, 1000, 700, 400 };
+    readonly int[] cpArrivals = new int[Laps * CpPerLap + 1];
+    int finishedCount;
 
-    public float CurrentLapTime => countdown > 0f ? 0f : Time.time - lapStart;
+    public float CurrentLapTime => phase == Phase.Race && !player.finished ? Time.time - lapStart : 0f;
 
     void Awake()
     {
@@ -36,9 +54,40 @@ public class GameBootstrap : MonoBehaviour
         track.Build();
         Scenery.Build(track, trackGo.transform);
 
-        var shipGo = new GameObject("Ship");
-        ship = shipGo.AddComponent<HoverShip>();
-        ship.Init(track, StartProgress);
+        targets = new GameObject("Targets").AddComponent<TargetField>();
+        targets.Init(track);
+
+        // スタートの並び: 2列で8機。プレイヤーは真ん中あたり
+        for (int i = 0; i < ShipCount; i++)
+        {
+            int row = i / 2, col = i % 2;
+            float prog = StartProgress - row * 24f - col * 10f;
+            float x = col == 0 ? -14f : 14f;
+            var go = new GameObject(i == PlayerSlot ? "Player" : "CPU" + i);
+            var s = go.AddComponent<HoverShip>();
+            var r = new Racer { ship = s, isPlayer = i == PlayerSlot };
+            s.Init(track, prog, x);
+            s.usePlayerInput = r.isPlayer;
+            var gun = new GameObject("Cannon" + i).AddComponent<MainCannon>();
+            gun.Init(r, targets, racers);
+            r.gun = gun;
+            if (!r.isPlayer)
+            {
+                var ai = go.AddComponent<AIPilot>();
+                ai.ship = s; ai.gun = gun; ai.game = this;
+                ai.skill = Random.Range(0.985f, 1.005f);
+                ai.aggression = Random.Range(0.7f, 1.3f);
+                gun.aimError = Random.Range(2f, 4f);
+                r.ai = ai;
+            }
+            racers.Add(r);
+        }
+        player = racers[PlayerSlot];
+        ship = player.ship;
+        cannon = player.gun;
+
+        selected = Mathf.Clamp(PlayerPrefs.GetInt("ship", 0), 0, ShipSpec.All.Length - 1);
+        ApplySpecs();
 
         var cam = Camera.main;
         if (cam == null) cam = new GameObject("Main Camera", typeof(Camera)) { tag = "MainCamera" }.GetComponent<Camera>();
@@ -50,33 +99,77 @@ public class GameBootstrap : MonoBehaviour
 
         new GameObject("SpeedLines").AddComponent<SpeedLines>().Init(ship);
 
-        targets = new GameObject("Targets").AddComponent<TargetField>();
-        targets.Init(track, ship);
-        cannon = new GameObject("MainCannon").AddComponent<MainCannon>();
-        cannon.Init(ship, targets);
-
         gameObject.AddComponent<RaceHUD>().game = this;
         gameObject.AddComponent<SoundFx>().Init(this);
+    }
+
+    // 選んだ機体をプレイヤーに、残りの7種をCPUに割り当てる
+    void ApplySpecs()
+    {
+        int k = 0;
+        for (int i = 0; i < racers.Count; i++)
+        {
+            var r = racers[i];
+            ShipSpec spec;
+            if (r.isPlayer) spec = ShipSpec.All[selected];
+            else
+            {
+                if (k == selected) k++;
+                spec = ShipSpec.All[k % ShipSpec.All.Length];
+                k++;
+            }
+            r.ship.ApplySpec(spec);
+            r.gun.ApplyWeapon(spec.Weapon);
+            r.name = r.isPlayer ? "YOU" : spec.name;
+        }
+    }
+
+    public void SelectShip(int index)
+    {
+        if (phase != Phase.Select) return;
+        selected = (index + ShipSpec.All.Length) % ShipSpec.All.Length;
+        ApplySpecs();
+    }
+
+    public void StartRace()
+    {
+        if (phase != Phase.Select) return;
+        PlayerPrefs.SetInt("ship", selected);
+        PlayerPrefs.Save();
+        ApplySpecs();
+        phase = Phase.Countdown;
+        countdown = 3f;
     }
 
     void Update()
     {
         float dt = Time.deltaTime;
         lapFlash -= dt;
-        if (countdown > 0f)
+        foreach (var r in racers) { r.popupTime -= dt; r.smallPopupTime -= dt; }
+
+        if (phase == Phase.Select)
+        {
+            // 確認用: URL に autotest を付けると、すぐスタートしてプレイヤー機も自動で飛ぶ
+            if (Application.absoluteURL.Contains("autotest")) { StartRace(); EnableAutopilot(player); }
+            return;
+        }
+        if (phase == Phase.Countdown)
         {
             countdown -= dt;
             if (countdown <= 0f)
             {
-                ship.controlEnabled = true;
+                foreach (var r in racers) r.ship.controlEnabled = true;
                 lapStart = Time.time;
                 lap = 1;
+                phase = Phase.Race;
             }
             return;
         }
         countdown -= dt; // スタート後の経過（表示用）
+        if (!player.finished) raceTime += dt;
 
-        if (ship.Progress >= lap * track.Length)
+        // プレイヤーの周回タイム
+        if (!player.finished && ship.Progress >= lap * track.Length)
         {
             lastLap = Time.time - lapStart;
             if (bestLap < 0f || lastLap < bestLap) bestLap = lastLap;
@@ -84,6 +177,157 @@ public class GameBootstrap : MonoBehaviour
             lap++;
             lapFlash = 3f;
         }
+
+        UpdateCheckpoints();
+        UpdatePositions();
+        UpdateInteractions(dt);
+        UpdateRubberBand();
+        // 確認用: URL に autoresult を付けると、最初のCPを過ぎたところで全機ゴール扱いにしてリザルトを出す
+        if (player.cp >= 1 && !player.finished && Application.absoluteURL.Contains("autoresult")) ForceFinishAll();
+
+        if (phase == Phase.Race && player.finished)
+        {
+            resultsDelay -= dt;
+            if (resultsDelay <= 0f) phase = Phase.Results;
+        }
+        // 最後の機体がなかなかゴールしないときは、プレイヤーのゴールから20秒で打ち切る
+        if (player.finished && finishedCount < racers.Count && raceTime > 0f && Time.time - player.finishTime > 20f)
+            ForceFinishAll();
+    }
+
+    float CpProgress(int n) => n * track.Length / CpPerLap;
+
+    void UpdateCheckpoints()
+    {
+        foreach (var r in racers)
+        {
+            while (!r.finished && r.ship.Progress >= CpProgress(r.cp + 1))
+            {
+                r.cp++;
+                int rank = cpArrivals[r.cp]++;
+                int pts = CpPoints[Mathf.Min(rank, CpPoints.Length - 1)];
+                r.cpScore += pts;
+                if (r.cp >= CpTotal) Finish(r);
+                else if (r.isPlayer)
+                {
+                    r.popup = string.Format("CP {0}/{1}   {2}   +{3}", r.cp, CpTotal, Ordinal(rank + 1), pts);
+                    r.popupTime = 2.2f;
+                }
+            }
+        }
+    }
+
+    void Finish(Racer r)
+    {
+        r.finished = true;
+        r.finishPos = ++finishedCount;
+        r.finishTime = Time.time;
+        r.finishBonus = FinishBonus[Mathf.Min(r.finishPos - 1, FinishBonus.Length - 1)];
+        if (r.isPlayer)
+        {
+            r.popup = string.Format("FINISH   {0}   +{1}", Ordinal(r.finishPos), r.finishBonus);
+            r.popupTime = 3f;
+            resultsDelay = 2.5f;
+            // ゴールした後は自動で飛ぶ（撃たない）
+            EnableAutopilot(r);
+            r.ai.gun = null;
+            ship.input = default;
+        }
+    }
+
+    void EnableAutopilot(Racer r)
+    {
+        r.ship.usePlayerInput = false;
+        if (r.ai != null) return;
+        var ai = r.ship.gameObject.AddComponent<AIPilot>();
+        ai.ship = r.ship; ai.gun = r.gun; ai.game = this;
+        r.ai = ai;
+    }
+
+    // まだゴールしていない機体を、いまの順位でゴール扱いにする
+    void ForceFinishAll()
+    {
+        var rest = racers.FindAll(r => !r.finished);
+        rest.Sort((a, b) => b.ship.Progress.CompareTo(a.ship.Progress));
+        foreach (var r in rest) Finish(r);
+    }
+
+    void UpdatePositions()
+    {
+        var order = new List<Racer>(racers);
+        order.Sort((a, b) =>
+        {
+            if (a.finished != b.finished) return a.finished ? -1 : 1;
+            if (a.finished) return a.finishPos.CompareTo(b.finishPos);
+            return b.ship.Progress.CompareTo(a.ship.Progress);
+        });
+        for (int i = 0; i < order.Count; i++) order[i].position = i + 1;
+    }
+
+    // スリップストリーム（前の機体の真後ろにつくと最高速が上がる）と、機体同士の押し合い
+    void UpdateInteractions(float dt)
+    {
+        const float SlipMin = 4f, SlipMax = 45f, SlipWidth = 7f;
+        const float BodyLen = 5f, BodyWidth = 4.5f;
+        for (int i = 0; i < racers.Count; i++)
+        {
+            var a = racers[i].ship;
+            float want = 0f;
+            for (int j = 0; j < racers.Count; j++)
+            {
+                if (i == j) continue;
+                var b = racers[j].ship;
+                float dp = b.Progress - a.Progress;
+                if (dp < SlipMin || dp > SlipMax) continue;
+                float lat = new Vector2(b.X - a.X, b.Y - a.Y).magnitude;
+                if (lat < SlipWidth) { want = 1f; break; }
+            }
+            a.slip = Mathf.MoveTowards(a.slip, want, dt * (want > a.slip ? 1.5f : 0.8f));
+        }
+
+        for (int i = 0; i < racers.Count; i++)
+        for (int j = i + 1; j < racers.Count; j++)
+        {
+            var a = racers[i].ship;
+            var b = racers[j].ship;
+            float dp = b.Progress - a.Progress;
+            if (Mathf.Abs(dp) > BodyLen) continue;
+            Vector2 d = new Vector2(b.X - a.X, b.Y - a.Y);
+            float dist = d.magnitude;
+            if (dist > BodyWidth) continue;
+            Vector2 n = dist > 0.01f ? d / dist : new Vector2(i % 2 == 0 ? 1f : -1f, 0f);
+            float push = (BodyWidth - dist) * 0.5f;
+            // 後ろからぶつかった方が少しだけ遅くなる
+            bool aBehind = dp > 0f;
+            a.Push(-n.x * push, -n.y * push, aBehind ? 0.985f : 1f);
+            b.Push(n.x * push, n.y * push, aBehind ? 1f : 0.985f);
+        }
+    }
+
+    // CPU がプレイヤーから離れすぎないように速さを少し調整する（接戦にするため）
+    void UpdateRubberBand()
+    {
+        foreach (var r in racers)
+        {
+            if (r.ai == null || r.isPlayer) continue;
+            float gap = ship.Progress - r.ship.Progress; // プラスなら CPU が後ろ
+            float band = player.finished ? 1f : Mathf.Clamp(1f + gap * 0.00015f, 0.93f, 1.07f);
+            r.ship.speedMul = r.ai.skill * band;
+        }
+    }
+
+    public static string Ordinal(int n)
+    {
+        string suf = (n % 100 >= 11 && n % 100 <= 13) ? "th" : (n % 10 == 1 ? "st" : n % 10 == 2 ? "nd" : n % 10 == 3 ? "rd" : "th");
+        return n + suf;
+    }
+
+    // 点数の高い順（同点ならゴール順）
+    public List<Racer> ScoreRanking()
+    {
+        var list = new List<Racer>(racers);
+        list.Sort((a, b) => a.Score != b.Score ? b.Score.CompareTo(a.Score) : a.position.CompareTo(b.position));
+        return list;
     }
 
     public void Restart()

@@ -1,0 +1,105 @@
+using UnityEngine;
+
+// レースに出ている1機ぶんの記録（点数・通過したチェックポイント・順位）
+public class Racer
+{
+    public string name;
+    public HoverShip ship;
+    public MainCannon gun;
+    public AIPilot ai;
+    public bool isPlayer;
+
+    public int cp;              // 通過したチェックポイントの数（1周4つ×3周=12でゴール）
+    public int cpScore, targetScore, finishBonus;
+    public int Score => cpScore + targetScore + finishBonus;
+    public int targetsDestroyed;
+    public bool finished;
+    public int finishPos;       // ゴールした順（1から）
+    public float finishTime;
+    public int position;        // いまのレースの順位（1から）
+
+    // プレイヤー用の表示
+    public string popup;        // CP通過などの大きめの表示
+    public float popupTime;
+    public int smallPopupPoints;
+    public float smallPopupTime;
+
+    public void AddTargetPoints(int p)
+    {
+        targetScore += p;
+        targetsDestroyed++;
+        smallPopupPoints = p;
+        smallPopupTime = 1.2f;
+    }
+}
+
+// CPU の操縦。決めた通り道（コースの左右・上下の位置）に向かって飛び、ときどきブーストし、
+// 前方に的やほかの機体があれば撃つ。
+public class AIPilot : MonoBehaviour
+{
+    public HoverShip ship;
+    public MainCannon gun;
+    public GameBootstrap game;
+    public float skill = 1f;      // 速さの個性（1前後）
+    public float aggression = 1f; // 撃つ頻度の個性
+
+    float laneX, laneY, laneTimer;
+    float boostTimer, boostCooldown = 2f;
+    float burst, fireWait = 1f;
+
+    static Vector2 RightOf(float roll) => new Vector2(Mathf.Cos(roll), Mathf.Sin(roll));
+    static Vector2 UpOf(float roll) => new Vector2(-Mathf.Sin(roll), Mathf.Cos(roll));
+
+    void Update()
+    {
+        if (ship == null || !ship.controlEnabled) return;
+        float dt = Time.deltaTime;
+        var track = ship.track;
+
+        // --- 通り道をときどき変える ---
+        laneTimer -= dt;
+        if (laneTimer <= 0f)
+        {
+            laneTimer = Random.Range(2.5f, 6f);
+            laneX = Random.Range(-0.6f, 0.6f);
+            laneY = Random.Range(-0.55f, 0.45f);
+        }
+        float ahead = ship.Progress + ship.Speed * 0.5f;
+        Vector2 bd = track.Bounds2D(ahead);
+        float tube = Mathf.Max(track.TubeAmount(ahead), track.TubeAmount(ship.Progress));
+        float spread = Mathf.Lerp(0.7f, 0.45f, tube); // チューブでは中央寄りを飛ぶ
+        float tx = laneX * bd.x * spread, ty = laneY * bd.y * spread;
+
+        // --- 通り道に向かうように左右・上下の向きを決める ---
+        Vector2 err = new Vector2(tx - ship.X, ty - ship.Y);
+        Vector2 rc = RightOf(ship.ControlRoll), uc = UpOf(ship.ControlRoll);
+        float ex = Vector2.Dot(err, rc), ey = Vector2.Dot(err, uc);
+        float sp = Mathf.Max(ship.Speed, 30f);
+        float wantYaw = Mathf.Asin(Mathf.Clamp(ex * 0.9f / sp, -0.3f, 0.3f));
+        float wantPitch = Mathf.Asin(Mathf.Clamp(ey * 0.9f / sp, -0.3f, 0.3f));
+        ship.input.steer = Mathf.Clamp((wantYaw - ship.Yaw) * 6f, -1f, 1f);
+        ship.input.lift = Mathf.Clamp((wantPitch - ship.Pitch) * 6f, -1f, 1f);
+        ship.input.brake = false;
+
+        // --- ブースト（エネルギーに余裕があるとき、ときどき） ---
+        boostCooldown -= dt;
+        if (boostTimer > 0f) boostTimer -= dt;
+        else if (boostCooldown <= 0f && ship.Energy > 55f && Random.value < dt * 0.6f)
+        {
+            boostTimer = Random.Range(1f, 2.2f);
+            boostCooldown = Random.Range(3f, 7f);
+        }
+        ship.input.boost = boostTimer > 0f && ship.Energy > 5f;
+
+        // --- 射撃（前に狙える相手がいれば、短く連射） ---
+        fireWait -= dt;
+        burst -= dt;
+        bool canShoot = gun != null && gun.HasLock && !gun.Overheated && gun.Heat < 75f && ship.Energy > 20f;
+        if (canShoot && burst <= 0f && fireWait <= 0f)
+        {
+            burst = Random.Range(0.4f, 1.1f);
+            fireWait = burst + Random.Range(0.8f, 2.5f) / aggression;
+        }
+        ship.input.fire = canShoot && burst > 0f;
+    }
+}

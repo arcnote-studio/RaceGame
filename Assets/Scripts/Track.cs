@@ -17,6 +17,7 @@ public class Track : MonoBehaviour
     const float Funnel = 50f;                            // 入口の何m手前で筒の大きさになるか
 
     public float Length { get; private set; }
+    public const float HScale = 1.28f; // コースの形を水平方向に広げる倍率（1周およそ50秒に）
 
     const float Step = 1f;
     Vector3[] pos, fwd, right, up;
@@ -48,9 +49,12 @@ public class Track : MonoBehaviour
 
     public void Build()
     {
-        BuildSamples(ControlPoints);
+        var cp = new Vector3[ControlPoints.Length];
+        for (int i = 0; i < cp.Length; i++)
+            cp[i] = new Vector3(ControlPoints[i].x * HScale, ControlPoints[i].y, ControlPoints[i].z * HScale);
+        BuildSamples(cp);
         tubes.Clear();
-        tubes.Add(new Vector2(450f, 1050f));
+        tubes.Add(new Vector2(450f * HScale, 1050f * HScale));
         tubes.Add(new Vector2(Length * 0.42f, Length * 0.52f));
         tubes.Add(new Vector2(Length * 0.76f, Length * 0.84f));
         BuildMeshes();

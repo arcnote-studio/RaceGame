@@ -1,24 +1,35 @@
-// スマホのタッチを、ブラウザから直接読み取る。
+// スマホのタッチ（とPCのマウス）を、ブラウザから直接読み取る。
 // Unity 標準のタッチ入力は WebGL のスマホで複数の指を正しく扱えないことがあるため、
 // 指ごとの位置（画面に対する 0〜1 の割合）をここで記録し、C# から毎フレーム読み出す。
+// 素早いタップでも取りこぼさないよう、離した指は C# が一度読むまで残しておく。
+// マウスは id = -1 として渡す。
 mergeInto(LibraryManager.library, {
   RG_InitTouch: function () {
     if (window.__rgTouch) return;
     var st = { touches: {} };
     window.__rgTouch = st;
     var canvas = document.querySelector('#unity-canvas') || Module.canvas;
-    function update(e, down) {
+    function pos(cx, cy) {
       var r = canvas.getBoundingClientRect();
+      return { x: (cx - r.left) / r.width, y: 1 - (cy - r.top) / r.height };
+    }
+    function down(id, cx, cy) {
+      var p = pos(cx, cy);
+      var t = st.touches[id];
+      if (t && !t.dead) { t.x = p.x; t.y = p.y; }
+      else st.touches[id] = { x: p.x, y: p.y, seen: false, dead: false };
+    }
+    function up(id) {
+      var t = st.touches[id];
+      if (!t) return;
+      if (t.seen) delete st.touches[id];
+      else t.dead = true;
+    }
+    function update(e, isDown) {
       for (var i = 0; i < e.changedTouches.length; i++) {
         var t = e.changedTouches[i];
-        if (down) {
-          st.touches[t.identifier] = {
-            x: (t.clientX - r.left) / r.width,
-            y: 1 - (t.clientY - r.top) / r.height
-          };
-        } else {
-          delete st.touches[t.identifier];
-        }
+        if (isDown) down(t.identifier, t.clientX, t.clientY);
+        else up(t.identifier);
       }
     }
     var opt = { passive: true, capture: true };
@@ -29,7 +40,12 @@ mergeInto(LibraryManager.library, {
     // 指が離れたのに記録が残る事故を防ぐ（画面外で離した場合など）
     window.addEventListener('touchend', function (e) { update(e, false); }, opt);
     window.addEventListener('touchcancel', function (e) { update(e, false); }, opt);
-    window.addEventListener('blur', function () { st.touches = {}; });
+    // マウス（PC）
+    var mouseDown = false;
+    canvas.addEventListener('mousedown', function (e) { if (e.button === 0) { mouseDown = true; down(-1, e.clientX, e.clientY); } }, opt);
+    window.addEventListener('mousemove', function (e) { if (mouseDown) down(-1, e.clientX, e.clientY); }, opt);
+    window.addEventListener('mouseup', function (e) { if (e.button === 0 && mouseDown) { mouseDown = false; up(-1); } }, opt);
+    window.addEventListener('blur', function () { st.touches = {}; mouseDown = false; });
   },
 
   // buf に [id, x, y] を指の数だけ書き込み、指の数を返す
@@ -45,7 +61,10 @@ mergeInto(LibraryManager.library, {
       HEAPF32[base + n * 3 + 1] = t.x;
       HEAPF32[base + n * 3 + 2] = t.y;
       n++;
+      t.seen = true;
     }
+    // 離れた指は、一度読んだら消す
+    for (var id2 in st.touches) if (st.touches[id2].dead && st.touches[id2].seen) delete st.touches[id2];
     return n;
   }
 });
