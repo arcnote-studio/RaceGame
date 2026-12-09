@@ -38,6 +38,7 @@ public class RaceHUD : MonoBehaviour
 #if UNITY_WEBGL && !UNITY_EDITOR
     [System.Runtime.InteropServices.DllImport("__Internal")] static extern void RG_InitTouch();
     [System.Runtime.InteropServices.DllImport("__Internal")] static extern int RG_GetTouches(float[] buf, int max);
+    [System.Runtime.InteropServices.DllImport("__Internal")] static extern int RG_TakeEnter();
 #endif
     const int MaxTouches = 10;
     readonly float[] touchBuf = new float[MaxTouches * 3];
@@ -126,8 +127,19 @@ public class RaceHUD : MonoBehaviour
     Rect StartRect => new Rect(Screen.width * 0.35f, Screen.height * 0.81f, Screen.width * 0.3f, Screen.height * 0.13f);
     Rect RetryRect => new Rect(Screen.width * 0.38f, Screen.height * 0.83f, Screen.width * 0.24f, Screen.height * 0.12f);
 
+    // Enter（テンキーのEnter、日本語入力オンのときの Enter も含む）
+    bool EnterPressed()
+    {
+        bool k = Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter);
+#if UNITY_WEBGL && !UNITY_EDITOR
+        if (RG_TakeEnter() != 0) k = true;
+#endif
+        return k;
+    }
+
     void HandleMenus()
     {
+        bool enter = EnterPressed(); // 毎フレーム読んで、古い押下が残らないようにする
         if (game.phase == GameBootstrap.Phase.Select)
         {
             int n = ShipSpec.All.Length;
@@ -135,16 +147,21 @@ public class RaceHUD : MonoBehaviour
             if (Input.GetKeyDown(KeyCode.LeftArrow) || Input.GetKeyDown(KeyCode.A)) game.SelectShip(game.selected - 1);
             if (Input.GetKeyDown(KeyCode.DownArrow) || Input.GetKeyDown(KeyCode.S)) game.SelectShip((game.selected + 4) % n);
             if (Input.GetKeyDown(KeyCode.UpArrow) || Input.GetKeyDown(KeyCode.W)) game.SelectShip((game.selected + 4) % n);
-            if (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.Space)) { game.StartRace(); return; }
+            if (enter || Input.GetKeyDown(KeyCode.Space)) { game.StartRace(); return; }
             foreach (var t in taps)
             {
-                for (int i = 0; i < n; i++) if (CardRect(i).Contains(t)) game.SelectShip(i);
+                for (int i = 0; i < n; i++)
+                    if (CardRect(i).Contains(t))
+                    {
+                        // 選んでいる機体をもう一度タップしてもスタート
+                        if (i == game.selected) { game.StartRace(); return; }
+                        game.SelectShip(i);
+                    }
                 if (StartRect.Contains(t)) { game.StartRace(); return; }
             }
         }
         else if (game.phase == GameBootstrap.Phase.Results)
         {
-            if (Input.GetKeyDown(KeyCode.Return)) { game.Restart(); return; }
             foreach (var t in taps)
                 if (RetryRect.Contains(t)) { game.Restart(); return; }
         }

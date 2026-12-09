@@ -46,6 +46,20 @@ mergeInto(LibraryManager.library, {
     window.addEventListener('mousemove', function (e) { if (mouseDown) down(-1, e.clientX, e.clientY); }, opt);
     window.addEventListener('mouseup', function (e) { if (e.button === 0 && mouseDown) { mouseDown = false; up(-1); } }, opt);
     window.addEventListener('blur', function () { st.touches = {}; mouseDown = false; });
+    // Enter キー。日本語入力がオンだと Unity に Enter が届かないことがあるため、
+    // キーの物理的な位置（code）で直接受け取る
+    st.enter = false;
+    window.addEventListener('keydown', function (e) {
+      if (e.code === 'Enter' || e.code === 'NumpadEnter' || e.key === 'Enter') st.enter = true;
+    }, true);
+  },
+
+  // Enter が押されていたら1を返して記録を消す
+  RG_TakeEnter: function () {
+    var st = window.__rgTouch;
+    if (!st || !st.enter) return 0;
+    st.enter = false;
+    return 1;
   },
 
   // buf に [id, x, y] を指の数だけ書き込み、指の数を返す
