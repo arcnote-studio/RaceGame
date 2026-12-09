@@ -34,7 +34,7 @@ public class ChaseCamera : MonoBehaviour
         float targetDist = 7.5f + sn * 1.0f + boostAmt * 2.5f;
         dist = Mathf.Lerp(dist, targetDist, 1f - Mathf.Exp(-3f * dt));
 
-        Vector3 dir = ship.DirFromAngles(ship.Progress, camYaw * 0.6f, camPitch * 0.6f);
+        Vector3 dir = ship.DirFromAngles(ship.Progress, camYaw * 0.6f, camPitch * 0.6f); // カメラは機首とコースの間を向く（コースが見えなくならないように）
         Vector3 basePos = p + r * camX + u * camY;
         Vector3 pos = basePos - dir * dist + camUp * (2.4f + boostAmt * 0.3f);
         Vector3 look = basePos + dir * 30f + camUp * 0.8f;

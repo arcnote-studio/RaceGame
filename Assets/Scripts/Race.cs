@@ -72,8 +72,12 @@ public class AIPilot : MonoBehaviour
         Vector2 err = new Vector2(tx - ship.X, ty - ship.Y);
         Vector2 rc = ship.ControlRight, uc = ship.ControlUp;
         float ex = Vector2.Dot(err, rc), ey = Vector2.Dot(err, uc);
-        ship.input.steer = Mathf.Clamp(ex * 1.2f / ship.lateralSpeed, -1f, 1f);
-        ship.input.lift = Mathf.Clamp(ey * 1.2f / ship.verticalSpeed, -1f, 1f);
+        // 通り道へ向かう横・縦の速さを決め、それに必要な機首の向きへスティックを倒す（コースの曲がりの分も先回りして足す）
+        float sp = Mathf.Max(ship.Speed, 30f);
+        float wantYaw = Mathf.Asin(Mathf.Clamp(ex * 1.0f / sp, -0.5f, 0.5f));
+        float wantPitch = Mathf.Asin(Mathf.Clamp(ey * 1.0f / sp, -0.5f, 0.5f));
+        ship.input.steer = Mathf.Clamp((wantYaw - ship.Yaw) * 4f - ship.CurveYawRate / ship.turnRate, -1f, 1f);
+        ship.input.lift = Mathf.Clamp((wantPitch - ship.Pitch) * 4f - ship.CurvePitchRate / ship.pitchRate, -1f, 1f);
         ship.input.brake = false;
 
         // --- ブースト（エネルギーに余裕があるとき、ときどき） ---

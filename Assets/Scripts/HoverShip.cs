@@ -3,11 +3,14 @@ using UnityEngine;
 // 機体。コースの空間の中を、左右だけでなく上下にも自由に飛ぶ。
 // 位置は「コース上の距離 Progress」「左右のずれ X」「上下のずれ Y」で管理する。
 //
-// 操作の考え方（わかりやすさ優先）:
-// ・前へはコースに沿って自動で進む。速さはアクセル（常時）・ブースト・ブレーキで決まる。
-// ・スティックを倒した方向へ、倒した量に比例した速さで横・縦に動く。離せばすぐ止まる（勝手に流れない）。
+// 操作の考え方（自分で操縦している感覚を優先）:
+// ・スティック左右で機首が左右に回り（機体も傾く）、上下で機首が上下する。自動で向きを直す力は基本なし。
+//   コースが曲がれば、自分で機首を向けないと外側へ流れていく。
+// ・見えない壁には止められず、浅い角度なら壁に沿って滑る（少し減速）。正面から突っ込んだときだけ大きく減速。
+//   壁のすぐ近くでだけ、機首を少しコースの向きへ戻す弱いアシストがある。
 // ・ブレーキは押している間かならず減速する。ブーストはエネルギーがあればかならず加速する（ブレーキより優先）。
-// ・チューブの中では、壁の近くにいると磁力で壁に張り付き、左右で筒を一周（天井まで）回れる。
+// ・ブレーキ＋左右いっぱいでドリフト（速く曲がれる）。
+// ・チューブの中では、壁の近くにいると磁力で壁に張り付き、筒を一周（天井まで）回れる。
 //   「上」は筒の中心の向きになり、上を押すと壁から離れる。チューブを出ると向きは元に戻る。
 public class HoverShip : MonoBehaviour
 {
@@ -17,13 +20,15 @@ public class HoverShip : MonoBehaviour
     public float accelRate = 0.45f;
     public float brakePower = 150f;     // ブレーキの強さ（m/s を1秒で減らす量）
 
-    [Header("操縦（横・縦に動く速さ）")]
-    public float lateralSpeed = 60f;    // スティックを横いっぱいに倒したときの横の速さ
-    public float verticalSpeed = 48f;   // 縦いっぱいに倒したときの縦の速さ
-    public float response = 7f;         // スティックに反応する速さ（大きいほどキビキビ）
+    [Header("操縦（機首の回る速さ）")]
+    public float turnRate = 1.5f;       // スティック左右いっぱいで、機首が1秒に回る角度（ラジアン）
+    public float pitchRate = 1.2f;      // スティック上下いっぱいで、機首が1秒に上下する角度
+    public float maxYaw = 1.2f;         // コースの向きから機首がずれられる最大（約70度）
+    public float maxPitch = 0.9f;
+    public float wallAssist = 2.5f;     // 壁のすぐ近くで機首をコースの向きへ戻す強さ
 
     [Header("ドリフト（ブレーキ＋左右いっぱい）")]
-    public float driftSideBonus = 1.6f; // ドリフト中は横に速く動ける
+    public float driftSideBonus = 1.8f; // ドリフト中は機首が速く回る
     public float driftBrakeScale = 0.35f; // ドリフト中の減速はブレーキの35%
     public float driftRegenBonus = 2.5f;
     public float driftExitBoost = 10f;
@@ -53,7 +58,7 @@ public class HoverShip : MonoBehaviour
     public float HitFlash { get; private set; }
 
     // 基準機の値（特性の割合をかける元）
-    const float BaseMax = 155f, BaseBoostMax = 225f, BaseAccel = 0.45f, BaseLateral = 60f, BaseVertical = 48f, BaseResponse = 7f;
+    const float BaseMax = 155f, BaseBoostMax = 225f, BaseAccel = 0.45f, BaseTurn = 1.5f, BasePitch = 1.2f;
     const float SlipBonus = 0.08f;   // スリップストリーム中は最高速が8%上がる
     const float HitSlow = 2.2f;      // 被弾1ダメージあたりの失速（m/s、装甲100のとき）
 
@@ -84,7 +89,7 @@ public class HoverShip : MonoBehaviour
     public float ControlRoll { get; private set; }
     public bool OnWall { get; private set; }
 
-    Vector2 vel;            // 横・縦の動き（コースの左右・上下の成分, m/s）
+    float magnetVel;        // 磁力で壁へ寄る速さ（チューブ）
     float regenWait;
     float driftDir, driftTime;
     float pitchVisual;
@@ -99,9 +104,8 @@ public class HoverShip : MonoBehaviour
         maxSpeed = BaseMax * sp;
         boostMaxSpeed = BaseBoostMax * sp;
         accelRate = BaseAccel * ac;
-        lateralSpeed = BaseLateral * ha;
-        verticalSpeed = BaseVertical * ha;
-        response = BaseResponse * ha;
+        turnRate = BaseTurn * ha;
+        pitchRate = BasePitch * ha;
         Armor = s.armor / 100f;
         if (accentMat != null) accentMat.SetColor("_BaseColor", s.color);
     }
@@ -213,28 +217,49 @@ public class HoverShip : MonoBehaviour
             else Speed = Mathf.MoveTowards(Speed, target, 22f * dt);
         }
 
-        // --- 横・縦の動き: スティックの向きと量で決まる。離すとすぐ止まる ---
+        // --- 機首の向き: スティックで回す。コースが曲がると、相対的に機首がコースからずれていく ---
         TubeAmount = track.TubeAmount(Progress);
         bool inTube = TubeAmount > 0.98f;
         Vector2 rc = RightOf(ControlRoll), uc = UpOf(ControlRoll);
-        float side = lateralSpeed * (Drifting ? driftSideBonus : 1f);
-        // 止まっているときは横にも動きにくい（その場で横滑りしないように）
-        float moveScale = Mathf.Clamp01(Speed / 60f) * 0.7f + 0.3f;
-        Vector2 want = (rc * steer * side + uc * lift * verticalSpeed) * moveScale;
-        vel = Vector2.Lerp(vel, want, 1f - Mathf.Exp(-response * dt));
+        float kh = track.CurvatureH(Progress), kv = track.CurvatureV(Progress);
+        Vector2 curveWorld = new Vector2(-kh, -kv) * Speed;          // コースが曲がる分だけ、機首はコースに対して逆へずれる
+        CurveYawRate = Vector2.Dot(curveWorld, rc);
+        CurvePitchRate = Vector2.Dot(curveWorld, uc);
+        float turn = turnRate * (Drifting ? driftSideBonus : 1f);
+        float yaw = Yaw + (steer * turn + CurveYawRate) * dt;
+        float pitch = Pitch + (lift * pitchRate + CurvePitchRate) * dt;
 
-        // チューブ: 壁の近くにいると磁力で壁へ（上=中心向きを押している間は引き寄せない）
-        float rideR = Track.TubeR - rideGap;
+        // 壁のすぐ近くだけ、外へ向かう機首を少しコースの向きへ戻す（普段は効かない）
         Vector2 pos = new Vector2(X, Y);
-        float radial = pos.magnitude;
-        if (inTube && lift < 0.3f && radial > 0.01f)
+        Vector2 bd = track.Bounds2D(Progress);
+        float pw = track.BoundsPower(Progress);
+        float q = Track.BoundsRatio(pos, bd, pw);
+        if (q > 0.8f && !inTube)
         {
-            float m = Mathf.InverseLerp(rideR * magnetStart, rideR * 0.8f, radial);
-            if (m > 0f) vel += pos / radial * magnetPull * m * dt;
+            Vector2 n = Track.BoundsNormal(pos, bd, pw);
+            float near = Mathf.InverseLerp(0.8f, 1f, q);
+            float ny = Vector2.Dot(n, rc), np = Vector2.Dot(n, uc);
+            if (yaw * ny > 0f) yaw -= yaw * wallAssist * near * Mathf.Abs(ny) * dt;
+            if (pitch * np > 0f) pitch -= pitch * wallAssist * near * Mathf.Abs(np) * dt;
         }
+        Yaw = Mathf.Clamp(yaw, -maxYaw, maxYaw);
+        Pitch = Mathf.Clamp(pitch, -maxPitch, maxPitch);
 
-        pos += vel * dt;
-        Progress += Speed * dt;
+        // --- 移動 ---
+        float cp = Mathf.Cos(Pitch);
+        Vector2 heading = rc * (Mathf.Sin(Yaw) * cp) + uc * Mathf.Sin(Pitch); // 横・縦へ進む割合
+        pos += heading * Speed * dt;
+        Progress += Speed * Mathf.Cos(Yaw) * cp * dt;
+
+        // チューブ: 壁の近くにいると磁力で壁へ寄る（上=中心向きを押している間は寄らない）
+        float rideR = Track.TubeR - rideGap;
+        float radial = pos.magnitude;
+        if (inTube && lift < 0.3f && radial > rideR * magnetStart)
+        {
+            magnetVel = Mathf.Min(magnetVel + magnetPull * dt, 40f);
+            pos += pos / radial * magnetVel * dt;
+        }
+        else magnetVel = 0f;
 
         // --- チューブの壁に張り付く ---
         TubeAmount = track.TubeAmount(Progress);
@@ -246,52 +271,71 @@ public class HoverShip : MonoBehaviour
             Vector2 n = pos / radial;
             pos = n * rideR;
             OnWall = true;
-            float o = Vector2.Dot(vel, n);
-            if (o > 0f) vel -= n * o; // 壁に向かう動きは止め、壁に沿った動きは残す
+            magnetVel = 0f;
+            RemoveOutward(n); // 壁へ向かう機首は壁に沿う向きへ（減速しない）
         }
 
         // --- 操縦の基準の向き: チューブの壁では張り付いた位置に合わせる（天井なら逆さま）、外では水平に戻す ---
+        float newRoll = ControlRoll;
         if (inTube)
         {
             float wallness = Mathf.InverseLerp(rideR * 0.45f, rideR * 0.9f, radial);
             if (wallness > 0f)
-            {
-                float targetRoll = Mathf.Atan2(pos.x, -pos.y); // 真下=0、右の壁=+90度、天井=180度
-                ControlRoll = Mathf.LerpAngle(ControlRoll * Mathf.Rad2Deg, targetRoll * Mathf.Rad2Deg, 1f - Mathf.Exp(-14f * wallness * dt)) * Mathf.Deg2Rad;
-            }
+                newRoll = Mathf.LerpAngle(ControlRoll * Mathf.Rad2Deg, Mathf.Atan2(pos.x, -pos.y) * Mathf.Rad2Deg, 1f - Mathf.Exp(-14f * wallness * dt)) * Mathf.Deg2Rad;
         }
-        else
-        {
-            ControlRoll = Mathf.LerpAngle(ControlRoll * Mathf.Rad2Deg, 0f, 1f - Mathf.Exp(-2.5f * dt)) * Mathf.Deg2Rad;
-        }
+        else newRoll = Mathf.LerpAngle(ControlRoll * Mathf.Rad2Deg, 0f, 1f - Mathf.Exp(-2.5f * dt)) * Mathf.Deg2Rad;
+        SetControlRoll(newRoll);
 
-        // --- 飛べる範囲の外側（見えない壁）: 内側に戻し、外向きの動きだけ消す。減速はしない ---
-        Vector2 bd = track.Bounds2D(Progress);
-        float pw = track.BoundsPower(Progress);
-        float q = Track.BoundsRatio(pos, bd, pw);
+        // --- 見えない壁: 止めずに沿って滑らせる。浅い角度は少し、正面からは大きく減速 ---
+        bd = track.Bounds2D(Progress);
+        pw = track.BoundsPower(Progress);
+        q = Track.BoundsRatio(pos, bd, pw);
         if (q > 1f)
         {
             pos /= q;
             Vector2 n = Track.BoundsNormal(pos, bd, pw);
-            float o = Vector2.Dot(vel, n);
+            rc = RightOf(ControlRoll); uc = UpOf(ControlRoll);
+            Vector2 mv = rc * Mathf.Sin(Yaw) + uc * Mathf.Sin(Pitch);
+            float o = Vector2.Dot(mv, n); // 壁へ向かう角度（0=沿っている、1=真正面）
             if (o > 0f)
             {
-                if (o > 35f) { WallHits++; Impact = Mathf.Clamp01(o / 80f); }
-                vel -= n * o;
+                Speed *= 1f - Mathf.Clamp01(o * o * 0.6f);
+                if (o > 0.25f) { WallHits++; Impact = Mathf.Clamp01(o * 1.5f); }
+                RemoveOutward(n);
             }
         }
         X = pos.x; Y = pos.y;
 
-        // --- 見た目と照準のための向き ---
-        rc = RightOf(ControlRoll); uc = UpOf(ControlRoll);
-        float fwd = Mathf.Max(Speed, 25f);
-        Yaw = Mathf.Atan2(Vector2.Dot(vel, rc), fwd);
-        Pitch = Mathf.Atan2(Vector2.Dot(vel, uc), fwd);
         float targetDrift = Drifting ? driftDir * 0.55f : 0f;
         DriftAngle = Mathf.Lerp(DriftAngle, targetDrift, 1f - Mathf.Exp(-(Drifting ? 6f : 4f) * dt));
         SteerVisual = Mathf.Lerp(SteerVisual, steer, 1f - Mathf.Exp(-8f * dt));
         pitchVisual = Mathf.Lerp(pitchVisual, lift, 1f - Mathf.Exp(-6f * dt));
         UpdateTransform();
+    }
+
+    public float CurveYawRate { get; private set; }   // コースの曲がりで機首がずれていく速さ（CPU用）
+    public float CurvePitchRate { get; private set; }
+
+    // 機首の向きから、外向き(n: コースの左右・上下)の成分を取り除く（壁に沿う向きにする）
+    void RemoveOutward(Vector2 n)
+    {
+        Vector2 rc = RightOf(ControlRoll), uc = UpOf(ControlRoll);
+        Vector2 mv = rc * Mathf.Sin(Yaw) + uc * Mathf.Sin(Pitch);
+        float o = Vector2.Dot(mv, n);
+        if (o <= 0f) return;
+        mv -= n * o;
+        Yaw = Mathf.Asin(Mathf.Clamp(Vector2.Dot(mv, rc), -0.95f, 0.95f));
+        Pitch = Mathf.Asin(Mathf.Clamp(Vector2.Dot(mv, uc), -0.95f, 0.95f));
+    }
+
+    // 操縦の基準を回す。進んでいる向きが急に変わらないよう、Yaw/Pitch も合わせて直す
+    void SetControlRoll(float newRoll)
+    {
+        if (Mathf.Approximately(newRoll, ControlRoll)) return;
+        Vector2 mvWorld = RightOf(ControlRoll) * Mathf.Sin(Yaw) + UpOf(ControlRoll) * Mathf.Sin(Pitch);
+        ControlRoll = newRoll;
+        Yaw = Mathf.Asin(Mathf.Clamp(Vector2.Dot(mvWorld, RightOf(newRoll)), -0.95f, 0.95f));
+        Pitch = Mathf.Asin(Mathf.Clamp(Vector2.Dot(mvWorld, UpOf(newRoll)), -0.95f, 0.95f));
     }
 
     // コースに対する角度から、世界の向きを求める（操縦の基準の傾き込み）
@@ -313,7 +357,7 @@ public class HoverShip : MonoBehaviour
         transform.position = p + r * X + u * Y + shipUp * bob;
         MoveDir = DirFromAngles(Progress, Yaw, Pitch);
         Vector3 bodyDir = DirFromAngles(Progress, Yaw + DriftAngle, Pitch);
-        float roll = -SteerVisual * 28f - DriftAngle * Mathf.Rad2Deg * 0.5f;
+        float roll = -SteerVisual * 35f - DriftAngle * Mathf.Rad2Deg * 0.5f;
         ShipUp = shipUp;
         transform.rotation = Quaternion.LookRotation(bodyDir, shipUp) * Quaternion.Euler(-pitchVisual * 6f, 0f, roll);
 
