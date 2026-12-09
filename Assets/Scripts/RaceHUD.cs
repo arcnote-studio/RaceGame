@@ -35,8 +35,21 @@ public class RaceHUD : MonoBehaviour
     float BrakeR => Unit * 0.085f;
     float StickRange => Unit * 0.15f;
 
+#if UNITY_WEBGL && !UNITY_EDITOR
+    [System.Runtime.InteropServices.DllImport("__Internal")] static extern void RG_InitTouch();
+    [System.Runtime.InteropServices.DllImport("__Internal")] static extern int RG_GetTouches(float[] buf, int max);
+#endif
+    const int MaxTouches = 10;
+    readonly float[] touchBuf = new float[MaxTouches * 3];
+    System.Collections.Generic.HashSet<int> prevIds = new System.Collections.Generic.HashSet<int>();
+    System.Collections.Generic.HashSet<int> curIds = new System.Collections.Generic.HashSet<int>();
+
     void Awake()
     {
+#if UNITY_WEBGL && !UNITY_EDITOR
+        RG_InitTouch();
+        Input.simulateMouseWithTouches = false;
+#endif
         white = Texture2D.whiteTexture;
         circle = Mats.CircleTexture(false);
         ring = Mats.CircleTexture(true);
@@ -50,6 +63,20 @@ public class RaceHUD : MonoBehaviour
         touchBoost = touchBrake = touchFire = false;
         bool stickSeen = false;
 
+#if UNITY_WEBGL && !UNITY_EDITOR
+        // ブラウザから直接読んだタッチ（複数の指を確実に扱うため）
+        int n = RG_GetTouches(touchBuf, MaxTouches);
+        curIds.Clear();
+        for (int i = 0; i < n; i++)
+        {
+            int id = (int)touchBuf[i * 3];
+            var p = new Vector2(touchBuf[i * 3 + 1] * Screen.width, touchBuf[i * 3 + 2] * Screen.height);
+            usedTouch = true;
+            curIds.Add(id);
+            HandlePointer(id, p, !prevIds.Contains(id), false, ref stickSeen);
+        }
+        var swap = prevIds; prevIds = curIds; curIds = swap;
+#else
         for (int i = 0; i < Input.touchCount; i++)
         {
             var t = Input.GetTouch(i);
@@ -57,6 +84,7 @@ public class RaceHUD : MonoBehaviour
             HandlePointer(t.fingerId, t.position, t.phase == TouchPhase.Began,
                 t.phase == TouchPhase.Ended || t.phase == TouchPhase.Canceled, ref stickSeen);
         }
+#endif
         if (Input.touchCount == 0 && !usedTouch)
         {
             if (Input.GetMouseButton(0) || Input.GetMouseButtonUp(0))

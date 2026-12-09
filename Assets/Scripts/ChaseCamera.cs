@@ -26,7 +26,9 @@ public class ChaseCamera : MonoBehaviour
         boostAmt = Mathf.Lerp(boostAmt, ship.Boosting ? 1f : 0f, 1f - Mathf.Exp(-3f * dt));
 
         track.Frame(ship.Progress, out var p, out var f, out var r, out var u);
-        camUp = Vector3.Slerp(camUp, u, 1f - Mathf.Exp(-5f * dt));
+        // チューブの中では、機体の傾きに合わせてカメラも少し回る
+        Vector3 wantUp = Vector3.Slerp(u, ship.ShipUp, 0.65f);
+        camUp = Vector3.Slerp(camUp, wantUp, 1f - Mathf.Exp(-5f * dt));
 
         float sn = Mathf.Clamp01(ship.Speed / ship.maxSpeed);
         float targetDist = 7.5f + sn * 1.0f + boostAmt * 2.5f;
@@ -42,6 +44,21 @@ public class ChaseCamera : MonoBehaviour
         {
             float t = Time.time * 30f;
             pos += r * (Mathf.PerlinNoise(t, 0.3f) - 0.5f) * shake * 2f + u * (Mathf.PerlinNoise(0.7f, t) - 0.5f) * shake * 2f;
+        }
+
+        // チューブの中では、カメラが筒の外にはみ出さないように内側へ寄せる
+        if (ship.TubeAmount > 0.01f)
+        {
+            Vector2 bd = track.Bounds2D(ship.Progress);
+            Vector3 d = pos - p;
+            float lx = Vector3.Dot(d, r), ly = Vector3.Dot(d, u), lz = Vector3.Dot(d, f);
+            float ax = bd.x * 0.9f, ay = bd.y * 0.9f;
+            float q = Mathf.Sqrt((lx / ax) * (lx / ax) + (ly / ay) * (ly / ay));
+            if (q > 1f)
+            {
+                float s = Mathf.Lerp(1f, 1f / q, ship.TubeAmount);
+                pos = p + f * lz + r * (lx * s) + u * (ly * s);
+            }
         }
 
         transform.position = pos;

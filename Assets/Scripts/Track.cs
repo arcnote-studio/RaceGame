@@ -10,9 +10,9 @@ public class Track : MonoBehaviour
     public const float GroundY = -40f; // 地面の高さ
 
     // 飛べる範囲（楕円の半径）
-    public const float OpenHalfW = 55f, OpenHalfH = 26f; // 開けた区間
-    public const float TubeR = 34f;                      // チューブ区間（見た目の筒はこれより少し大きい）
-    const float TubeVisualR = 38f;
+    public const float OpenHalfW = 85f, OpenHalfH = 38f; // 開けた区間
+    public const float TubeR = 49f;                      // チューブ区間（見た目の筒はこれより少し大きい）
+    const float TubeVisualR = 50f;
     const float Blend = 140f;                            // 区間の切り替わりの長さ
 
     public float Length { get; private set; }

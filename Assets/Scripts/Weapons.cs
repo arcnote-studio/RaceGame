@@ -64,7 +64,9 @@ public class TargetField : MonoBehaviour
             track.Frame(sPos, out _, out _, out _, out var u);
             var t = new AirTarget
             {
-                basePos = track.Point(sPos, Mathf.Cos(ang) * bd.x * rad, Mathf.Sin(ang) * bd.y * rad),
+                basePos = track.TubeAmount(sPos) > 0.5f
+                    ? track.Point(sPos, Rn(-0.45f, 0.45f) * bd.x, -bd.y * Rn(0.55f, 0.8f)) // チューブでは底を走る機体から狙える低さに
+                    : track.Point(sPos, Mathf.Cos(ang) * bd.x * rad, Mathf.Sin(ang) * bd.y * rad),
                 up = u,
                 phase = Rn(0f, 10f),
                 hp = MaxHp,

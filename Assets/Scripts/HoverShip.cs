@@ -57,6 +57,8 @@ public class HoverShip : MonoBehaviour
     // 機体が進んでいる向き（世界の座標）
     public Vector3 MoveDir { get; private set; } = Vector3.forward;
     public Vector3 Velocity => MoveDir * Speed;
+    public float TubeAmount { get; private set; }   // 1ならチューブの中
+    public Vector3 ShipUp { get; private set; } = Vector3.up; // 機体の上方向（チューブでは筒の中心向き）
 
     float regenWait;
     float driftDir, driftTime;
@@ -91,6 +93,9 @@ public class HoverShip : MonoBehaviour
 
         float steer = controlEnabled ? ShipInput.Steer : 0f;
         float lift = controlEnabled ? ShipInput.Lift : 0f;
+        // チューブの中では上下の操作は使わない（底面に張り付いて走るため）
+        TubeAmount = track.TubeAmount(Progress);
+        lift *= 1f - TubeAmount;
         bool wantBoost = controlEnabled && ShipInput.Boost;
         bool brake = controlEnabled && ShipInput.Brake;
 
@@ -173,8 +178,8 @@ public class HoverShip : MonoBehaviour
         if (rr > 0.85f)
         {
             float push = (rr - 0.85f) * 2.5f * dt;
-            yaw -= ex / rr * push;
-            pitch -= ey / rr * push;
+            yaw -= ex / rr * push * (1f - TubeAmount * 0.7f);
+            pitch -= ey / rr * push * (1f - TubeAmount);
         }
         Yaw = yaw;
         Pitch = pitch;
@@ -188,9 +193,27 @@ public class HoverShip : MonoBehaviour
         float y = Y + Speed * Mathf.Sin(Pitch) * dt;
         Progress += Speed * Mathf.Cos(Yaw) * cp * dt;
 
+        // --- チューブの中: 底面（筒の内側の曲面）に張り付く ---
+        // 左右に動くと筒の壁を少し登る。チューブに近づくほど強く底へ引き寄せられる。
+        bd = track.Bounds2D(Progress);
+        TubeAmount = track.TubeAmount(Progress);
+        if (TubeAmount > 0.001f)
+        {
+            float lim = bd.x * 0.8f;
+            if (Mathf.Abs(x) > lim)
+            {
+                x = Mathf.Sign(x) * lim;
+                if (Yaw * Mathf.Sign(x) > 0f) Yaw = -Yaw * 0.35f;
+            }
+            float q = x / bd.x;
+            float surf = -bd.y * Mathf.Sqrt(Mathf.Max(0f, 1f - q * q)) * 0.985f;
+            float pull = TubeAmount >= 0.999f ? 1f : TubeAmount * (1f - Mathf.Exp(-8f * dt));
+            y = Mathf.Lerp(y, surf, pull);
+            Pitch = Mathf.Lerp(Pitch, 0f, TubeAmount * (1f - Mathf.Exp(-6f * dt)));
+        }
+
         // --- 外側の壁（見えない壁 / チューブの壁）との当たり ---
         Impact = Mathf.MoveTowards(Impact, 0f, dt * 3f);
-        bd = track.Bounds2D(Progress);
         float qx = x / bd.x, qy = y / bd.y;
         float r2 = Mathf.Sqrt(qx * qx + qy * qy);
         if (r2 > 1f)
@@ -235,7 +258,20 @@ public class HoverShip : MonoBehaviour
         MoveDir = DirFromAngles(Progress, Yaw, Pitch);
         Vector3 bodyDir = DirFromAngles(Progress, Yaw + DriftAngle, Pitch);
         float roll = -SteerVisual * 28f - DriftAngle * Mathf.Rad2Deg * 0.5f;
-        transform.rotation = Quaternion.LookRotation(bodyDir, u) * Quaternion.Euler(-pitchVisual * 6f, 0f, roll);
+        // チューブの中では、機体の上方向を筒の中心へ向ける（壁を登ると機体も傾く）
+        Vector3 shipUp = u;
+        if (TubeAmount > 0.001f)
+        {
+            Vector2 bd = track.Bounds2D(Progress);
+            Vector2 n = new Vector2(-X / (bd.x * bd.x), -Y / (bd.y * bd.y));
+            if (n.sqrMagnitude > 1e-8f)
+            {
+                n.Normalize();
+                shipUp = Vector3.Slerp(u, (r * n.x + u * n.y).normalized, TubeAmount);
+            }
+        }
+        ShipUp = shipUp;
+        transform.rotation = Quaternion.LookRotation(bodyDir, shipUp) * Quaternion.Euler(-pitchVisual * 6f, 0f, roll);
 
         if (flames != null)
         {
