@@ -7,7 +7,7 @@ public class ChaseCamera : MonoBehaviour
     public float baseFov = 60f;
 
     Camera cam;
-    float camX, camYaw, boostAmt, dist = 8f;
+    float camX, camY, camYaw, camPitch, boostAmt, dist = 8f;
     Vector3 camUp = Vector3.up;
 
     void Awake() { cam = GetComponent<Camera>(); }
@@ -18,8 +18,11 @@ public class ChaseCamera : MonoBehaviour
         float dt = Time.deltaTime;
         var track = ship.track;
 
-        camX = Mathf.Lerp(camX, ship.X, 1f - Mathf.Exp(-7f * dt));
+        float k = 1f - Mathf.Exp(-7f * dt);
+        camX = Mathf.Lerp(camX, ship.X, k);
+        camY = Mathf.Lerp(camY, ship.Y, k);
         camYaw = Mathf.Lerp(camYaw, ship.Yaw, 1f - Mathf.Exp(-4f * dt));
+        camPitch = Mathf.Lerp(camPitch, ship.Pitch, 1f - Mathf.Exp(-4f * dt));
         boostAmt = Mathf.Lerp(boostAmt, ship.Boosting ? 1f : 0f, 1f - Mathf.Exp(-3f * dt));
 
         track.Frame(ship.Progress, out var p, out var f, out var r, out var u);
@@ -29,12 +32,11 @@ public class ChaseCamera : MonoBehaviour
         float targetDist = 7.5f + sn * 1.0f + boostAmt * 2.5f;
         dist = Mathf.Lerp(dist, targetDist, 1f - Mathf.Exp(-3f * dt));
 
-        Vector3 dir = Quaternion.AngleAxis(camYaw * Mathf.Rad2Deg * 0.6f, u) * f;
-        Vector3 basePos = p + r * camX + u * ship.hoverHeight;
-        Vector3 pos = basePos - dir * dist + u * (2.6f + boostAmt * 0.3f);
-        Vector3 look = basePos + dir * 30f + u * 0.8f;
+        Vector3 dir = ship.DirFromAngles(ship.Progress, camYaw * 0.6f, camPitch * 0.6f);
+        Vector3 basePos = p + r * camX + u * camY;
+        Vector3 pos = basePos - dir * dist + camUp * (2.4f + boostAmt * 0.3f);
+        Vector3 look = basePos + dir * 30f + camUp * 0.8f;
 
-        // 揺れ
         float shake = boostAmt * 0.06f + ship.Impact * 0.5f + sn * 0.015f;
         if (shake > 0f)
         {

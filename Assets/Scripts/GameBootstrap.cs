@@ -6,6 +6,8 @@ public class GameBootstrap : MonoBehaviour
 {
     public Track track;
     public HoverShip ship;
+    public TargetField targets;
+    public MainCannon cannon;
 
     public float countdown = 3f;   // 0 になったらスタート（マイナスはスタート後の経過）
     public int lap;
@@ -47,6 +49,11 @@ public class GameBootstrap : MonoBehaviour
         cam.gameObject.AddComponent<ChaseCamera>().ship = ship;
 
         new GameObject("SpeedLines").AddComponent<SpeedLines>().Init(ship);
+
+        targets = new GameObject("Targets").AddComponent<TargetField>();
+        targets.Init(track, ship);
+        cannon = new GameObject("MainCannon").AddComponent<MainCannon>();
+        cannon.Init(ship, targets);
 
         gameObject.AddComponent<RaceHUD>().game = this;
         gameObject.AddComponent<SoundFx>().Init(this);

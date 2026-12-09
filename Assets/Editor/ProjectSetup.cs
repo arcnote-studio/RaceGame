@@ -90,6 +90,7 @@ public static class ProjectSetup
         Mat("GlowMagenta", Unlit, new Color(1f, 0.2f, 0.7f), cullOff: true);
         Mat("GlowOrange", Unlit, new Color(1f, 0.55f, 0.12f), cullOff: true);
         Mat("GlowWhite", Unlit, new Color(0.9f, 0.95f, 1f), cullOff: true);
+        Mat("GlowYellow", Unlit, new Color(1f, 0.92f, 0.35f), cullOff: true);
         Mat("Tunnel", Unlit, Color.white, cullOff: true);
         Mat("Ground", Unlit, Color.white);
     }

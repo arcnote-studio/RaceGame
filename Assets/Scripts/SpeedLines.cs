@@ -35,12 +35,14 @@ public class SpeedLines : MonoBehaviour
     void Respawn(int i, float ahead)
     {
         sPos[i] = ship.Progress + ahead;
-        float hw = ship.track.halfWidth;
-        // 機体の進路をふさがないよう、左右・上の方に置く
-        float side = Random.value < 0.5f ? -1f : 1f;
-        offs[i] = Random.value < 0.6f
-            ? new Vector2(side * Random.Range(4f, hw + 6f), Random.Range(3.5f, 12f))
-            : new Vector2(side * Random.Range(hw - 3f, hw + 8f), Random.Range(0.6f, 4f));
+        // 機体のまわり（少し離れたところ）に置く
+        Vector2 bd = ship.track.Bounds2D(sPos[i]);
+        float ang = Random.Range(0f, Mathf.PI * 2f);
+        float rad = Random.Range(6f, 22f);
+        var o = new Vector2(ship.X + Mathf.Cos(ang) * rad, ship.Y + Mathf.Sin(ang) * rad);
+        o.x = Mathf.Clamp(o.x, -bd.x, bd.x);
+        o.y = Mathf.Clamp(o.y, -bd.y, bd.y);
+        offs[i] = o;
     }
 
     void LateUpdate()

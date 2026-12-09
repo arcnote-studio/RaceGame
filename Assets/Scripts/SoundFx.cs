@@ -11,6 +11,9 @@ public class SoundFx : MonoBehaviour
     AudioClip hitClip, beepLow, beepHigh, lapClip, boostStartClip, driftBoostClip;
     int lastHits, lastDriftBoosts, lastCount = 99, lastLap;
     bool wasBoosting;
+    AudioSource gunSrc;
+    AudioClip shotClip, targetHitClip, explodeClip, overheatClip, dryClip;
+    int lastShots, lastTargetHits, lastDestroyed, lastOverheat, lastDry;
 
     public void Init(GameBootstrap g)
     {
@@ -27,6 +30,86 @@ public class SoundFx : MonoBehaviour
         lapClip = MakeChime();
         boostStartClip = MakeWhoosh(0.5f, 0.35f);
         driftBoostClip = MakeWhoosh(0.35f, 0.6f);
+        gunSrc = gameObject.AddComponent<AudioSource>();
+        gunSrc.playOnAwake = false;
+        shotClip = MakeShot();
+        targetHitClip = MakeBeep(1800f, 0.05f);
+        explodeClip = MakeExplosion();
+        overheatClip = MakeAlarm();
+        dryClip = MakeBeep(220f, 0.06f);
+    }
+
+    void UpdateWeapons()
+    {
+        var gun = game.cannon;
+        var tg = game.targets;
+        if (gun != null)
+        {
+            if (gun.ShotsFired != lastShots)
+            {
+                lastShots = gun.ShotsFired;
+                gunSrc.pitch = Random.Range(0.94f, 1.06f);
+                gunSrc.PlayOneShot(shotClip, 0.35f);
+            }
+            if (gun.OverheatCount != lastOverheat) { lastOverheat = gun.OverheatCount; oneShot.PlayOneShot(overheatClip, 0.5f); }
+            if (gun.DryFires != lastDry) { lastDry = gun.DryFires; oneShot.PlayOneShot(dryClip, 0.3f); }
+        }
+        if (tg != null)
+        {
+            if (tg.Hits != lastTargetHits) { lastTargetHits = tg.Hits; oneShot.PlayOneShot(targetHitClip, 0.25f); }
+            if (tg.Destroyed != lastDestroyed) { lastDestroyed = tg.Destroyed; oneShot.PlayOneShot(explodeClip, 0.8f); }
+        }
+    }
+
+    // 射撃音: 高い音から急に下がる「ピュン」
+    static AudioClip MakeShot()
+    {
+        int n = (int)(Rate * 0.12f);
+        var d = new float[n];
+        var rnd = new System.Random(13);
+        float ph = 0f;
+        for (int i = 0; i < n; i++)
+        {
+            float t = i / (float)Rate;
+            float f = Mathf.Lerp(1800f, 300f, t / 0.12f);
+            ph += 2f * Mathf.PI * f / Rate;
+            float sq = Mathf.Sign(Mathf.Sin(ph)) * 0.35f + Mathf.Sin(ph) * 0.4f;
+            float noise = ((float)rnd.NextDouble() * 2f - 1f) * 0.25f * Mathf.Exp(-t * 60f);
+            d[i] = (sq + noise) * Mathf.Exp(-t * 28f);
+        }
+        return Clip("Shot", d);
+    }
+
+    // 爆発: 低いドーンと長めのノイズ
+    static AudioClip MakeExplosion()
+    {
+        int n = (int)(Rate * 1.0f);
+        var d = new float[n];
+        var rnd = new System.Random(17);
+        float y = 0f;
+        for (int i = 0; i < n; i++)
+        {
+            float t = i / (float)Rate;
+            float x = (float)rnd.NextDouble() * 2f - 1f;
+            y += (x - y) * Mathf.Lerp(0.5f, 0.03f, Mathf.Clamp01(t * 2f));
+            float boom = Mathf.Sin(2f * Mathf.PI * (70f - t * 40f) * t) * Mathf.Exp(-t * 5f);
+            d[i] = (y * 2.2f * Mathf.Exp(-t * 3.5f) + boom * 0.8f);
+        }
+        return Clip("Explosion", d);
+    }
+
+    // オーバーヒート: ピピピッ
+    static AudioClip MakeAlarm()
+    {
+        int n = (int)(Rate * 0.5f);
+        var d = new float[n];
+        for (int i = 0; i < n; i++)
+        {
+            float t = i / (float)Rate;
+            bool on = Mathf.Repeat(t, 0.16f) < 0.1f;
+            d[i] = on ? Mathf.Sign(Mathf.Sin(2f * Mathf.PI * 990f * t)) * 0.25f : 0f;
+        }
+        return Clip("Alarm", d);
     }
 
     AudioSource Loop(AudioClip clip, float vol)
@@ -81,6 +164,7 @@ public class SoundFx : MonoBehaviour
 
         if (game.lap > 1 && game.lap != lastLap) oneShot.PlayOneShot(lapClip, 0.6f);
         lastLap = game.lap;
+        UpdateWeapons();
     }
 
     // ---------------- 波形づくり ----------------
