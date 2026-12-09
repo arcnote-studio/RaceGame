@@ -91,6 +91,7 @@ public class RaceHUD : MonoBehaviour
                 HandlePointer(999, Input.mousePosition, Input.GetMouseButtonDown(0), Input.GetMouseButtonUp(0), ref stickSeen);
         }
         if (!stickSeen) { stickId = -1; touchStick = Vector2.zero; }
+        CleanupFingers();
 
         // --- キーボード（PC で試す用） ---
         Vector2 k = Vector2.zero;
@@ -127,16 +128,35 @@ public class RaceHUD : MonoBehaviour
             touchStick = d / range;
             return;
         }
-        if (ended) return;
-        // いちばん近いボタン（少し大きめに判定）
-        float df = (p - FireCenter).magnitude / (FireR * 1.3f);
-        float db = (p - BoostCenter).magnitude / (BoostR * 1.35f);
-        float dk = (p - BrakeCenter).magnitude / (BrakeR * 1.4f);
-        float m = Mathf.Min(df, Mathf.Min(db, dk));
-        if (m > 1f) return;
-        if (m == df) touchFire = true;
-        else if (m == db) touchBoost = true;
-        else touchBrake = true;
+        if (ended) { fingerButton.Remove(id); return; }
+        seenFingers.Add(id);
+        // 指が触れたときに押したボタンを覚えておき、指が少しずれても離すまで押しっぱなしにする
+        if (!fingerButton.TryGetValue(id, out int btn))
+        {
+            float df = (p - FireCenter).magnitude / (FireR * 1.6f);
+            float db = (p - BoostCenter).magnitude / (BoostR * 1.7f);
+            float dk = (p - BrakeCenter).magnitude / (BrakeR * 1.4f);
+            float m = Mathf.Min(df, Mathf.Min(db, dk));
+            btn = m > 1f ? 0 : (m == df ? 1 : (m == db ? 2 : 3));
+            if (btn == 0) return; // ボタンの外は、触れた位置に近づいても反応させない
+            fingerButton[id] = btn;
+        }
+        if (btn == 1) touchFire = true;
+        else if (btn == 2) touchBoost = true;
+        else if (btn == 3) touchBrake = true;
+    }
+
+    readonly System.Collections.Generic.Dictionary<int, int> fingerButton = new System.Collections.Generic.Dictionary<int, int>();
+    readonly System.Collections.Generic.HashSet<int> seenFingers = new System.Collections.Generic.HashSet<int>();
+    readonly System.Collections.Generic.List<int> dropList = new System.Collections.Generic.List<int>();
+
+    // このフレームに見えなかった指のボタン記録を消す
+    void CleanupFingers()
+    {
+        dropList.Clear();
+        foreach (var kv in fingerButton) if (!seenFingers.Contains(kv.Key)) dropList.Add(kv.Key);
+        foreach (var id in dropList) fingerButton.Remove(id);
+        seenFingers.Clear();
     }
 
     // ---------------- 描画 ----------------
@@ -299,7 +319,9 @@ public class RaceHUD : MonoBehaviour
             }
             bool canFire = gun != null && !gun.Overheated && ship.Energy >= gun.shotEnergy;
             Button(FireCenter, FireR, "FIRE", new Color(1f, 0.85f, 0.2f), ShipInput.Fire, canFire, 0.045f);
-            Button(BoostCenter, BoostR, "BOOST", new Color(1f, 0.55f, 0.1f), ShipInput.Boost && ship.Boosting, ship.Energy > 10f || ship.Boosting, 0.034f);
+            Button(BoostCenter, BoostR, "BOOST", new Color(1f, 0.55f, 0.1f), ShipInput.Boost && ship.Boosting, ship.Energy > 1f || ship.Boosting, 0.034f);
+            if (ship.BoostDenied && Mathf.Repeat(Time.time, 0.4f) < 0.25f)
+                Label(new Rect(BoostCenter.x - BoostR * 1.5f, H - BoostCenter.y - BoostR * 1.6f, BoostR * 3f, u * 0.05f), "NO ENERGY", 0.03f, TextAnchor.MiddleCenter, new Color(1f, 0.3f, 0.2f));
             Button(BrakeCenter, BrakeR, "BRAKE", new Color(1f, 0.25f, 0.25f), ShipInput.Brake, true, 0.028f);
         }
     }

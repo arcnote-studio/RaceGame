@@ -27,7 +27,7 @@ public class ChaseCamera : MonoBehaviour
 
         track.Frame(ship.Progress, out var p, out var f, out var r, out var u);
         // チューブの中では、機体の傾きに合わせてカメラも少し回る
-        Vector3 wantUp = Vector3.Slerp(u, ship.ShipUp, 0.65f);
+        Vector3 wantUp = ship.ShipUp; // 天井に張り付いたらカメラも逆さまに
         camUp = Vector3.Slerp(camUp, wantUp, 1f - Mathf.Exp(-5f * dt));
 
         float sn = Mathf.Clamp01(ship.Speed / ship.maxSpeed);

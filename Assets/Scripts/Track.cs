@@ -14,6 +14,7 @@ public class Track : MonoBehaviour
     public const float TubeR = 49f;                      // チューブ区間（見た目の筒はこれより少し大きい）
     const float TubeVisualR = 50f;
     const float Blend = 140f;                            // 区間の切り替わりの長さ
+    const float Funnel = 50f;                            // 入口の何m手前で筒の大きさになるか
 
     public float Length { get; private set; }
 
@@ -176,8 +177,10 @@ public class Track : MonoBehaviour
         foreach (var t in tubes)
         {
             float d;
-            if (s >= t.x && s <= t.y) d = 0f;
-            else d = Mathf.Min(Mathf.Abs(s - t.x), Mathf.Abs(s - t.y), Mathf.Abs(s + Length - t.x), Mathf.Abs(s - Length - t.y));
+            // チューブの入口の少し手前で、飛べる範囲が筒の大きさまで狭まり終わるようにする（漏斗）
+            float a0 = t.x - Funnel, a1 = t.y + Funnel;
+            if (s >= a0 && s <= a1) d = 0f;
+            else d = Mathf.Min(Mathf.Abs(s - a0), Mathf.Abs(s - a1), Mathf.Abs(s + Length - a0), Mathf.Abs(s - Length - a1));
             best = Mathf.Max(best, 1f - Mathf.Clamp01(d / Blend));
         }
         return Mathf.SmoothStep(0f, 1f, best);
@@ -315,6 +318,13 @@ public class Track : MonoBehaviour
         {
             AddRing(ringA, t.x, new Vector2(TubeVisualR + 1f, TubeVisualR + 1f), 3f);
             AddRing(ringA, t.y, new Vector2(TubeVisualR + 1f, TubeVisualR + 1f), 3f);
+            // 入口・出口の手前の漏斗を示す輪
+            for (int k = 0; k < 3; k++)
+            {
+                float sa = t.x - Funnel - k * 45f, sb = t.y + Funnel + k * 45f;
+                AddRing(ringB, sa, Bounds2D(sa) + new Vector2(2f, 2f), 1.5f);
+                AddRing(ringB, sb, Bounds2D(sb) + new Vector2(2f, 2f), 1.5f);
+            }
         }
         ringA.ToObject("RingsCyan", Mats.Get("GlowCyan"), transform);
         ringB.ToObject("RingsMagenta", Mats.Get("GlowMagenta"), transform);
