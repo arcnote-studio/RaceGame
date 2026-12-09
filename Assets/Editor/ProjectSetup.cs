@@ -10,11 +10,16 @@ using UnityEngine.Rendering.Universal;
 // 使い方（例）:
 //   Unity.exe -batchmode -quit -projectPath <path> -executeMethod ProjectSetup.Setup
 //   Unity.exe -batchmode -quit -projectPath <path> -executeMethod ProjectSetup.BuildWebGL
+//   Unity.exe -batchmode -quit -projectPath <path> -executeMethod ProjectSetup.SetupAndBuild
 public static class ProjectSetup
 {
     const string SettingsDir = "Assets/Settings";
+    const string MaterialDir = "Assets/Resources/Materials";
     const string ScenePath = "Assets/Scenes/Main.unity";
     const string BuildDir = "docs"; // GitHub Pages で公開するフォルダ
+
+    const string Lit = "Universal Render Pipeline/Lit";
+    const string Unlit = "Universal Render Pipeline/Unlit";
 
     [MenuItem("RaceGame/Setup Project")]
     public static void Setup()
@@ -36,11 +41,11 @@ public static class ProjectSetup
             pipeline = UniversalRenderPipelineAsset.Create(renderer);
             AssetDatabase.CreateAsset(pipeline, pipelinePath);
         }
-        // スマホ向けに軽めの設定
+        // スマホ向けに軽めの設定（影なし）
         pipeline.renderScale = 1f;
         pipeline.msaaSampleCount = 1;
         pipeline.supportsHDR = false;
-        pipeline.shadowDistance = 40f;
+        pipeline.shadowDistance = 0f;
         EditorUtility.SetDirty(pipeline);
 
         GraphicsSettings.defaultRenderPipeline = pipeline;
@@ -64,30 +69,85 @@ public static class ProjectSetup
         PlayerSettings.WebGL.memorySize = 256;
         PlayerSettings.runInBackground = false;
 
-        // --- 動作確認用の最小シーン ---
-        if (!File.Exists(ScenePath))
-        {
-            var scene = EditorSceneManager.NewScene(NewSceneSetup.DefaultGameObjects, NewSceneMode.Single);
-            var cam = Camera.main;
-            cam.transform.position = new Vector3(0f, 1.5f, -5f);
-            cam.transform.rotation = Quaternion.Euler(10f, 0f, 0f);
-            cam.clearFlags = CameraClearFlags.SolidColor;
-            cam.backgroundColor = new Color(0.05f, 0.07f, 0.15f);
-
-            var cube = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            cube.name = "TestCube";
-            cube.transform.position = new Vector3(0f, 1f, 0f);
-            cube.AddComponent<Spinner>();
-
-            var ground = GameObject.CreatePrimitive(PrimitiveType.Plane);
-            ground.name = "Ground";
-
-            EditorSceneManager.SaveScene(scene, ScenePath);
-        }
-        EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(ScenePath, true) };
+        CreateMaterials();
+        CreateScene();
 
         AssetDatabase.SaveAssets();
         Debug.Log("[ProjectSetup] Setup finished.");
+    }
+
+    // ゲームで使うマテリアル（色・見た目）を作る。実行時に Resources から読み込む。
+    static void CreateMaterials()
+    {
+        Directory.CreateDirectory(MaterialDir);
+        Mat("Road", Lit, Color.white, smooth: 0.55f);
+        Mat("Building", Lit, new Color(0.13f, 0.15f, 0.22f), smooth: 0.2f);
+        Mat("ShipBody", Lit, new Color(0.92f, 0.93f, 0.96f), smooth: 0.75f, metal: 0.2f);
+        Mat("ShipAccent", Lit, new Color(0.9f, 0.15f, 0.1f), smooth: 0.6f);
+        Mat("Dark", Unlit, new Color(0.05f, 0.06f, 0.1f), cullOff: true);
+        Mat("Shadow", Unlit, new Color(0.01f, 0.01f, 0.02f));
+        Mat("GlowCyan", Unlit, new Color(0.2f, 0.95f, 1f), cullOff: true);
+        Mat("GlowMagenta", Unlit, new Color(1f, 0.2f, 0.7f), cullOff: true);
+        Mat("GlowOrange", Unlit, new Color(1f, 0.55f, 0.12f), cullOff: true);
+        Mat("GlowWhite", Unlit, new Color(0.9f, 0.95f, 1f), cullOff: true);
+        Mat("Tunnel", Unlit, Color.white, cullOff: true);
+        Mat("Ground", Unlit, Color.white);
+    }
+
+    static void Mat(string name, string shaderName, Color color, float smooth = 0.5f, float metal = 0f, bool cullOff = false)
+    {
+        var path = MaterialDir + "/" + name + ".mat";
+        var shader = Shader.Find(shaderName);
+        var m = AssetDatabase.LoadAssetAtPath<Material>(path);
+        if (m == null)
+        {
+            m = new Material(shader);
+            AssetDatabase.CreateAsset(m, path);
+        }
+        else m.shader = shader;
+        m.SetColor("_BaseColor", color);
+        if (m.HasProperty("_Smoothness")) m.SetFloat("_Smoothness", smooth);
+        if (m.HasProperty("_Metallic")) m.SetFloat("_Metallic", metal);
+        if (m.HasProperty("_Cull")) m.SetFloat("_Cull", cullOff ? 0f : 2f);
+        m.doubleSidedGI = cullOff;
+        m.enableInstancing = true;
+        EditorUtility.SetDirty(m);
+    }
+
+    // シーン: カメラ・ライト・GameBootstrap だけ。コースや機体は起動時に作られる。
+    static void CreateScene()
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(ScenePath));
+        var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+
+        var camGo = new GameObject("Main Camera", typeof(Camera), typeof(AudioListener)) { tag = "MainCamera" };
+        var cam = camGo.GetComponent<Camera>();
+        cam.clearFlags = CameraClearFlags.SolidColor;
+        cam.backgroundColor = new Color(0.03f, 0.04f, 0.1f);
+        cam.farClipPlane = 2200f;
+
+        var lightGo = new GameObject("Sun", typeof(Light));
+        var light = lightGo.GetComponent<Light>();
+        light.type = LightType.Directional;
+        light.intensity = 1.3f;
+        light.color = new Color(1f, 0.95f, 0.9f);
+        light.shadows = LightShadows.None;
+        lightGo.transform.rotation = Quaternion.Euler(45f, -30f, 0f);
+
+        new GameObject("Game", typeof(GameBootstrap));
+
+        // 霧を使うことを保存しておく（ビルド時に霧用の描画機能が削られないように）
+        RenderSettings.fog = true;
+        RenderSettings.fogMode = FogMode.Linear;
+        RenderSettings.fogColor = cam.backgroundColor;
+        RenderSettings.fogStartDistance = 250f;
+        RenderSettings.fogEndDistance = 1500f;
+        RenderSettings.ambientMode = AmbientMode.Flat;
+        RenderSettings.ambientLight = new Color(0.4f, 0.42f, 0.55f);
+        RenderSettings.skybox = null;
+
+        EditorSceneManager.SaveScene(scene, ScenePath);
+        EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(ScenePath, true) };
     }
 
     [MenuItem("RaceGame/Build WebGL (docs)")]
@@ -104,8 +164,30 @@ public static class ProjectSetup
         var report = BuildPipeline.BuildPlayer(options);
         // GitHub Pages の Jekyll 処理を止める（_ で始まるファイルが消えないように）
         File.WriteAllText(Path.Combine(BuildDir, ".nojekyll"), "");
+        PatchIndexHtml();
         Debug.Log("[ProjectSetup] Build result: " + report.summary.result + " size=" + report.summary.totalSize);
         if (Application.isBatchMode && report.summary.result != BuildResult.Succeeded)
             EditorApplication.Exit(1);
+    }
+
+    public static void SetupAndBuild()
+    {
+        Setup();
+        BuildWebGL();
+    }
+
+    // スマホ向けに index.html を少し調整する
+    static void PatchIndexHtml()
+    {
+        var path = Path.Combine(BuildDir, "index.html");
+        if (!File.Exists(path)) return;
+        var html = File.ReadAllText(path);
+        // 高解像度スマホで重くなりすぎないよう、描画解像度に上限をつける
+        html = html.Replace("// config.devicePixelRatio = 1;", "config.devicePixelRatio = Math.min(window.devicePixelRatio || 1, 1.5);");
+        // タッチ操作でページがスクロール・拡大されないようにする
+        if (!html.Contains("touch-action"))
+            html = html.Replace("</head>", "    <style>html,body{margin:0;overflow:hidden;overscroll-behavior:none;} #unity-canvas{touch-action:none;}</style>\n  </head>");
+        html = html.Replace("<title>Unity Web Player | RaceGame</title>", "<title>RaceGame - Hover Race Prototype</title>");
+        File.WriteAllText(path, html);
     }
 }

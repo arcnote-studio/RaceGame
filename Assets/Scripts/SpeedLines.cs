@@ -1,0 +1,65 @@
+using UnityEngine;
+
+// 速度線。コースの周りの空間に細い光の線を置き、機体が追い越したら前方に置き直す。
+public class SpeedLines : MonoBehaviour
+{
+    public HoverShip ship;
+    const int Count = 28;
+    Transform[] lines;
+    float[] sPos;
+    Vector2[] offs;
+
+    public void Init(HoverShip s)
+    {
+        ship = s;
+        lines = new Transform[Count];
+        sPos = new float[Count];
+        offs = new Vector2[Count];
+        var mb = new MeshBuilder();
+        mb.AddBox(Vector3.zero, Quaternion.identity, Vector3.one);
+        var mesh = mb.ToMesh("SpeedLine");
+        var mat = Mats.Get("GlowWhite");
+        for (int i = 0; i < Count; i++)
+        {
+            var go = new GameObject("SpeedLine" + i);
+            go.transform.SetParent(transform, false);
+            go.AddComponent<MeshFilter>().sharedMesh = mesh;
+            var mr = go.AddComponent<MeshRenderer>();
+            mr.sharedMaterial = mat;
+            mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            lines[i] = go.transform;
+            Respawn(i, Random.Range(20f, 220f));
+        }
+    }
+
+    void Respawn(int i, float ahead)
+    {
+        sPos[i] = ship.Progress + ahead;
+        float hw = ship.track.halfWidth;
+        // 機体の進路をふさがないよう、左右・上の方に置く
+        float side = Random.value < 0.5f ? -1f : 1f;
+        offs[i] = Random.value < 0.6f
+            ? new Vector2(side * Random.Range(4f, hw + 6f), Random.Range(3.5f, 12f))
+            : new Vector2(side * Random.Range(hw - 3f, hw + 8f), Random.Range(0.6f, 4f));
+    }
+
+    void LateUpdate()
+    {
+        if (ship == null) return;
+        float speed = ship.Speed;
+        float sn = Mathf.InverseLerp(90f, 200f, speed);
+        bool show = sn > 0.01f;
+        for (int i = 0; i < Count; i++)
+        {
+            if (sPos[i] < ship.Progress - 12f) Respawn(i, Random.Range(120f, 240f));
+            var t = lines[i];
+            t.gameObject.SetActive(show);
+            if (!show) continue;
+            ship.track.Frame(sPos[i], out var p, out var f, out var r, out var u);
+            t.position = p + r * offs[i].x + u * offs[i].y;
+            t.rotation = Quaternion.LookRotation(f, u);
+            float thick = 0.04f + sn * 0.05f;
+            t.localScale = new Vector3(thick, thick, 2f + sn * 10f + (ship.Boosting ? 6f : 0f));
+        }
+    }
+}

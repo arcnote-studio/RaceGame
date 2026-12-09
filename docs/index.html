@@ -3,9 +3,10 @@
   <head>
     <meta charset="utf-8">
     <meta http-equiv="Content-Type" content="text/html; charset=utf-8">
-    <title>Unity Web Player | RaceGame</title>
+    <title>RaceGame - Hover Race Prototype</title>
     <link rel="shortcut icon" href="TemplateData/favicon.ico">
     <link rel="stylesheet" href="TemplateData/style.css">
+      <style>html,body{margin:0;overflow:hidden;overscroll-behavior:none;} #unity-canvas{touch-action:none;}</style>
   </head>
   <body>
     <div id="unity-container" class="unity-desktop">
@@ -99,7 +100,7 @@
 
         // To lower canvas resolution on mobile devices to gain some
         // performance, uncomment the following line:
-        // config.devicePixelRatio = 1;
+        config.devicePixelRatio = Math.min(window.devicePixelRatio || 1, 1.5);
 
 
       } else {
