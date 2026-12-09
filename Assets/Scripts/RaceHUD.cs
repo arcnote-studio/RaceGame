@@ -426,14 +426,13 @@ public class RaceHUD : MonoBehaviour
                 if (r.isPlayer) continue;
                 Vector3 wp = r.ship.transform.position;
                 float dist = Vector3.Distance(wp, cam.transform.position);
-                if (dist > 1200f || dist < 35f) continue; // 近くの機体は見えるので目印なし
+                if (dist > 1200f || dist < 150f) continue; // 近くの機体はそのまま見えるので目印なし
                 Vector3 sp = cam.WorldToScreenPoint(wp + r.ship.ShipUp * 2.5f);
                 if (sp.z <= 0f) continue;
-                // 小さな点と順位の数字を、機体の少し上に出す（機体が隠れないように）
-                float sz = u * 0.007f;
-                float lift = Mathf.Clamp(u * 6f / Mathf.Max(sp.z, 1f), u * 0.02f, u * 0.06f);
-                Circle(new Vector2(sp.x, sp.y + lift), sz, circle, new Color(r.ship.spec.color.r, r.ship.spec.color.g, r.ship.spec.color.b, 0.85f));
-                Label(new Rect(sp.x - u * 0.05f, H - sp.y - lift - sz - u * 0.035f, u * 0.1f, u * 0.03f), r.position.ToString(), 0.022f, TextAnchor.MiddleCenter, new Color(1f, 1f, 1f, 0.8f));
+                // 順位の小さな数字だけを、機体の上に離して出す（機体を隠さないように）
+                float above = Mathf.Clamp(u * 8f / Mathf.Max(sp.z, 1f), u * 0.025f, u * 0.05f);
+                var mc = r.ship.spec.color;
+                Label(new Rect(sp.x - u * 0.04f, H - sp.y - above - u * 0.025f, u * 0.08f, u * 0.025f), r.position.ToString(), 0.018f, TextAnchor.MiddleCenter, new Color(mc.r, mc.g, mc.b, 0.75f));
             }
 
             // --- 照準（機体の進む先）とロックオン ---
@@ -450,10 +449,9 @@ public class RaceHUD : MonoBehaviour
                     Vector3 tp = cam.WorldToScreenPoint(gun.LockPos);
                     if (tp.z > 0f)
                     {
-                        float size = Mathf.Clamp(u * 8f / tp.z, u * 0.03f, u * 0.07f);
+                        float size = Mathf.Clamp(u * 10f / tp.z, u * 0.035f, u * 0.06f); // 狙った相手より一回り大きい輪（中の機体が見えるように）
                         float pulse = 1f + Mathf.Sin(Time.time * 12f) * 0.08f;
-                        Circle(new Vector2(tp.x, tp.y), size * pulse, ring, new Color(1f, 0.25f, 0.2f, 0.95f));
-                        Label(new Rect(tp.x - u * 0.1f, H - tp.y + size, u * 0.2f, u * 0.04f), "LOCK", 0.028f, TextAnchor.MiddleCenter, new Color(1f, 0.35f, 0.3f));
+                        Circle(new Vector2(tp.x, tp.y), size * pulse, ring, new Color(1f, 0.25f, 0.2f, 0.7f));
                     }
                 }
             }
