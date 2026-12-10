@@ -625,3 +625,76 @@ def ring_box(w, h, zc=0.0, ch=0.25, below=0.5):
 def barrel(name, r, length, y0, x=0.0, z=0.0, m=None, verts=10):
     """Gun barrel along +Y starting at y0."""
     return cyl(name, r, length, loc=(x, y0 + length / 2, z), rot=(-90, 0, 0), m=m, verts=verts)
+
+
+def voxel_volume(path, step=0.05, pad=2):
+    """High quality voxelization for sprite stacking -> .npz with
+       occ   (L,H,W) bool   solid voxels (bottom layer first, row 0 = +Y/forward)
+       color (L,H,W,3) uint8 sRGB base colour of the NEAREST surface (unlit)
+       emit  (L,H,W) bool   voxels from materials named Glow* (unlit, bloom)
+       step  voxel size in metres (same in x, y, z).
+    Lighting is NOT baked: the renderer lights voxels at draw time so light stays
+    fixed in the world while the ship turns."""
+    import numpy as np
+    from mathutils.bvhtree import BVHTree
+    dg = bpy.context.evaluated_depsgraph_get()
+    verts, polys, cols, emis = [], [], [], []
+    to_srgb = lambda c: c * 12.92 if c <= 0.0031308 else 1.055 * c ** (1 / 2.4) - 0.055
+    for o in mesh_objects():
+        e = o.evaluated_get(dg)
+        me = e.to_mesh()
+        base = len(verts)
+        verts += [o.matrix_world @ v.co for v in me.vertices]
+        for p in me.polygons:
+            mt = o.material_slots[p.material_index].material if p.material_index < len(o.material_slots) else None
+            if mt and mt.name == 'OutlineMat':
+                continue
+            c = mt.diffuse_color if mt else (0.8, 0.8, 0.8, 1)
+            polys.append([base + i for i in p.vertices])
+            cols.append([int(255 * min(1, to_srgb(ch))) for ch in c[:3]])
+            emis.append(bool(mt and mt.name.startswith('Glow')))
+        e.to_mesh_clear()
+    bvh = BVHTree.FromPolygons(verts, polys)
+    lo, hi = bounds()
+    W = int(math.ceil((hi.x - lo.x) / step)) + 2 * pad
+    H = int(math.ceil((hi.y - lo.y) / step)) + 2 * pad
+    L = int(math.ceil((hi.z - lo.z) / step)) + 1
+    ox, oy, oz = lo.x - pad * step, lo.y - pad * step, lo.z
+    occ = np.zeros((L, H, W), bool)
+    up = Vector((0, 0, 1))
+    for j in range(H):
+        y = oy + (H - 1 - j + 0.5) * step
+        for i in range(W):
+            x = ox + (i + 0.5) * step
+            z0 = Vector((x, y, lo.z - 1))
+            hits = []
+            for _ in range(64):
+                loc, nrm, idx, dist = bvh.ray_cast(z0, up)
+                if loc is None:
+                    break
+                hits.append(loc.z)
+                z0 = loc + Vector((0, 0, 1e-5))
+            for k in range(0, len(hits) - 1, 2):
+                a = max(0, int(math.floor((hits[k] - oz) / step + 0.5)))
+                b = min(L, int(math.floor((hits[k + 1] - oz) / step + 0.5)))
+                occ[a:b, j, i] = True
+    # surface voxels: solid with at least one empty 6-neighbour
+    padv = np.pad(occ, 1)
+    nb = np.zeros_like(occ)
+    for ax in range(3):
+        for s in (1, -1):
+            nb |= ~np.roll(padv, s, axis=ax)[1:-1, 1:-1, 1:-1]
+    surf = occ & nb
+    color = np.zeros((L, H, W, 3), np.uint8)
+    emit = np.zeros((L, H, W), bool)
+    for l, j, i in zip(*np.nonzero(surf)):
+        p = Vector((ox + (i + 0.5) * step, oy + (H - 1 - j + 0.5) * step, oz + (l + 0.5) * step))
+        loc, nrm, idx, dist = bvh.find_nearest(p)
+        if idx is not None:
+            color[l, j, i] = cols[idx]
+            emit[l, j, i] = emis[idx]
+    interior = occ & ~surf
+    color[interior] = (40, 40, 48)
+    np.savez_compressed(path, occ=occ, color=color, emit=emit, step=step)
+    print(f'[voxel_volume] {path} L={L} H={H} W={W} solid={int(occ.sum())} surface={int(surf.sum())}')
+    return occ.shape
