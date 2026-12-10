@@ -19,6 +19,7 @@ from mathutils import Vector
 # ---------------------------------------------------------------- scene
 def reset():
     bpy.ops.wm.read_factory_settings(use_empty=True)
+    _MATS.clear()
     s = bpy.context.scene
     s.unit_settings.system = 'METRIC'
     s.unit_settings.scale_length = 1.0
@@ -229,19 +230,33 @@ def report():
 
 
 # ---------------------------------------------------------------- review renders
-def studio(bg='#20242c', key=3.0):
-    """Neutral 3-point light + gradient-free background. Same every time so
-    renders are comparable between iterations."""
+def studio(bg='#20242c', key=3.0, toon=False):
+    """Neutral 3-point light. Same every time so renders are comparable.
+    toon=True: one key sun + background that is seen by the camera but gives no
+    ambient light, so cel bands stay clean."""
     s = bpy.context.scene
     w = bpy.data.worlds.new('World')
     s.world = w
     w.use_nodes = True
-    w.node_tree.nodes['Background'].inputs['Color'].default_value = hexcol(bg)
-    w.node_tree.nodes['Background'].inputs['Strength'].default_value = 0.6
+    nt = w.node_tree
+    bgn = nt.nodes['Background']
+    bgn.inputs['Color'].default_value = hexcol(bg)
+    bgn.inputs['Strength'].default_value = 1.0 if toon else 0.6
+    if toon:
+        lp = nt.nodes.new('ShaderNodeLightPath')
+        dark = nt.nodes.new('ShaderNodeBackground')
+        dark.inputs['Color'].default_value = (0.08, 0.08, 0.1, 1)
+        mix = nt.nodes.new('ShaderNodeMixShader')
+        nt.links.new(lp.outputs['Is Camera Ray'], mix.inputs[0])
+        nt.links.new(dark.outputs[0], mix.inputs[1])
+        nt.links.new(bgn.outputs[0], mix.inputs[2])
+        nt.links.new(mix.outputs[0], nt.nodes['World Output'].inputs[0])
     lo, hi = bounds()
     r = max((hi - lo).length, 1.0)
-    for nm, d, e in (('Key', (1, -1, 1.2), key), ('Fill', (-1.2, -0.6, 0.5), key * 0.4),
-                     ('Rim', (0, 1.3, 0.9), key * 0.8)):
+    rig = (('Key', (1, -1, 1.2), key),) if toon else (
+        ('Key', (1, -1, 1.2), key), ('Fill', (-1.2, -0.6, 0.5), key * 0.4),
+        ('Rim', (0, 1.3, 0.9), key * 0.8))
+    for nm, d, e in rig:
         ld = bpy.data.lights.new(nm, 'SUN')
         ld.energy = e
         lo_ = bpy.data.objects.new(nm, ld)
@@ -269,7 +284,8 @@ def render_views(outdir, views=('hero', 'front', 'side', 'top', 'back', 'hero_re
         s.cycles.use_denoising = True
     s.render.resolution_x = s.render.resolution_y = res
     s.render.film_transparent = False
-    s.view_settings.view_transform = 'AgX' if 'AgX' in [i.identifier for i in s.view_settings.bl_rna.properties['view_transform'].enum_items] else 'Filmic'
+    if engine == 'CYCLES':
+        s.view_settings.view_transform = 'AgX' if 'AgX' in [i.identifier for i in s.view_settings.bl_rna.properties['view_transform'].enum_items] else 'Filmic'
     lo, hi = bounds()
     c = (lo + hi) / 2
     rad = (hi - lo).length / 2
@@ -346,3 +362,212 @@ def export_glb(path):
 
 def save_blend(path):
     bpy.ops.wm.save_as_mainfile(filepath=path)
+
+
+# ================================================================ stylized looks
+def toon_mat(name, color, shade='#000000', steps=2, shade_mix=0.45, rim=None):
+    """Cel-shaded material (EEVEE only: uses Shader to RGB).
+    Light is cut into `steps` flat bands; shadow = color darkened toward `shade`."""
+    if name in _MATS:
+        return _MATS[name]
+    m = bpy.data.materials.new(name)
+    m.use_nodes = True
+    nt = m.node_tree
+    nt.nodes.clear()
+    N = nt.nodes.new
+    out = N('ShaderNodeOutputMaterial')
+    dif = N('ShaderNodeBsdfDiffuse')
+    s2r = N('ShaderNodeShaderToRGB')
+    ramp = N('ShaderNodeValToRGB')
+    ramp.color_ramp.interpolation = 'CONSTANT'
+    els = ramp.color_ramp.elements
+    lit, dark = hexcol(color), hexcol(shade)
+    dk = tuple(lit[i] * (1 - shade_mix) + dark[i] * shade_mix for i in range(3)) + (1,)
+    els[0].position, els[0].color = 0.0, dk
+    els[1].position, els[1].color = 0.22 if steps == 2 else 0.35, lit  # tuned for a key sun of ~3
+    if steps >= 3:
+        mid = tuple((lit[i] + dk[i]) / 2 for i in range(3)) + (1,)
+        e = els.new(0.1)
+        e.color = mid
+    emi = N('ShaderNodeEmission')
+    nt.links.new(dif.outputs[0], s2r.inputs[0])
+    nt.links.new(s2r.outputs['Color'], ramp.inputs['Fac'])
+    nt.links.new(ramp.outputs['Color'], emi.inputs['Color'])
+    nt.links.new(emi.outputs[0], out.inputs[0])
+    m.diffuse_color = lit
+    _MATS[name] = m
+    return m
+
+
+def flat_mat(name, color):
+    """Unlit flat color (for pixel art / sprite renders: exact palette colors)."""
+    if name in _MATS:
+        return _MATS[name]
+    m = bpy.data.materials.new(name)
+    m.use_nodes = True
+    nt = m.node_tree
+    nt.nodes.clear()
+    e = nt.nodes.new('ShaderNodeEmission')
+    e.inputs['Color'].default_value = hexcol(color)
+    o = nt.nodes.new('ShaderNodeOutputMaterial')
+    nt.links.new(e.outputs[0], o.inputs[0])
+    m.diffuse_color = hexcol(color)
+    _MATS[name] = m
+    return m
+
+
+def add_outline(o, thickness=0.03, color='#101018'):
+    """Inverted-hull outline: same trick Unity toon shaders use (works in any engine
+    because it is real geometry). Costs 2x tris of the object."""
+    if 'OutlineMat' not in _MATS:
+        m = bpy.data.materials.new('OutlineMat')
+        m.use_nodes = True
+        nt = m.node_tree
+        nt.nodes.clear()
+        e = nt.nodes.new('ShaderNodeEmission')
+        e.inputs['Color'].default_value = hexcol(color)
+        out = nt.nodes.new('ShaderNodeOutputMaterial')
+        # the shell must not cast shadows onto the object it wraps
+        lp = nt.nodes.new('ShaderNodeLightPath')
+        tr = nt.nodes.new('ShaderNodeBsdfTransparent')
+        mix = nt.nodes.new('ShaderNodeMixShader')
+        nt.links.new(lp.outputs['Is Shadow Ray'], mix.inputs[0])
+        nt.links.new(e.outputs[0], mix.inputs[1])
+        nt.links.new(tr.outputs[0], mix.inputs[2])
+        nt.links.new(mix.outputs[0], out.inputs[0])
+        m.use_backface_culling = True
+        try:
+            m.use_transparent_shadow = True
+        except Exception:
+            pass
+        _MATS['OutlineMat'] = m
+    m = _MATS['OutlineMat']
+    o.data.materials.append(m)
+    sol = o.modifiers.new('Outline', 'SOLIDIFY')
+    sol.thickness = -thickness
+    sol.use_flip_normals = True
+    sol.material_offset = len(o.data.materials) - 1
+    sol.use_rim = False
+    for s in o.material_slots:
+        if s.material and s.material is not m:
+            s.material.use_backface_culling = True
+    return sol
+
+
+def eevee(res=512, samples=16, transparent=False, pixel=False):
+    """EEVEE settings. pixel=True: 1 sample, no filtering, Standard view -> crisp pixels."""
+    s = bpy.context.scene
+    s.render.engine = 'BLENDER_EEVEE_NEXT'
+    s.eevee.taa_render_samples = 1 if pixel else samples
+    s.render.filter_size = 0.0 if pixel else 1.5
+    s.view_settings.view_transform = 'Standard'
+    s.render.film_transparent = transparent
+    s.render.resolution_x = s.render.resolution_y = res
+
+
+# ================================================================ 3D -> 2D sprites
+def render_turntable(outdir, n_dirs=8, res=64, elev_deg=35, pixel=True, ortho=True, prefix='dir'):
+    """Rotate every mesh around Z and render n_dirs images with a transparent
+    background. Use for 8-direction sprites or pre-rendered pixel art."""
+    os.makedirs(outdir, exist_ok=True)
+    s = bpy.context.scene
+    eevee(res=res, transparent=True, pixel=pixel)
+    lo, hi = bounds()
+    c = (lo + hi) / 2
+    rad = (hi - lo).length / 2
+    piv = bpy.data.objects.new('Pivot', None)
+    s.collection.objects.link(piv)
+    piv.location = c
+    for o in mesh_objects():
+        o.parent = piv
+        o.matrix_parent_inverse = piv.matrix_world.inverted()
+    cam_d = bpy.data.cameras.new('SpriteCam')
+    cam = bpy.data.objects.new('SpriteCam', cam_d)
+    s.collection.objects.link(cam)
+    s.camera = cam
+    cam_d.type = 'ORTHO' if ortho else 'PERSP'
+    cam_d.ortho_scale = rad * 2.05
+    e = math.radians(elev_deg)
+    d = Vector((0, -math.cos(e), math.sin(e)))
+    cam.location = c + d * rad * 4
+    cam.rotation_euler = (-d).to_track_quat('-Z', 'Y').to_euler()
+    cam_d.clip_end = rad * 10
+    paths = []
+    for i in range(n_dirs):
+        piv.rotation_euler = (0, 0, -2 * math.pi * i / n_dirs)
+        p = os.path.join(outdir, f'{prefix}_{i:02d}.png')
+        s.render.filepath = p
+        bpy.ops.render.render(write_still=True)
+        paths.append(p)
+    return paths
+
+
+def voxel_slices(path, res=48, layers=None, light=(0.4, -0.5, 0.75)):
+    """Solid voxelization -> horizontal strip PNG of top-down slices (bottom layer
+    first) for sprite stacking. Colour = material colour of the surface above the
+    voxel, lit by a fixed light. res = pixels across the longest XY side."""
+    import numpy as np
+    from mathutils.bvhtree import BVHTree
+    dg = bpy.context.evaluated_depsgraph_get()
+    verts, polys, cols = [], [], []
+    for o in mesh_objects():
+        e = o.evaluated_get(dg)
+        me = e.to_mesh()
+        base = len(verts)
+        verts += [o.matrix_world @ v.co for v in me.vertices]
+        for p in me.polygons:
+            if p.material_index < len(o.material_slots) and o.material_slots[p.material_index].material:
+                mt = o.material_slots[p.material_index].material
+                if mt.name == 'OutlineMat':
+                    continue
+                c = mt.diffuse_color
+            else:
+                c = (0.8, 0.8, 0.8, 1)
+            polys.append([base + i for i in p.vertices])
+            cols.append(tuple(c[:3]))
+        e.to_mesh_clear()
+    bvh = BVHTree.FromPolygons(verts, polys)
+    lo, hi = bounds()
+    size = hi - lo
+    step = max(size.x, size.y) / res
+    W = int(math.ceil(size.x / step)) + 2
+    H = int(math.ceil(size.y / step)) + 2
+    L = layers or max(1, int(math.ceil(size.z / step)))
+    zstep = size.z / L
+    vol = np.zeros((L, H, W, 4), dtype=np.float32)
+    Ld = Vector(light).normalized()
+    to_srgb = lambda c: c * 12.92 if c <= 0.0031308 else 1.055 * c ** (1 / 2.4) - 0.055
+    for j in range(H):
+        for i in range(W):
+            x = lo.x + (i - 1 + 0.5) * step
+            y = lo.y + (H - 2 - j + 0.5) * step  # image row 0 = +Y (forward = up)
+            org = Vector((x, y, lo.z - 1))
+            hits = []
+            z0 = org
+            for _ in range(64):
+                loc, nrm, idx, dist = bvh.ray_cast(z0, Vector((0, 0, 1)))
+                if loc is None:
+                    break
+                hits.append((loc.z, nrm, idx))
+                z0 = loc + Vector((0, 0, 1e-4))
+            if len(hits) < 2:
+                continue
+            for k in range(0, len(hits) - 1, 2):
+                zb, zt = hits[k][0], hits[k + 1][0]
+                top_n, top_i = hits[k + 1][1], hits[k + 1][2]
+                c = cols[top_i]
+                shade = 0.55 + 0.45 * max(0.0, top_n.dot(Ld))
+                for l in range(L):
+                    zc = lo.z + (l + 0.5) * zstep
+                    if zb <= zc <= zt:
+                        side = 0.8 if zc < zt - zstep else 1.0  # walls a bit darker than tops
+                        vol[l, j, i, :3] = [to_srgb(min(1, ch * shade * side)) for ch in c]
+                        vol[l, j, i, 3] = 1
+    strip = np.concatenate(list(vol), axis=1)
+    img = bpy.data.images.new('slices', strip.shape[1], strip.shape[0], alpha=True)
+    img.pixels = np.flipud(strip).ravel()
+    img.filepath_raw = path
+    img.file_format = 'PNG'
+    img.save()
+    print(f'[voxel_slices] {path} layers={L} size={W}x{H}')
+    return L, W, H

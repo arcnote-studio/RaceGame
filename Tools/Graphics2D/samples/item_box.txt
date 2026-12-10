@@ -1,0 +1,25 @@
+palette:
+. = transparent
+k = #14121c
+d = #6b2fa3
+m = #a64fe0
+l = #d79bff
+w = #ffffff
+y = #ffd23f
+---
+..kkkkkkkkkkkk..
+.kllllllllllllk.
+kllmmmmmmmmmmdlk
+klmmmmyyyymmmddk
+klmmmyykkyymmddk
+klmmmykk.kymmddk
+klmmmmmm.kymmddk
+klmmmmmmyykmmddk
+klmmmmmyykmmmddk
+klmmmmmykkmmmddk
+klmmmmmmmmmmmddk
+klmmmmmyymmmmddk
+klmmmmmkkmmmmddk
+kldddddddddddddk
+.kddddddddddddk.
+..kkkkkkkkkkkk..
