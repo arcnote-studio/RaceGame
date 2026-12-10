@@ -272,7 +272,9 @@ VIEWS = {  # name: direction from object centre towards the camera (Z up, +Y for
 
 
 def render_views(outdir, views=('hero', 'front', 'side', 'top', 'back', 'hero_rear'),
-                 res=512, engine='CYCLES', samples=24, ortho_views=('front', 'side', 'top', 'back')):
+                 res=512, engine='CYCLES', samples=24, ortho_views=('front', 'side', 'top', 'back'),
+                 radius=None):
+    """radius: fixed framing radius in metres (same scale across a lineup); None = fit."""
     """Render each view to outdir/view_<name>.png and a contact sheet sheet.png.
     LOOK AT sheet.png after every build (Read tool) — that is the feedback loop."""
     os.makedirs(outdir, exist_ok=True)
@@ -288,7 +290,7 @@ def render_views(outdir, views=('hero', 'front', 'side', 'top', 'back', 'hero_re
         s.view_settings.view_transform = 'AgX' if 'AgX' in [i.identifier for i in s.view_settings.bl_rna.properties['view_transform'].enum_items] else 'Filmic'
     lo, hi = bounds()
     c = (lo + hi) / 2
-    rad = (hi - lo).length / 2
+    rad = radius or (hi - lo).length / 2
     cam_d = bpy.data.cameras.new('ReviewCam')
     cam = bpy.data.objects.new('ReviewCam', cam_d)
     s.collection.objects.link(cam)
@@ -466,7 +468,7 @@ def eevee(res=512, samples=16, transparent=False, pixel=False):
 
 
 # ================================================================ 3D -> 2D sprites
-def render_turntable(outdir, n_dirs=8, res=64, elev_deg=35, pixel=True, ortho=True, prefix='dir'):
+def render_turntable(outdir, n_dirs=8, res=64, elev_deg=35, pixel=True, ortho=True, prefix='dir', radius=None):
     """Rotate every mesh around Z and render n_dirs images with a transparent
     background. Use for 8-direction sprites or pre-rendered pixel art."""
     os.makedirs(outdir, exist_ok=True)
@@ -474,7 +476,7 @@ def render_turntable(outdir, n_dirs=8, res=64, elev_deg=35, pixel=True, ortho=Tr
     eevee(res=res, transparent=True, pixel=pixel)
     lo, hi = bounds()
     c = (lo + hi) / 2
-    rad = (hi - lo).length / 2
+    rad = radius or (hi - lo).length / 2
     piv = bpy.data.objects.new('Pivot', None)
     s.collection.objects.link(piv)
     piv.location = c
@@ -502,7 +504,7 @@ def render_turntable(outdir, n_dirs=8, res=64, elev_deg=35, pixel=True, ortho=Tr
     return paths
 
 
-def voxel_slices(path, res=48, layers=None, light=(0.4, -0.5, 0.75)):
+def voxel_slices(path, res=48, layers=None, light=(0.4, -0.5, 0.75), step=None):
     """Solid voxelization -> horizontal strip PNG of top-down slices (bottom layer
     first) for sprite stacking. Colour = material colour of the surface above the
     voxel, lit by a fixed light. res = pixels across the longest XY side."""
@@ -529,7 +531,7 @@ def voxel_slices(path, res=48, layers=None, light=(0.4, -0.5, 0.75)):
     bvh = BVHTree.FromPolygons(verts, polys)
     lo, hi = bounds()
     size = hi - lo
-    step = max(size.x, size.y) / res
+    step = step or max(size.x, size.y) / res
     W = int(math.ceil(size.x / step)) + 2
     H = int(math.ceil(size.y / step)) + 2
     L = layers or max(1, int(math.ceil(size.z / step)))
@@ -569,5 +571,57 @@ def voxel_slices(path, res=48, layers=None, light=(0.4, -0.5, 0.75)):
     img.filepath_raw = path
     img.file_format = 'PNG'
     img.save()
+    import json
+    json.dump({'layers': L, 'w': W, 'h': H, 'step_m': step, 'layer_m': zstep, 'z0_m': lo.z},
+              open(path.replace('.png', '.json'), 'w'))
     print(f'[voxel_slices] {path} layers={L} size={W}x{H}')
     return L, W, H
+
+
+# ================================================================ more shapes
+def plate(name, pts, thick, at=0.0, plane='XY', m=None, taper=1.0):
+    """Extruded flat polygon: wings (plane 'XY', at = z), fins (plane 'YZ', at = x),
+    pts = outline [(u, v), ...] in order. taper < 1 shrinks the top face toward
+    its centroid (gives wings a sloped edge)."""
+    me = bpy.data.meshes.new(name)
+    bm = bmesh.new()
+    cu = sum(p[0] for p in pts) / len(pts)
+    cv = sum(p[1] for p in pts) / len(pts)
+    def P(u, v, w):
+        if plane == 'XY':
+            return (u, v, at + w)
+        return (at + w, u, v)  # YZ: u=y, v=z, extrude along x
+    lo = [bm.verts.new(P(u, v, -thick / 2)) for u, v in pts]
+    hi = [bm.verts.new(P(cu + (u - cu) * taper, cv + (v - cv) * taper, thick / 2)) for u, v in pts]
+    n = len(pts)
+    bm.faces.new(list(reversed(lo)))
+    bm.faces.new(hi)
+    for i in range(n):
+        j = (i + 1) % n
+        bm.faces.new((lo[i], lo[j], hi[j], hi[i]))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    bm.to_mesh(me)
+    bm.free()
+    o = bpy.data.objects.new(name, me)
+    bpy.context.scene.collection.objects.link(o)
+    if m:
+        assign(o, m)
+    return o
+
+
+def ring(w, h, zc=0.0, flat=0.6, top=0.7):
+    """8-point rounded cross-section (for loft). w = half width, h = height above zc."""
+    return [(w, zc), (w * top, zc + h * 0.7), (0, zc + h), (-w * top, zc + h * 0.7),
+            (-w, zc), (-w * 0.8, zc - h * flat), (0, zc - h * flat * 1.1), (w * 0.8, zc - h * flat)]
+
+
+def ring_box(w, h, zc=0.0, ch=0.25, below=0.5):
+    """8-point chamfered box cross-section (armoured / blocky hulls)."""
+    c = min(w, h) * ch
+    t, b = zc + h, zc - h * below
+    return [(w, b + c), (w, t - c), (w - c, t), (-w + c, t), (-w, t - c), (-w, b + c), (-w + c, b), (w - c, b)]
+
+
+def barrel(name, r, length, y0, x=0.0, z=0.0, m=None, verts=10):
+    """Gun barrel along +Y starting at y0."""
+    return cyl(name, r, length, loc=(x, y0 + length / 2, z), rot=(-90, 0, 0), m=m, verts=verts)
