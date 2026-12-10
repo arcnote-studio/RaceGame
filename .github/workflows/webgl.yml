@@ -1,0 +1,73 @@
+# WebGL を GitHub 上で自動ビルドし、公開用リポジトリ (RaceGame-Play) の GitHub Pages に載せる。
+# main に push されたとき、または Actions 画面の「Run workflow」ボタンで動く。
+#
+# 必要な Secrets（本体リポジトリの Settings > Secrets and variables > Actions）:
+#   UNITY_LICENSE  : Unity_lic.ulf の中身（Personal ライセンス）
+#   UNITY_EMAIL    : Unity アカウントのメールアドレス
+#   UNITY_PASSWORD : Unity アカウントのパスワード
+#   PLAY_DEPLOY_KEY: RaceGame-Play に書き込むための SSH 秘密鍵（Deploy key の対）
+name: WebGL Build & Deploy
+
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - '**.md'
+      - 'docs/**'
+  workflow_dispatch:
+
+# 連続で push したときは古いビルドを止めて、無料枠の消費を抑える
+concurrency:
+  group: webgl-build
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          df -h /
+
+      - uses: actions/checkout@v4
+        with:
+          lfs: true
+
+      # Library フォルダを保存しておき、2回目以降のビルドを速くする
+      - uses: actions/cache@v4
+        with:
+          path: Library
+          key: Library-WebGL-${{ hashFiles('Assets/**', 'Packages/**', 'ProjectSettings/**') }}
+          restore-keys: |
+            Library-WebGL-
+
+      - name: Build WebGL
+        uses: game-ci/unity-builder@v4
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        with:
+          targetPlatform: WebGL
+          unityVersion: auto
+          # ProjectSetup.BuildWebGL が docs/ に出力し、スマホ向けの index.html 調整も行う
+          buildMethod: ProjectSetup.BuildWebGL
+          versioning: None
+
+      - name: Check output
+        run: |
+          sudo chown -R "$(id -u)":"$(id -g)" docs
+          ls -la docs docs/Build
+          test -f docs/index.html
+
+      - name: Deploy to RaceGame-Play
+        uses: peaceiris/actions-gh-pages@v4
+        with:
+          deploy_key: ${{ secrets.PLAY_DEPLOY_KEY }}
+          external_repository: arcnote-studio/RaceGame-Play
+          publish_branch: main
+          publish_dir: ./docs
+          force_orphan: true
+          commit_message: "Deploy ${{ github.sha }}"
