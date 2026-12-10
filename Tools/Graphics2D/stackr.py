@@ -28,7 +28,7 @@ def _blur3(a, r=1):
 class Volume:
     """occ (L,H,W) bool, color (L,H,W,3) uint8, emit (L,H,W) bool; row 0 = forward (+Y)."""
 
-    def __init__(self, occ, color, emit=None, step=0.05):
+    def __init__(self, occ, color, emit=None, step=0.05, mesh_normal=None):
         self.occ = occ
         color = color.copy()
         # interior voxels peek through between layers when the stack turns:
@@ -54,7 +54,19 @@ class Volume:
         n = np.stack([-gx, gy, -gz], -1)         # outward normal in ship space (x right, y fwd, z up)
         ln = np.linalg.norm(n, axis=-1, keepdims=True)
         self.normal = np.where(ln > 1e-6, n / np.maximum(ln, 1e-6), np.array([0, 0, 1.0]))
-        self.ao = np.clip(1.3 - _blur3(pad, 2)[4:-4, 4:-4, 4:-4] * 0.65, 0.6, 1.0)
+        if mesh_normal is not None:
+            # exact normals from the mesh where available (thin parts, sharp edges),
+            # lightly blended with the field normal to soften voxel steps
+            mn = mesh_normal.astype(np.float32)
+            have = np.linalg.norm(mn, axis=-1, keepdims=True) > 0.5
+            # smooth across neighbouring surface voxels (removes facet speckle)
+            sm = np.stack([_blur3(mn[..., k], 1) for k in range(3)], -1)
+            mn = np.where(have, sm, mn)
+            mn /= np.maximum(np.linalg.norm(mn, axis=-1, keepdims=True), 1e-6)
+            mix = mn * 0.8 + self.normal * 0.2
+            mix /= np.maximum(np.linalg.norm(mix, axis=-1, keepdims=True), 1e-6)
+            self.normal = np.where(have, mix, self.normal)
+        self.ao = np.clip(1.25 - _blur3(pad, 2)[4:-4, 4:-4, 4:-4] * 0.5, 0.78, 1.0)
         hfrac = (np.arange(L, dtype=np.float32) / max(1, L - 1))[:, None, None]
         side = 1 - np.abs(self.normal[..., 2])
         self.ground_dark = 1 - side * (1 - hfrac) * 0.35
@@ -63,7 +75,8 @@ class Volume:
     @staticmethod
     def load(path):
         d = np.load(path)
-        return Volume(d['occ'], d['color'], d['emit'], float(d['step']))
+        return Volume(d['occ'], d['color'], d['emit'], float(d['step']),
+                      d['normal'] if 'normal' in d.files else None)
 
     def lit_slices(self, rel_rad, sun=(-0.45, 0.35, 0.82), sky=(0.62, 0.66, 0.8), ground=(0.32, 0.27, 0.3),
                    sun_col=(1.0, 0.92, 0.85), rim_col=(0.6, 0.85, 1.0), rim=0.25):
@@ -88,7 +101,37 @@ class Volume:
         return (rgba * 255).astype(np.uint8)
 
 
-def render_object(vol, rel_rad, px_per_m, squash, layer_px=None, outline=(12, 12, 20), sun=None):
+def render_object(vol, rel_rad, px_per_m, squash, layer_px=None, outline=(12, 12, 20), sun=None, ss=2):
+    """Supersampled render: draw at ss x scale, then average down (premultiplied
+    alpha) -> clean colour borders instead of nearest-neighbour staircase noise.
+    The outline is added after downsampling so it stays exactly 1 px."""
+    if ss <= 1:
+        return _render_object(vol, rel_rad, px_per_m, squash, layer_px, outline, sun)
+    img, shadow, (cx, cy) = _render_object(vol, rel_rad, px_per_m * ss, squash,
+                                           None if layer_px is None else layer_px * ss, None, sun)
+    w, h = img.width // ss, img.height // ss
+    a = np.asarray(img.crop((0, 0, w * ss, h * ss))).astype(np.float32) / 255
+    a = a.reshape(h, ss, w, ss, 4)
+    al = a[..., 3:4]
+    rgb = (a[..., :3] * al).sum((1, 3))
+    alpha = al.sum((1, 3))
+    rgb = np.where(alpha > 1e-4, rgb / np.maximum(alpha, 1e-4), 0)
+    alpha = alpha / (ss * ss)
+    alpha = np.where(alpha >= 0.5, 1.0, np.where(alpha < 0.2, 0.0, alpha))  # crisp silhouette, soft only on thin bits
+    out = Image.fromarray((np.concatenate([rgb, alpha], -1) * 255 + 0.5).astype(np.uint8))
+    if outline:
+        al2 = np.asarray(out)[..., 3] > 127
+        g = al2.copy()
+        for dy, dx in ((0, 1), (0, -1), (1, 0), (-1, 0)):
+            g |= np.roll(np.roll(al2, dy, 0), dx, 1)
+        arr = np.asarray(out).copy()
+        arr[g & ~al2] = (*outline, 255)
+        out = Image.fromarray(arr)
+    shadow = shadow.resize((w, h), Image.BILINEAR)
+    return out, shadow, (cx / ss, cy / ss)
+
+
+def _render_object(vol, rel_rad, px_per_m, squash, layer_px=None, outline=(12, 12, 20), sun=None):
     """Render one sprite stack into its own RGBA image.
     px_per_m: screen scale; squash: vertical squash of the ground plane (camera pitch,
     1 = top-down); layer_px: vertical pixels per layer (defaults to step*px_per_m*cos)."""

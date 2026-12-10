@@ -61,10 +61,12 @@ def build_world():
     base[lights] = np.array([1.0, 0.8, 0.45])
     sl = street & (((xx + yy) % 40) < 2)
     base[sl] = np.array([1.0, 0.6, 0.25])
-    img = Image.fromarray((np.clip(base, 0, 1) * 255).astype(np.uint8))
-    d = ImageDraw.Draw(img)
-    px = [(x / MPP, y / MPP) for x, y in path] + [(path[0][0] / MPP, path[0][1] / MPP)]
-    wpx = TRACK_W / MPP
+    ground = Image.fromarray((np.clip(base, 0, 1) * 255).astype(np.uint8))
+    # Everything with edges is drawn at 2x and box-reduced -> antialiased lines
+    # (aliased lines in the texture become big staircases close to the camera).
+    A = 2
+    px = [(x / MPP * A, y / MPP * A) for x, y in path] + [(path[0][0] / MPP * A, path[0][1] / MPP * A)]
+    wpx = TRACK_W / MPP * A
 
     def stroke(dr, pts, width, fill):
         r = width / 2
@@ -73,20 +75,28 @@ def build_world():
             dr.line([pts[i], pts[i + 1]], fill=c, width=int(width))
             x, y = pts[i]
             dr.ellipse([x - r, y - r, x + r, y + r], fill=c)
-    # barrier band with running lights, dark kerb, then road
-    stroke(d, px, wpx + 30, (26, 28, 40))
-    stroke(d, px, wpx + 22, lambda i: (255, 240, 250) if i % 9 < 2 else (58, 62, 84))
-    stroke(d, px, wpx + 14, (16, 18, 28))
-    mask = Image.new('L', img.size, 0)
-    stroke(ImageDraw.Draw(mask), px, wpx, 255)
-    road = np.asarray(mask) > 0
-    a = np.asarray(img).astype(float)
+    big = Image.new('RGBA', (TEX * A, TEX * A), (0, 0, 0, 0))
+    d = ImageDraw.Draw(big)
+    stroke(d, px, wpx + 30 * A, (26, 28, 40, 255))
+    stroke(d, px, wpx + 22 * A, lambda i: (255, 240, 250, 255) if i % 9 < 2 else (58, 62, 84, 255))
+    stroke(d, px, wpx + 14 * A, (16, 18, 28, 255))
+    stroke(d, px, wpx, (44, 49, 62, 255))
+    mask_big = Image.new('L', big.size, 0)
+    stroke(ImageDraw.Draw(mask_big), px, wpx, 255)
+    img = ground.convert('RGBA')
+    img.alpha_composite(big.reduce(A))
+    del big
+    road = np.asarray(mask_big.reduce(A)) > 250
+    del mask_big
+    a = np.asarray(img.convert('RGB')).astype(float)
     grit = up(proc.fbm(512, 48, 3, seed=5), TEX)
     stain = up(proc.fbm(256, 6, 4, seed=9), TEX)
     a[road] = np.array([44, 49, 62]) + (grit[road, None] - 0.5) * 18 - np.clip(stain[road, None] - 0.55, 0, 1) * 40
-    img = Image.fromarray(np.clip(a, 0, 255).astype(np.uint8))
-    d = ImageDraw.Draw(img)
-    # panel seams across the road every 6 m and neon edge lines
+    img = Image.fromarray(np.clip(a, 0, 255).astype(np.uint8)).convert('RGBA')
+    # markings overlay at 2x
+    ov = Image.new('RGBA', (TEX * A, TEX * A), (0, 0, 0, 0))
+    d = ImageDraw.Draw(ov)
+    S2 = A / MPP
     tang = np.roll(path, -1, 0) - path
     tang /= np.linalg.norm(tang, axis=1, keepdims=True)
     nrm = np.stack([-tang[:, 1], tang[:, 0]], 1)
@@ -95,39 +105,42 @@ def build_world():
         acc += seg[k]
         if acc >= 6:
             acc = 0
-            p0 = (path[k] + nrm[k] * TRACK_W / 2) / MPP
-            p1 = (path[k] - nrm[k] * TRACK_W / 2) / MPP
-            d.line([tuple(p0), tuple(p1)], fill=(34, 38, 50), width=2)
-    for side, col in ((1, (90, 240, 255)), (-1, (255, 70, 200))):
-        e = [tuple((path[k] + nrm[k] * side * (TRACK_W / 2 - 0.8)) / MPP) for k in range(len(path))] + []
+            p0 = (path[k] + nrm[k] * TRACK_W / 2) * S2
+            p1 = (path[k] - nrm[k] * TRACK_W / 2) * S2
+            d.line([tuple(p0), tuple(p1)], fill=(30, 34, 46, 255), width=2 * A)
+    for side, col in ((1, (90, 240, 255, 255)), (-1, (255, 70, 200, 255))):
+        e = [tuple((path[k] + nrm[k] * side * (TRACK_W / 2 - 0.8)) * S2) for k in range(len(path))]
         e.append(e[0])
-        stroke(d, e, 5, col)
+        stroke(d, e, 5 * A, col)
     for lane in (-1 / 6, 1 / 6):
         for k in range(0, len(path), 10):
-            q0 = (path[k] + nrm[k] * lane * TRACK_W) / MPP
-            q1 = (path[(k + 4) % len(path)] + nrm[(k + 4) % len(path)] * lane * TRACK_W) / MPP
-            d.line([tuple(q0), tuple(q1)], fill=(120, 130, 150), width=3)
-    # start line + boost pads
+            q0 = (path[k] + nrm[k] * lane * TRACK_W) * S2
+            q1 = (path[(k + 4) % len(path)] + nrm[(k + 4) % len(path)] * lane * TRACK_W) * S2
+            d.line([tuple(q0), tuple(q1)], fill=(120, 130, 150, 255), width=3 * A)
+
     def fr(k):
         return path[k % len(path)], tang[k % len(path)], nrm[k % len(path)]
     p, t, nr = fr(0)
     cells = 14
     for i in range(cells):
         for j in range(3):
-            c = (235, 235, 240) if (i + j) % 2 == 0 else (18, 18, 22)
+            c = (235, 235, 240, 255) if (i + j) % 2 == 0 else (18, 18, 22, 255)
             cs = TRACK_W / cells
             o = p + nr * (-TRACK_W / 2 + i * cs) + t * (j * cs)
             q = [o, o + nr * cs, o + nr * cs + t * cs, o + t * cs]
-            d.polygon([(x / MPP, y / MPP) for x, y in q], fill=c)
+            d.polygon([(x * S2, y * S2) for x, y in q], fill=c)
     for k, side in ((150, -1), (360, 1), (600, -1), (760, 1)):
         p, t, nr = fr(k)
         c = p + nr * side * TRACK_W * 0.22
-        d.polygon([tuple((c + v) / MPP) for v in (-nr * 4.2 - t * 1, nr * 4.2 - t * 1, nr * 4.2 + t * 9, -nr * 4.2 + t * 9)],
-                  fill=(60, 50, 10))
+        d.polygon([tuple((c + v) * S2) for v in (-nr * 4.2 - t * 1, nr * 4.2 - t * 1, nr * 4.2 + t * 9, -nr * 4.2 + t * 9)],
+                  fill=(60, 50, 10, 255))
         for m in range(4):
             o = c + t * m * 2.2
             pts = [o - nr * 3.4, o + t * 1.6, o + nr * 3.4, o + nr * 3.4 + t * 0.9, o + t * 2.5, o - nr * 3.4 + t * 0.9]
-            d.polygon([tuple(v / MPP) for v in pts], fill=(255, 225, 70))
+            d.polygon([tuple(v * S2) for v in pts], fill=(255, 225, 70, 255))
+    img.alpha_composite(ov.reduce(A))
+    del ov
+    img = img.convert('RGB')
     tex = np.asarray(img)
     # ---------------- scenery placement
     dist_road = None
@@ -282,9 +295,12 @@ def main():
         # floor (2x2 supersampled)
         wx = cam[0] + fwd[0] * zrow[:, None] + rgt[0] * (xs[None, :] * zrow[:, None] / F)
         wy = cam[1] + fwd[1] * zrow[:, None] + rgt[1] * (xs[None, :] * zrow[:, None] / F)
-        tx = np.clip((wx / MPP).astype(int), 0, TEX - 1)
-        ty = np.clip((wy / MPP).astype(int), 0, TEX - 1)
-        floor = tex[ty, tx].astype(np.float32)
+        # bilinear texture sampling: no staircase on lines close to the camera
+        fx = np.clip(wx / MPP - 0.5, 0, TEX - 2); fy = np.clip(wy / MPP - 0.5, 0, TEX - 2)
+        x0 = fx.astype(int); y0 = fy.astype(int)
+        ax_ = (fx - x0)[..., None]; ay_ = (fy - y0)[..., None]
+        floor = ((tex[y0, x0] * (1 - ax_) + tex[y0, x0 + 1] * ax_) * (1 - ay_)
+                 + (tex[y0 + 1, x0] * (1 - ax_) + tex[y0 + 1, x0 + 1] * ax_) * ay_).astype(np.float32)
         fog = np.clip((zrow - 40) / 300, 0, 1)[:, None, None] ** 0.8
         floor = floor * (1 - fog) + FOG * fog
         floor = floor.reshape(H - HZ - 1, SS, W, SS, 3).mean((1, 3))

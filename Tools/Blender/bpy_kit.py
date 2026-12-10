@@ -662,22 +662,39 @@ def voxel_volume(path, step=0.05, pad=2):
     ox, oy, oz = lo.x - pad * step, lo.y - pad * step, lo.z
     occ = np.zeros((L, H, W), bool)
     up = Vector((0, 0, 1))
-    for j in range(H):
-        y = oy + (H - 1 - j + 0.5) * step
-        for i in range(W):
-            x = ox + (i + 0.5) * step
-            z0 = Vector((x, y, lo.z - 1))
-            hits = []
-            for _ in range(64):
-                loc, nrm, idx, dist = bvh.ray_cast(z0, up)
-                if loc is None:
-                    break
-                hits.append(loc.z)
-                z0 = loc + Vector((0, 0, 1e-5))
-            for k in range(0, len(hits) - 1, 2):
-                a = max(0, int(math.floor((hits[k] - oz) / step + 0.5)))
-                b = min(L, int(math.floor((hits[k + 1] - oz) / step + 0.5)))
-                occ[a:b, j, i] = True
+    # Inside test PER OBJECT (parts overlap, so parity over the whole union would
+    # punch holes where two parts intersect), with a tiny jitter so rays never
+    # run exactly through shared edges/vertices; occupancy = union of objects.
+    for o in mesh_objects():
+        e = o.evaluated_get(dg)
+        me = e.to_mesh()
+        ov = [o.matrix_world @ v.co for v in me.vertices]
+        op = [list(p.vertices) for p in me.polygons]
+        e.to_mesh_clear()
+        if not op:
+            continue
+        ob = BVHTree.FromPolygons(ov, op)
+        olo = Vector((min(v.x for v in ov), min(v.y for v in ov), min(v.z for v in ov)))
+        ohi = Vector((max(v.x for v in ov), max(v.y for v in ov), max(v.z for v in ov)))
+        i0, i1 = max(0, int((olo.x - ox) / step) - 1), min(W, int((ohi.x - ox) / step) + 2)
+        jy0, jy1 = int((olo.y - oy) / step) - 1, int((ohi.y - oy) / step) + 2
+        for jy in range(max(0, jy0), min(H, jy1)):
+            j = H - 1 - jy
+            y = oy + (jy + 0.5) * step + 1.3e-5
+            for i in range(i0, i1):
+                x = ox + (i + 0.5) * step + 0.7e-5
+                z0 = Vector((x, y, olo.z - 1))
+                hits = []
+                for _ in range(64):
+                    loc, nrm, idx, dist = ob.ray_cast(z0, up)
+                    if loc is None:
+                        break
+                    hits.append(loc.z)
+                    z0 = loc + Vector((0, 0, 1e-5))
+                for k in range(0, len(hits) - 1, 2):
+                    a_ = max(0, int(math.floor((hits[k] - oz) / step + 0.5)))
+                    b_ = min(L, int(math.floor((hits[k + 1] - oz) / step + 0.5)))
+                    occ[a_:b_, j, i] = True
     # surface voxels: solid with at least one empty 6-neighbour
     padv = np.pad(occ, 1)
     nb = np.zeros_like(occ)
@@ -687,14 +704,39 @@ def voxel_volume(path, step=0.05, pad=2):
     surf = occ & nb
     color = np.zeros((L, H, W, 3), np.uint8)
     emit = np.zeros((L, H, W), bool)
+    normal = np.zeros((L, H, W, 3), np.float32)   # true mesh normals (x right, y fwd, z up)
+    # Colour from the OUTSIDE: cast a ray from just outside the voxel back toward it,
+    # so faces buried inside other overlapping parts (e.g. a strut inside a pod) can
+    # never colour the surface. Outward direction = gradient of a blurred occupancy.
+    f = np.pad(occ.astype(np.float32), 3)
+    for ax in range(3):
+        acc = np.zeros_like(f)
+        for sft in range(-2, 3):
+            acc += np.roll(f, sft, axis=ax)
+        f = acc / 5
+    gl, gj, gi = np.gradient(f)
+    gl, gj, gi = gl[3:-3, 3:-3, 3:-3], gj[3:-3, 3:-3, 3:-3], gi[3:-3, 3:-3, 3:-3]
     for l, j, i in zip(*np.nonzero(surf)):
         p = Vector((ox + (i + 0.5) * step, oy + (H - 1 - j + 0.5) * step, oz + (l + 0.5) * step))
-        loc, nrm, idx, dist = bvh.find_nearest(p)
+        n = Vector((-gi[l, j, i], gj[l, j, i], -gl[l, j, i]))   # outward, world axes
+        idx = None
+        if n.length > 1e-6:
+            n.normalize()
+            for back in (2.0, 1.5, 1.0, 0.75):   # start in EMPTY space just outside the voxel
+                start = p + n * (back * step)
+                si = int((start.x - ox) / step); sj = H - 1 - int((start.y - oy) / step); sl = int((start.z - oz) / step)
+                inside = 0 <= sl < L and 0 <= sj < H and 0 <= si < W and occ[sl, sj, si]
+                if not inside:
+                    break
+            loc, nrm, idx, dist = bvh.ray_cast(start, -n, (back + 1.0) * step)
+        if idx is None:
+            loc, nrm, idx, dist = bvh.find_nearest(p)
         if idx is not None:
             color[l, j, i] = cols[idx]
             emit[l, j, i] = emis[idx]
+            normal[l, j, i] = (nrm.x, nrm.y, nrm.z)   # mesh normals are outward (recalculated)
     interior = occ & ~surf
     color[interior] = (40, 40, 48)
-    np.savez_compressed(path, occ=occ, color=color, emit=emit, step=step)
+    np.savez_compressed(path, occ=occ, color=color, emit=emit, normal=normal, step=step)
     print(f'[voxel_volume] {path} L={L} H={H} W={W} solid={int(occ.sum())} surface={int(surf.sum())}')
     return occ.shape
