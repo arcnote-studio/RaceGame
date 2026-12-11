@@ -15,7 +15,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import proc
 import stackr as R
 
-W, H = 640, 360
+W, H = 640, 360       # overridden by --res
 HZ = 112
 FOV = 72
 F = (W / 2) / math.tan(math.radians(FOV / 2))
@@ -23,6 +23,8 @@ CAM_H, CAM_BACK = 5.2, 12.5
 MPP = 0.2
 TEX = 3200
 TRACK_W = 28.0
+NEAR_PAD = 60.0   # metres: closer than this, boost pads are drawn as exact shapes
+PADS = []         # [(polygon world xy (n,2), rgb)] in draw order
 SUN = np.array([-0.55, 0.45, 0.70])  # world (x east, y north, z up)
 FOG = np.array([86, 60, 110])
 
@@ -129,15 +131,24 @@ def build_world():
             o = p + nr * (-TRACK_W / 2 + i * cs) + t * (j * cs)
             q = [o, o + nr * cs, o + nr * cs + t * cs, o + t * cs]
             d.polygon([(x * S2, y * S2) for x, y in q], fill=c)
+    img.alpha_composite(ov.reduce(A))
+    tex_nopad = np.asarray(img.convert('RGB'))
+    ov = Image.new('RGBA', (TEX * A, TEX * A), (0, 0, 0, 0))
+    d = ImageDraw.Draw(ov)
     for k, side in ((150, -1), (360, 1), (600, -1), (760, 1)):
+        # one large arrow with a soft glow instead of a row of thin chevrons:
+        # thin stripes repeating along the direction of travel strobe/flicker at speed
         p, t, nr = fr(k)
         c = p + nr * side * TRACK_W * 0.22
-        d.polygon([tuple((c + v) * S2) for v in (-nr * 4.2 - t * 1, nr * 4.2 - t * 1, nr * 4.2 + t * 9, -nr * 4.2 + t * 9)],
-                  fill=(60, 50, 10, 255))
-        for m in range(4):
-            o = c + t * m * 2.2
-            pts = [o - nr * 3.4, o + t * 1.6, o + nr * 3.4, o + nr * 3.4 + t * 0.9, o + t * 2.5, o - nr * 3.4 + t * 0.9]
-            d.polygon([tuple(v * S2) for v in pts], fill=(255, 225, 70, 255))
+        base_q = [c - nr * 4.4 - t * 1.0, c + nr * 4.4 - t * 1.0, c + nr * 4.4 + t * 9.5, c - nr * 4.4 + t * 9.5]
+        d.polygon([tuple(v * S2) for v in base_q], fill=(70, 56, 12, 255))
+        PADS.append((np.array(base_q), (70, 56, 12)))
+        for grow, col in ((0.9, (150, 120, 20, 255)), (0.0, (255, 226, 80, 255))):
+            o = c + t * 1.2
+            arrow = [o - nr * (3.4 + grow) - t * grow, o + t * (4.2 + grow), o + nr * (3.4 + grow) - t * grow,
+                     o + nr * (3.4 + grow) + t * (2.6 - grow), o + t * (7.6 + grow * 0.5), o - nr * (3.4 + grow) + t * (2.6 - grow)]
+            d.polygon([tuple(v * S2) for v in arrow], fill=col)
+            PADS.append((np.array(arrow), col[:3]))
     img.alpha_composite(ov.reduce(A))
     del ov
     img = img.convert('RGB')
@@ -160,6 +171,7 @@ def build_world():
         dmin = np.min(np.linalg.norm(pts - q, axis=1))
         if 26 < dmin < 110 and all(np.linalg.norm(q - t_[0]) > 26 for t_ in towers):
             towers.append((q, rng.integers(0, 6), rng.random() * math.pi))
+    G['tex_nopad'] = tex_nopad.astype(np.float32)
     return tex, path, s_arr, seg.sum(), tang, towers, pylons
 
 
@@ -197,6 +209,7 @@ def tower_volume(seed):
 
 
 def build_sky(width):
+    K = H / 360
     sky = np.zeros((HZ + 1, width, 3))
     v = np.linspace(0, 1, HZ + 1)[:, None]
     stops = [(0, (0.03, 0.03, 0.12)), (0.55, (0.16, 0.08, 0.30)), (0.85, (0.55, 0.22, 0.42)), (1.0, (0.95, 0.55, 0.45))]
@@ -205,29 +218,29 @@ def build_sky(width):
         col[:, k] = np.interp(v[:, 0], [s for s, _ in stops], [c[k] for _, c in stops])
     sky[:] = col[:, None, :]
     rng = np.random.default_rng(3)
-    for _ in range(260):
+    for _ in range(int(260 * K)):
         x, y = rng.integers(0, width), rng.integers(0, int(HZ * 0.6))
         sky[y, x] = np.array([1, 1, 1]) * rng.uniform(0.4, 1)
-    # moon
-    mx, my, mr = int(width * 0.31), int(HZ * 0.3), 14
+    mx, my, mr = int(width * 0.31), int(HZ * 0.3), 14 * K
     yy, xx = np.mgrid[0:HZ + 1, 0:width]
     dd = np.hypot(xx - mx, yy - my)
     sky += np.clip(1 - dd / (mr * 5), 0, 1)[..., None] ** 2 * np.array([0.25, 0.2, 0.35])
-    sky[dd < mr] = np.array([1.0, 0.93, 0.85])
-    # far mountains + skyline with windows
+    edge = np.clip(mr + 0.5 - dd, 0, 1)[..., None]          # antialiased moon edge
+    sky = sky * (1 - edge) + np.array([1.0, 0.93, 0.85]) * edge
     n = proc.value_noise(width, 10, np.random.default_rng(7))[0]
-    hm = (10 + 22 * n).astype(int)
+    hm = ((10 + 22 * n) * K).astype(int)
     for x in range(width):
         sky[HZ - hm[x]:HZ + 1, x] = sky[HZ - hm[x]:HZ + 1, x] * 0.35 + np.array([0.12, 0.07, 0.2]) * 0.65
     x = 0
+    ws = max(1, int(round(K)))                               # window size in px
     while x < width:
-        bw, bh = rng.integers(4, 14), rng.integers(6, 34)
+        bw, bh = int(rng.integers(4, 14) * K), int(rng.integers(6, 34) * K)
         sky[HZ - bh:HZ + 1, x:x + bw] = np.array([0.07, 0.05, 0.13])
-        for wy in range(HZ - bh + 2, HZ - 1, 3):
-            for wx in range(x + 1, min(width, x + bw - 1), 2):
+        for wy in range(HZ - bh + 2 * ws, HZ - ws, 3 * ws):
+            for wx in range(x + ws, min(width, x + bw - ws), 2 * ws):
                 if rng.random() < 0.3:
-                    sky[wy, wx] = rng.choice([[1, 0.75, 0.45], [0.5, 0.9, 1.0], [1, 0.45, 0.8]])
-        x += bw + rng.integers(0, 4)
+                    sky[wy:wy + ws, wx:wx + ws] = rng.choice([[1, 0.75, 0.45], [0.5, 0.9, 1.0], [1, 0.45, 0.8]])
+        x += bw + int(rng.integers(0, 4) * K)
     sky[HZ - 1:HZ + 1] = sky[HZ - 1:HZ + 1] * 0.4 + np.array([1.0, 0.55, 0.6]) * 0.6
     return (np.clip(sky, 0, 1) * 255).astype(np.uint8)
 
@@ -238,23 +251,50 @@ def vignette():
     return np.clip(1.08 - 0.28 * r ** 2, 0.6, 1)[..., None]
 
 
-def main():
-    ap = argparse.ArgumentParser()
-    ap.add_argument('vol_dir'); ap.add_argument('out')
-    ap.add_argument('--seconds', type=float, default=10); ap.add_argument('--fps', type=int, default=24)
-    ap.add_argument('--player', default='NOVA-A')
-    ap.add_argument('--stills', default='')
-    a = ap.parse_args()
-    os.makedirs(a.out, exist_ok=True)
-    tex, path, s_arr, Ltot, tang, towers, pylons = build_world()
-    Image.fromarray(tex).resize((900, 900)).save(os.path.join(a.out, 'track_map_v2.png'))
-    sky_w = int(W * 360 / FOV)
-    sky = build_sky(sky_w)
-    vig = vignette()
-    names = [os.path.basename(p)[:-4] for p in sorted(glob.glob(os.path.join(a.vol_dir, '*.npz')))]
-    vols = {n: R.Volume.load(os.path.join(a.vol_dir, n + '.npz')) for n in names}
-    tvols = [tower_volume(s) for s in range(6)]
-    glow = Image.fromarray((np.clip(proc.glow(48, '#ffd0a0'), 0, 1) * 255).astype(np.uint8), 'RGBA')
+def mip_chain(tex, levels=7):
+    """Pre-filtered texture pyramid (mipmaps). Sampling the level that matches the
+    on-screen texel size removes the sparkle of far-away lines and lights."""
+    out = [tex.astype(np.float32)]
+    for _ in range(levels - 1):
+        t = out[-1]
+        h, w = t.shape[0] // 2 * 2, t.shape[1] // 2 * 2
+        out.append(t[:h, :w].reshape(h // 2, 2, w // 2, 2, 3).mean((1, 3)))
+    return out
+
+
+def inside_poly(poly, X, Y):
+    """Even-odd point-in-polygon for arrays of world points."""
+    m = np.zeros(X.shape, bool)
+    n = len(poly)
+    for i in range(n):
+        (x1, y1), (x2, y2) = poly[i], poly[(i + 1) % n]
+        if y1 == y2:
+            continue
+        c = ((y1 > Y) != (y2 > Y)) & (X < (x2 - x1) * (Y - y1) / (y2 - y1) + x1)
+        m ^= c
+    return m
+
+
+def sample_bilinear(t, fx, fy, sharp=None):
+    """Bilinear sample. sharp (>=1, per row) steepens the blend when a texel is
+    much bigger than a pixel (close to the camera), so edges stay crisp instead
+    of smearing over many pixels ("sharp bilinear")."""
+    n = t.shape[0]
+    fx = np.clip(fx - 0.5, 0, n - 2); fy = np.clip(fy - 0.5, 0, n - 2)
+    x0 = fx.astype(int); y0 = fy.astype(int)
+    ax_ = (fx - x0)[..., None]; ay_ = (fy - y0)[..., None]
+    if sharp is not None:
+        k = np.asarray(sharp, np.float32).reshape(-1, 1, 1)
+        ax_ = np.clip((ax_ - 0.5) * k + 0.5, 0, 1); ay_ = np.clip((ay_ - 0.5) * k + 0.5, 0, 1)
+    return ((t[y0, x0] * (1 - ax_) + t[y0, x0 + 1] * ax_) * (1 - ay_)
+            + (t[y0 + 1, x0] * (1 - ax_) + t[y0 + 1, x0 + 1] * ax_) * ay_)
+
+
+G = {}  # world + per-frame states, shared with worker processes (fork)
+
+
+def simulate(a, names):
+    path, s_arr, Ltot = G['path'], G['s_arr'], G['Ltot']
 
     def pose(dist, lane):
         dist %= Ltot
@@ -264,116 +304,192 @@ def main():
         nr = np.array([-t[1], t[0]])
         f = (dist - s_arr[k]) / max(1e-6, np.linalg.norm(q - p))
         return p + (q - p) * f + nr * lane, math.atan2(t[1], t[0])
-
     rng = np.random.default_rng(1)
     racers = [{'name': a.player, 'd': 0.0, 'v': 66.0, 'lane': 0.0}]
     for i, n in enumerate([n for n in names if n != a.player]):
         racers.append({'name': n, 'd': 16.0 + i * 12.0, 'v': 58 + rng.random() * 9, 'ph': rng.random() * 6.28,
                        'amp': 4 + rng.random() * 7, 'lane': 0.0})
     cam_head = pose(0, 0)[1]
-    frames = int(a.seconds * a.fps)
     dt = 1 / a.fps
-    SS = 2
-    ys = (np.arange((HZ + 1) * SS, H * SS) + 0.5) / SS
-    zrow = CAM_H * F / (ys - HZ)
-    xs = (np.arange(W * SS) + 0.5) / SS - W / 2
-    tmp = os.path.join(a.out, 'frames'); os.makedirs(tmp, exist_ok=True)
-    stills = [int(x) for x in a.stills.split(',') if x]
-    for fi in range(frames):
+    states = []
+    for fi in range(int(a.seconds * a.fps)):
         T = fi * dt
         for r in racers:
             r['d'] += r['v'] * dt
             r['lane'] = 6.0 * math.sin(T * 0.8) if r['name'] == a.player else r['amp'] * math.sin(T * 0.55 + r['ph'])
-        P = racers[0]
-        ppos, phead = pose(P['d'], P['lane'])
+        ppos, phead = pose(racers[0]['d'], racers[0]['lane'])
         diff = (phead - cam_head + math.pi) % (2 * math.pi) - math.pi
         cam_head += diff * min(1, dt * 2.6)
-        fwd = np.array([math.cos(cam_head), math.sin(cam_head)])
-        rgt = np.array([fwd[1], -fwd[0]])
-        cam = ppos - fwd * CAM_BACK
-        sun_cam = (float(SUN[:2] @ rgt), float(SUN[:2] @ fwd), float(SUN[2]))
-        # floor (2x2 supersampled)
-        wx = cam[0] + fwd[0] * zrow[:, None] + rgt[0] * (xs[None, :] * zrow[:, None] / F)
-        wy = cam[1] + fwd[1] * zrow[:, None] + rgt[1] * (xs[None, :] * zrow[:, None] / F)
-        # bilinear texture sampling: no staircase on lines close to the camera
-        fx = np.clip(wx / MPP - 0.5, 0, TEX - 2); fy = np.clip(wy / MPP - 0.5, 0, TEX - 2)
-        x0 = fx.astype(int); y0 = fy.astype(int)
-        ax_ = (fx - x0)[..., None]; ay_ = (fy - y0)[..., None]
-        floor = ((tex[y0, x0] * (1 - ax_) + tex[y0, x0 + 1] * ax_) * (1 - ay_)
-                 + (tex[y0 + 1, x0] * (1 - ax_) + tex[y0 + 1, x0 + 1] * ax_) * ay_).astype(np.float32)
-        fog = np.clip((zrow - 40) / 300, 0, 1)[:, None, None] ** 0.8
-        floor = floor * (1 - fog) + FOG * fog
-        floor = floor.reshape(H - HZ - 1, SS, W, SS, 3).mean((1, 3))
-        frame = np.zeros((H, W, 3), np.float32)
-        frame[HZ + 1:] = floor
-        off = int((-cam_head % (2 * math.pi)) / (2 * math.pi) * sky_w)
-        frame[:HZ + 1] = sky[:, (np.arange(W) + off) % sky_w]
-        canvas = Image.fromarray(frame.astype(np.uint8)).convert('RGBA')
-        dr = ImageDraw.Draw(canvas)
-        items = []
-        def proj(pos):
-            rel = pos - cam
-            return rel @ fwd, rel @ rgt
-        for (pos, side) in pylons:
-            z, x = proj(pos)
-            if 2 < z < 260:
-                items.append((z, 'pylon', x, side))
-        for (pos, kind, yaw) in towers:
-            z, x = proj(pos)
-            if 8 < z < 320 and abs(x) < z * 1.1 + 30:
-                items.append((z, 'tower', x, (kind, yaw)))
-        for r in racers:
-            pos, head = pose(r['d'], r['lane'])
-            z, x = proj(pos)
-            if 3 < z < 260:
-                dvec = np.array([math.cos(head), math.sin(head)])
-                rel = math.atan2(-(dvec @ rgt), dvec @ fwd)
-                items.append((z, 'ship', x, (r['name'], rel)))
-        for z, kind, x, extra in sorted(items, key=lambda t: -t[0]):
-            sx = W / 2 + x * F / z
-            sy = HZ + CAM_H * F / z
-            ppm = F / z
-            squash = CAM_H / math.hypot(z, CAM_H)
-            if kind == 'pylon':
-                hgt = 9 * ppm
-                wdt = max(1, int(0.35 * ppm))
-                dr.rectangle([sx - wdt / 2, sy - hgt, sx + wdt / 2, sy], fill=(24, 26, 38))
-                rr = max(1, 0.6 * ppm)
-                col = (120, 240, 255) if extra > 0 else (255, 90, 210)
-                dr.ellipse([sx - rr, sy - hgt - rr, sx + rr, sy - hgt + rr], fill=col)
+        states.append((cam_head, ppos.copy(), [(r['name'],) + tuple(pose(r['d'], r['lane'])) for r in racers]))
+    return states
+
+
+def render_frame(fi):
+    cam_head, ppos, rposes = G['states'][fi]
+    tex_mips, sky, sky_w, vig = G['mips'], G['sky'], G['sky_w'], G['vig']
+    vols, tvols, glow = G['vols'], G['tvols'], G['glow']
+    zrow, xs, SS = G['zrow'], G['xs'], G['SS']
+    fwd = np.array([math.cos(cam_head), math.sin(cam_head)])
+    rgt = np.array([fwd[1], -fwd[0]])
+    cam = ppos - fwd * CAM_BACK
+    sun_cam = (float(SUN[:2] @ rgt), float(SUN[:2] @ fwd), float(SUN[2]))
+    wx = cam[0] + fwd[0] * zrow[:, None] + rgt[0] * (xs[None, :] * zrow[:, None] / F)
+    wy = cam[1] + fwd[1] * zrow[:, None] + rgt[1] * (xs[None, :] * zrow[:, None] / F)
+    # texel footprint per (supersampled) pixel along the row -> mip level per row
+    foot = zrow / F / SS / MPP
+    foot = np.maximum(foot, zrow * zrow / (CAM_H * F) / SS / MPP * 0.5)   # foreshortening on far rows
+    lvl = np.clip(np.log2(np.maximum(foot, 1e-6)), 0, len(tex_mips) - 1)
+    # boost pads close to the camera are drawn as exact polygons (per supersampled
+    # pixel) instead of from the 20 cm texture, which smears when magnified
+    near_pads = [pp for pp in G['pads'] if np.linalg.norm(pp[0].mean(0) - cam) < NEAR_PAD + 15]
+    near_n = int(np.sum(zrow < NEAR_PAD)) if near_pads else 0
+    lvl[zrow < NEAR_PAD] = np.minimum(lvl[zrow < NEAR_PAD], 0.999) if near_n else lvl[zrow < NEAR_PAD]
+    floor = np.zeros(wx.shape + (3,), np.float32)
+    l0 = np.floor(lvl).astype(int)
+    for L in np.unique(l0):
+        rows = np.nonzero(l0 == L)[0]
+        fr_ = (lvl[rows] - L)[:, None, None]
+        tA = tex_mips[L]; sA = 2 ** L
+        cA = sample_bilinear(tA, wx[rows] / MPP / sA, wy[rows] / MPP / sA)
+        if L == 0 and near_n:
+            sel = zrow[rows] < NEAR_PAD
+            nr_ = rows[sel]
+            cA_n = sample_bilinear(G['tex_nopad'], wx[nr_] / MPP, wy[nr_] / MPP)
+            for poly, col in near_pads:
+                cA_n[inside_poly(poly, wx[nr_], wy[nr_])] = col
+            cA[sel] = cA_n
+        if L + 1 < len(tex_mips):
+            tB = tex_mips[L + 1]; sB = 2 ** (L + 1)
+            cB = sample_bilinear(tB, wx[rows] / MPP / sB, wy[rows] / MPP / sB)
+            floor[rows] = cA * (1 - fr_) + cB * fr_
+        else:
+            floor[rows] = cA
+    fog = np.clip((zrow - 40) / 300, 0, 1)[:, None, None] ** 0.8
+    floor = floor * (1 - fog) + FOG * fog
+    floor = floor.reshape(H - HZ - 1, SS, W, SS, 3).mean((1, 3))
+    frame = np.zeros((H, W, 3), np.float32)
+    frame[HZ + 1:] = floor
+    off = int((-cam_head % (2 * math.pi)) / (2 * math.pi) * sky_w)
+    frame[:HZ + 1] = sky[:, (np.arange(W) + off) % sky_w]
+    canvas = Image.fromarray(frame.astype(np.uint8)).convert('RGBA')
+    items = []
+
+    def proj(pos):
+        rel = pos - cam
+        return rel @ fwd, rel @ rgt
+    for (pos, side) in G['pylons']:
+        z, x = proj(pos)
+        if 2 < z < 260:
+            items.append((z, 'pylon', x, side))
+    for (pos, kind, yaw) in G['towers']:
+        z, x = proj(pos)
+        if 8 < z < 320 and abs(x) < z * 1.1 + 30:
+            items.append((z, 'tower', x, (kind, yaw)))
+    for (n, pos, head) in rposes:
+        z, x = proj(pos)
+        if 3 < z < 260:
+            dvec = np.array([math.cos(head), math.sin(head)])
+            items.append((z, 'ship', x, (n, math.atan2(-(dvec @ rgt), dvec @ fwd))))
+    # pylons are drawn antialiased on a 4x layer
+    for z, kind, x, extra in sorted(items, key=lambda t: -t[0]):
+        sx = W / 2 + x * F / z
+        sy = HZ + CAM_H * F / z
+        ppm = F / z
+        squash = CAM_H / math.hypot(z, CAM_H)
+        if kind == 'pylon':
+            hgt, wdt, rr = 9 * ppm, max(1.0, 0.35 * ppm), max(1.2, 0.6 * ppm)
+            pad = int(rr * 2 + 4)
+            Q = 4
+            bw_, bh_ = int(2 * pad), int(hgt + 2 * pad)
+            if sx < -pad or sx > W + pad:
                 continue
-            if kind == 'tower':
-                kind_i, yaw = extra
-                if sx < -400 or sx > W + 400:
-                    continue
-                img, shd, (cx, cy) = R.render_object(tvols[kind_i], yaw - cam_head, ppm, squash, outline=None, sun=sun_cam)
-            else:
-                n, rel = extra
-                if sx < -120 or sx > W + 120:
-                    continue
-                img, shd, (cx, cy) = R.render_object(vols[n], rel, ppm, squash, sun=sun_cam)
-                hover = 0.5 * ppm
-                gs = max(6, int(3.2 * ppm))
-                canvas.alpha_composite(shd, (int(sx - cx), int(sy - cy)))
-                g = glow.resize((gs, gs))
-                canvas.alpha_composite(g, (int(sx - gs / 2), int(sy - hover - gs / 2)))
-                canvas.alpha_composite(img, (int(sx - cx), int(sy - cy - hover)))
+            lay = Image.new('RGBA', (bw_ * Q, bh_ * Q), (0, 0, 0, 0))
+            dl = ImageDraw.Draw(lay)
+            cx_, base = pad * Q, (bh_ - pad) * Q
+            dl.rectangle([cx_ - wdt / 2 * Q, base - hgt * Q, cx_ + wdt / 2 * Q, base], fill=(24, 26, 38, 255))
+            col = (120, 240, 255, 255) if extra > 0 else (255, 90, 210, 255)
+            dl.ellipse([cx_ - rr * Q, base - hgt * Q - rr * Q, cx_ + rr * Q, base - hgt * Q + rr * Q], fill=col)
+            lay = lay.resize((bw_, bh_), Image.BOX)
+            canvas.alpha_composite(lay, (int(round(sx - pad)), int(round(sy - (bh_ - pad)))))
+            continue
+        if kind == 'tower':
+            kind_i, yaw = extra
+            if sx < -400 or sx > W + 400:
                 continue
-            canvas.alpha_composite(shd, (int(sx - cx), int(sy - cy)))
-            canvas.alpha_composite(img, (int(sx - cx), int(sy - cy)))
-        out = R.bloom(canvas, thresh=240, radius=4, strength=0.6)
-        arr = np.asarray(out).astype(np.float32) * vig
-        out = Image.fromarray(np.clip(arr, 0, 255).astype(np.uint8)).resize((W * 2, H * 2), Image.NEAREST)
-        out.save(os.path.join(tmp, f'f{fi:04d}.png'))
-        if fi in stills:
-            out.save(os.path.join(a.out, f'still_{fi:04d}.png'))
-        if fi % 24 == 0:
-            print('frame', fi, '/', frames, flush=True)
-    subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-framerate', str(a.fps), '-i', os.path.join(tmp, 'f%04d.png'),
-                    '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '18', os.path.join(a.out, 'demo_v2.mp4')], check=True)
-    subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-t', '5', '-i', os.path.join(a.out, 'demo_v2.mp4'),
-                    '-vf', 'fps=15,scale=640:-1:flags=lanczos,split[a][b];[a]palettegen=max_colors=200[p];[b][p]paletteuse=dither=bayer',
-                    os.path.join(a.out, 'demo_v2.gif')], check=True)
+            img, shd, (cx, cy) = R.render_object(tvols[kind_i], yaw - cam_head, ppm, squash, outline=None, sun=sun_cam)
+            canvas.alpha_composite(shd, (int(round(sx - cx)), int(round(sy - cy))))
+            canvas.alpha_composite(img, (int(round(sx - cx)), int(round(sy - cy))))
+            continue
+        n, rel = extra
+        if sx < -200 or sx > W + 200:
+            continue
+        img, shd, (cx, cy) = R.render_object(vols[n], rel, ppm, squash, sun=sun_cam)
+        hover = 0.5 * ppm
+        gs = max(6, int(3.2 * ppm))
+        canvas.alpha_composite(shd, (int(round(sx - cx)), int(round(sy - cy))))
+        g = glow.resize((gs, gs), Image.BILINEAR)
+        canvas.alpha_composite(g, (int(round(sx - gs / 2)), int(round(sy - hover - gs / 2))))
+        canvas.alpha_composite(img, (int(round(sx - cx)), int(round(sy - cy - hover))))
+    out = R.bloom(canvas, thresh=240, radius=4 * W / 640, strength=0.6)
+    arr = np.asarray(out).astype(np.float32) * vig
+    out = Image.fromarray(np.clip(arr, 0, 255).astype(np.uint8))
+    if G['upscale'] > 1:
+        out = out.resize((W * G['upscale'], H * G['upscale']), Image.NEAREST)
+    out.save(os.path.join(G['tmp'], f'f{fi:04d}.png'))
+    if fi in G['stills']:
+        out.save(os.path.join(G['out'], f'still_{fi:04d}.png'))
+    return fi
+
+
+def main():
+    global W, H, HZ, F
+    ap = argparse.ArgumentParser()
+    ap.add_argument('vol_dir'); ap.add_argument('out')
+    ap.add_argument('--seconds', type=float, default=10); ap.add_argument('--fps', type=int, default=60)
+    ap.add_argument('--res', type=int, default=1280, help='internal width (16:9). 640 = old pixel look x2')
+    ap.add_argument('--player', default='NOVA-A')
+    ap.add_argument('--stills', default='')
+    ap.add_argument('--only', default='', help='comma list of frame numbers: render just those (quick check, no video)')
+    ap.add_argument('--workers', type=int, default=os.cpu_count() or 1)
+    a = ap.parse_args()
+    W, H = a.res, a.res * 9 // 16
+    HZ = int(H * 112 / 360)
+    F = (W / 2) / math.tan(math.radians(FOV / 2))
+    os.makedirs(a.out, exist_ok=True)
+    tex, path, s_arr, Ltot, tang, towers, pylons = build_world()
+    Image.fromarray(tex).resize((900, 900)).save(os.path.join(a.out, 'track_map_v2.png'))
+    names = [os.path.basename(p)[:-4] for p in sorted(glob.glob(os.path.join(a.vol_dir, '*.npz')))]
+    SS = 2
+    ys = (np.arange((HZ + 1) * SS, H * SS) + 0.5) / SS
+    G.update(pads=PADS, path=path, s_arr=s_arr, Ltot=Ltot, towers=towers, pylons=pylons,
+             mips=mip_chain(tex), sky_w=int(W * 360 / FOV), vig=vignette(),
+             vols={n: R.Volume.load(os.path.join(a.vol_dir, n + '.npz')) for n in names},
+             tvols=[tower_volume(s) for s in range(6)],
+             glow=Image.fromarray((np.clip(proc.glow(48, '#ffd0a0'), 0, 1) * 255).astype(np.uint8), 'RGBA'),
+             zrow=CAM_H * F / (ys - HZ), xs=(np.arange(W * SS) + 0.5) / SS - W / 2, SS=SS,
+             upscale=max(1, 1280 // W), out=a.out, stills={int(x) for x in a.stills.split(',') if x})
+    G['sky'] = build_sky(G['sky_w'])
+    G['states'] = simulate(a, names)
+    G['tmp'] = os.path.join(a.out, 'frames'); os.makedirs(G['tmp'], exist_ok=True)
+    if a.only:
+        for fi in (int(x) for x in a.only.split(',')):
+            render_frame(fi)
+        print('[mode7_v2] frames written to', G['tmp'])
+        return
+    for f_ in glob.glob(os.path.join(G['tmp'], '*.png')):
+        os.remove(f_)
+    n = len(G['states'])
+    import multiprocessing as mp
+    with mp.get_context('fork').Pool(a.workers) as pool:
+        for k, _ in enumerate(pool.imap_unordered(render_frame, range(n), chunksize=4)):
+            if k % 60 == 0:
+                print('frames', k, '/', n, flush=True)
+    subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-framerate', str(a.fps), '-i', os.path.join(G['tmp'], 'f%04d.png'),
+                    '-c:v', 'libx264', '-pix_fmt', 'yuv444p', '-crf', '14', '-preset', 'slow',
+                    os.path.join(a.out, 'demo.mp4')], check=True)
+    subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-framerate', str(a.fps), '-i', os.path.join(G['tmp'], 'f%04d.png'),
+                    '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '16', '-profile:v', 'high',
+                    os.path.join(a.out, 'demo_compat.mp4')], check=True)
     print('[mode7_v2] done', a.out)
 
 

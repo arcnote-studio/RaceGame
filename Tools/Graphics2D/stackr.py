@@ -101,10 +101,15 @@ class Volume:
         return (rgba * 255).astype(np.uint8)
 
 
-def render_object(vol, rel_rad, px_per_m, squash, layer_px=None, outline=(12, 12, 20), sun=None, ss=2):
+def render_object(vol, rel_rad, px_per_m, squash, layer_px=None, outline=(12, 12, 20), sun=None, ss='auto'):
     """Supersampled render: draw at ss x scale, then average down (premultiplied
     alpha) -> clean colour borders instead of nearest-neighbour staircase noise.
     The outline is added after downsampling so it stays exactly 1 px."""
+    if ss == 'auto' or ss is None:
+        # small on screen -> more supersampling, so sub-pixel details (windows, thin
+        # parts) average out instead of popping on and off between frames (flicker)
+        vpx = vol.step * px_per_m
+        ss = int(min(4, max(2, math.ceil(2.5 / max(vpx, 1e-3)))))
     if ss <= 1:
         return _render_object(vol, rel_rad, px_per_m, squash, layer_px, outline, sun)
     img, shadow, (cx, cy) = _render_object(vol, rel_rad, px_per_m * ss, squash,
@@ -156,13 +161,36 @@ def _render_object(vol, rel_rad, px_per_m, squash, layer_px=None, outline=(12, 1
     hc = chg / 2
     c0 = W / 2 - (a * cx + b * hc)
     f0 = H / 2 - (d * cx + e * hc)
+    # Within one layer there is no depth order: when the ground plane is squashed
+    # (low camera), several slice rows land on the same screen row and NEAREST
+    # picks one arbitrarily -> stripes on faces that look at the camera.
+    # So: rotate the layer unsquashed, then squash it with "nearest row wins"
+    # (rows lower on screen are closer to the camera).
+    Hs = int(diag + 6)
+    invr = np.linalg.inv(np.array([[s * cr, s * sr], [-s * sr, s * cr]]))
+    ra, rb = invr[0]; rd, re_ = invr[1]
+    rc0 = W / 2 - (ra * cx + rb * Hs / 2)
+    rf0 = H / 2 - (rd * cx + re_ * Hs / 2)
+    rows = np.floor((np.arange(Hs) + 0.5 - Hs / 2) * squash + hc).astype(int)
+    keep = (rows >= 0) & (rows < int(chg))
+    src_rows = np.nonzero(keep)[0]
+    grp = rows[keep]
+    starts = np.r_[0, np.nonzero(np.diff(grp))[0] + 1]
+    out_rows = grp[starts]
     for i in range(Lc):
         if not vol.occ[i].any():
             continue
         # warp each layer ONCE into a small ground-plane image, then stamp it
         # `fill` times at rising heights (closes the gaps between layers)
-        warped = Image.fromarray(lit[i]).transform((cw, int(chg)), Image.AFFINE, (a, b, c0, d, e, f0),
-                                                  resample=Image.NEAREST)
+        rot = np.asarray(Image.fromarray(lit[i]).transform((cw, Hs), Image.AFFINE, (ra, rb, rc0, rd, re_, rf0),
+                                                           resample=Image.NEAREST))[src_rows]
+        key = np.where(rot[..., 3] > 0, np.arange(len(src_rows))[:, None], -1)
+        best = np.maximum.reduceat(key, starts, axis=0)
+        sq = np.zeros((int(chg), cw, 4), np.uint8)
+        ok = best >= 0
+        rr_, cc_ = np.nonzero(ok)
+        sq[out_rows[rr_], cc_] = rot[best[rr_, cc_], cc_]
+        warped = Image.fromarray(sq)
         for k in range(fill):
             oy = cy - (i + k / fill) * lp
             out.alpha_composite(warped, (0, int(round(oy - hc))))

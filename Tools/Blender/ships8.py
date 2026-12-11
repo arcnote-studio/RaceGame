@@ -12,6 +12,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bpy_kit as K
 from bpy_kit import ring, ring_box
 
+CYL = 12  # cylinder segments; build(..., smooth=True) raises it for round sprite-stack exports
+
 PAL = {  # body, accent(team), dark, glass, glow
     'NOVA-A':  ('#eef2f6', '#1fc8ff', '#262a33', '#0d2236', '#8ff8ff'),
     'NOVA-B':  ('#dfe6f0', '#2f6bff', '#1d2230', '#0b1630', '#8fc0ff'),
@@ -47,8 +49,8 @@ def pads(M, ys, w=0.7, z=-0.36):
 
 
 def nozzle(name, r, y, x, z, M, depth=0.25):
-    K.cyl(name + 'Shell', r, depth, loc=(x, y, z), rot=(90, 0, 0), m=M['dark'], verts=12)
-    K.cyl(name + 'Glow', r * 0.78, 0.12, loc=(x, y - depth / 2 + 0.02, z), rot=(90, 0, 0), m=M['glow'], verts=12)
+    K.cyl(name + 'Shell', r, depth, loc=(x, y, z), rot=(90, 0, 0), m=M['dark'], verts=CYL)
+    K.cyl(name + 'Glow', r * 0.78, 0.12, loc=(x, y - depth / 2 + 0.02, z), rot=(90, 0, 0), m=M['glow'], verts=CYL)
 
 
 # ------------------------------------------------------------------ NOVA
@@ -75,7 +77,7 @@ def nova(M, variant):
         K.loft('Bridge', [(0.9, ring_box(1.35, 0.10, -0.06)), (1.4, ring_box(1.25, 0.08, -0.08))], m=M['acc'])
         K.loft('CannonHousing', [(-1.0, ring(0.2, 0.18, 0.42)), (0.6, ring(0.18, 0.16, 0.42))], m=M['dark'])
         K.barrel('Cannon', 0.09, 1.9, 0.5, z=0.5, m=M['dark'])
-        K.cyl('Muzzle', 0.13, 0.18, loc=(0, 2.45, 0.5), rot=(-90, 0, 0), m=M['dark'], verts=10)
+        K.cyl('Muzzle', 0.13, 0.18, loc=(0, 2.45, 0.5), rot=(-90, 0, 0), m=M['dark'], verts=CYL)
         for x in (0.35, -0.35):
             K.plate(f'Fin{x}', [(-2.1, 0.25), (-1.3, 0.3), (-1.8, 0.8), (-2.15, 0.8)], 0.1, at=x, plane='YZ', m=M['acc'])
     pads(M, (-1.2, 1.0))
@@ -89,7 +91,7 @@ def bolt(M, variant):
     # big single engine ring
     K.loft('Engine', [(-3.1, ring(0.62, 0.55, 0.05, flat=0.9, top=0.85)), (-2.6, ring(0.66, 0.58, 0.05, flat=0.9, top=0.85)),
                       (-1.7, ring(0.50, 0.42, 0.05))], m=M['acc'])
-    K.cyl('EngGlow', 0.48, 0.12, loc=(0, -3.09, 0.07), rot=(90, 0, 0), m=M['glow'], verts=16)
+    K.cyl('EngGlow', 0.48, 0.12, loc=(0, -3.09, 0.07), rot=(90, 0, 0), m=M['glow'], verts=CYL)
     w = K.plate('Wing', [(0.3, -2.4), (1.25, -2.9), (1.25, -2.5), (0.3, -1.2)], 0.1, at=-0.02, m=M['dark'])
     K.mirror_x(w)
     # (no painted stripes: thin decals on a curved hull break up at sprite-stack resolution)
@@ -152,7 +154,7 @@ def titan(M, variant):
                         (2.2, ring_box(0.6, 0.22, -0.12)), (2.5, ring_box(0.45, 0.1, -0.15))], m=M['body'])
         K.loft('Cockpit', [(0.0, ring_box(0.45, 0.25, 0.55)), (1.0, ring_box(0.35, 0.12, 0.5))], m=M['glass'])
         for x in (0.55, -0.55):  # twin gatling on a roof turret
-            K.cyl(f'Turret{x}', 0.22, 0.5, loc=(x, -0.6, 0.78), rot=(-90, 0, 0), m=M['dark'], verts=10)
+            K.cyl(f'Turret{x}', 0.22, 0.5, loc=(x, -0.6, 0.78), rot=(-90, 0, 0), m=M['dark'], verts=CYL)
             for k in range(4):
                 a = k * math.pi / 2 + 0.4
                 K.barrel(f'Gat{x}{k}', 0.055, 1.3, -0.35, x=x + math.cos(a) * 0.1, z=0.78 + math.sin(a) * 0.1, m=M['dark'], verts=6)
@@ -164,8 +166,8 @@ def titan(M, variant):
                         (2.3, ring_box(1.1, 0.08, -0.32, below=1.0))], m=M['body'])
         K.loft('Cockpit', [(-0.2, ring_box(0.4, 0.22, 0.62)), (0.7, ring_box(0.3, 0.08, 0.55))], m=M['glass'])
         K.loft('CannonBase', [(-2.0, ring_box(0.4, 0.3, 0.75)), (-0.6, ring_box(0.35, 0.26, 0.75))], m=M['dark'])
-        K.barrel('Cannon', 0.15, 2.8, -0.8, z=0.92, m=M['dark'], verts=12)
-        K.cyl('Muzzle', 0.21, 0.3, loc=(0, 2.1, 0.92), rot=(-90, 0, 0), m=M['dark'], verts=12)
+        K.barrel('Cannon', 0.15, 2.8, -0.8, z=0.92, m=M['dark'], verts=CYL)
+        K.cyl('Muzzle', 0.21, 0.3, loc=(0, 2.1, 0.92), rot=(-90, 0, 0), m=M['dark'], verts=CYL)
         for x in (0.6, 0, -0.6):
             nozzle(f'N{x}', 0.26, -2.45, x, 0.1, M)
     skirt = K.box('Skirt', (0.18, 3.6, 0.5), loc=(1.08, -0.2, -0.2), m=M['acc'], bevel=0.04)
@@ -176,7 +178,11 @@ def titan(M, variant):
 FAM = {'NOVA': nova, 'BOLT': bolt, 'WISP': wisp, 'TITAN': titan}
 
 
-def build(name, style='pbr'):
+def build(name, style='pbr', smooth=False):
+    """smooth=True: round cross-sections + 32-segment cylinders (sprite-stack export)."""
+    global CYL
+    CYL = 32 if smooth else 12
+    K.RING_SUBDIV = 4 if smooth else 1
     K.reset()
     M = mats(name, style)
     fam, var = name.split('-')

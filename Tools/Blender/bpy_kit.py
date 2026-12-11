@@ -609,10 +609,27 @@ def plate(name, pts, thick, at=0.0, plane='XY', m=None, taper=1.0):
     return o
 
 
+RING_SUBDIV = 1   # set to 3-4 for smooth (round) hulls, e.g. for sprite-stack voxel export
+
+
 def ring(w, h, zc=0.0, flat=0.6, top=0.7):
-    """8-point rounded cross-section (for loft). w = half width, h = height above zc."""
-    return [(w, zc), (w * top, zc + h * 0.7), (0, zc + h), (-w * top, zc + h * 0.7),
-            (-w, zc), (-w * 0.8, zc - h * flat), (0, zc - h * flat * 1.1), (w * 0.8, zc - h * flat)]
+    """Rounded cross-section (for loft). w = half width, h = height above zc.
+    8 control points; with RING_SUBDIV > 1 a closed Catmull-Rom curve through them
+    gives 8*RING_SUBDIV points (round pods/nozzles instead of octagons)."""
+    pts = [(w, zc), (w * top, zc + h * 0.7), (0, zc + h), (-w * top, zc + h * 0.7),
+           (-w, zc), (-w * 0.8, zc - h * flat), (0, zc - h * flat * 1.1), (w * 0.8, zc - h * flat)]
+    if RING_SUBDIV <= 1:
+        return pts
+    out = []
+    n = len(pts)
+    for i in range(n):
+        p0, p1, p2, p3 = pts[i - 1], pts[i], pts[(i + 1) % n], pts[(i + 2) % n]
+        for k in range(RING_SUBDIV):
+            t = k / RING_SUBDIV
+            t2, t3 = t * t, t * t * t
+            out.append(tuple(0.5 * (2 * p1[c] + (-p0[c] + p2[c]) * t + (2 * p0[c] - 5 * p1[c] + 4 * p2[c] - p3[c]) * t2
+                                    + (-p0[c] + 3 * p1[c] - 3 * p2[c] + p3[c]) * t3) for c in (0, 1)))
+    return out
 
 
 def ring_box(w, h, zc=0.0, ch=0.25, below=0.5):
