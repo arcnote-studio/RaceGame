@@ -198,6 +198,14 @@ public class Track : MonoBehaviour
         return false;
     }
 
+    // 矢印と光のラインの共通の行き先。入口手前では必ず開口部へ誘導する。
+    public float GuideDistance(float s, float speed)
+    {
+        float look = Mathf.Clamp(speed * 1.55f, 165f, 315f);
+        foreach (var t in tubes) look = Mathf.Min(look, Wrap(t.x - s));
+        return look;
+    }
+
     // 飛べる範囲（楕円の半径）
     public Vector2 Bounds2D(float s)
     {

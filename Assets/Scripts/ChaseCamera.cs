@@ -8,6 +8,7 @@ public class ChaseCamera : MonoBehaviour
     float camYaw,camPitch,boostAmt;
     bool riding;
     float courseFar;
+    FlightGuide guide;
 
     void Awake() { cam=GetComponent<Camera>(); courseFar=cam.farClipPlane; }
 
@@ -60,5 +61,7 @@ public class ChaseCamera : MonoBehaviour
         }
         transform.SetPositionAndRotation(pos,Quaternion.LookRotation(look-pos,up));
         cam.fieldOfView=60+sn*7+boostAmt*10;
+        guide ??= new FlightGuide(track);
+        guide.Draw(cam,ship,game.phase!=GameBootstrap.Phase.Results);
     }
 }

@@ -7,12 +7,13 @@ public static class ShipInput
     public static float Lift;   // -1(下) ～ 1(上)
     public static bool Boost;
     public static bool Brake;
-    public static bool Fire;
+    public static bool Fire, FirePressed;
 }
 
 // 画面表示（速度・エネルギー・熱・タイム・照準）と、スマホのタッチ操作。
 // 画面の左半分: 指を置いて上下左右にドラッグで操縦（スティック）
 // 画面の右下: FIRE（射撃）・BOOST・BRAKE ボタン
+[DefaultExecutionOrder(-100)]
 public class RaceHUD : MonoBehaviour
 {
     public GameBootstrap game;
@@ -20,7 +21,7 @@ public class RaceHUD : MonoBehaviour
     int stickId = -1;
     Vector2 stickOrigin;
     Vector2 touchStick, keyStick;
-    bool touchBoost, touchBrake, touchFire;
+    bool touchBoost, touchBrake, touchFire, firePressed;
     bool usedTouch;
     Texture2D white;
     GUIStyle style;
@@ -63,7 +64,7 @@ public class RaceHUD : MonoBehaviour
         float dt = Time.unscaledDeltaTime;
         fps = Mathf.Lerp(fps, 1f / Mathf.Max(dt, 0.001f), 0.05f);
 
-        touchBoost = touchBrake = touchFire = false;
+        touchBoost = touchBrake = touchFire = firePressed = false;
         bool stickSeen = false;
 
 #if UNITY_WEBGL && !UNITY_EDITOR
@@ -108,6 +109,7 @@ public class RaceHUD : MonoBehaviour
         ShipInput.Lift = Mathf.Clamp(touchStick.y + keyStick.y, -1f, 1f);
         ShipInput.Boost = touchBoost || Input.GetKey(KeyCode.Space);
         ShipInput.Brake = touchBrake || Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift);
+        ShipInput.FirePressed = firePressed || Input.GetKeyDown(KeyCode.J) || Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.K);
         ShipInput.Fire = touchFire || Input.GetKey(KeyCode.J) || Input.GetKey(KeyCode.Return) || Input.GetKey(KeyCode.K);
 
         if (Input.GetKeyDown(KeyCode.R)) game.Restart();
@@ -194,17 +196,27 @@ public class RaceHUD : MonoBehaviour
         }
         if (ended) { fingerButton.Remove(id); return; }
         seenFingers.Add(id);
-        // 指が触れたときに押したボタンを覚えておき、指が少しずれても離すまで押しっぱなしにする
-        if (!fingerButton.TryGetValue(id, out int btn))
+        // ボタンの境目の微小なぶれには反応せず、別のボタンの内側まで滑らせたら切り替える。
+        bool holding = fingerButton.TryGetValue(id, out int btn);
+        if (!holding && p.x < Screen.width * .5f) return;
+        float df = (p - FireCenter).magnitude / FireR;
+        float db = (p - BoostCenter).magnitude / BoostR;
+        float dk = (p - BrakeCenter).magnitude / BrakeR;
+        float nearest = Mathf.Min(df, Mathf.Min(db, dk));
+        if (!holding || nearest < .86f)
         {
-            if (p.x < Screen.width * 0.5f) return; // 左半分の2本目の指は使わない
-            float df = (p - FireCenter).magnitude / FireR;
-            float db = (p - BoostCenter).magnitude / BoostR;
-            float dk = (p - BrakeCenter).magnitude / BrakeR;
-            float m = Mathf.Min(df, Mathf.Min(db, dk));
-            if (m > 1.32f) return;
-            btn = m == df ? 1 : (m == db ? 2 : 3);
-            fingerButton[id] = btn;
+            int next = nearest == df ? 1 : nearest == db ? 2 : 3;
+            // 射撃の外側と下側にも親指の余裕を取る。隣のボタンの判定を優先する。
+            if (!holding && nearest > 1.32f)
+            {
+                if (df > 1.55f) return;
+                next = 1;
+            }
+            if (next != btn)
+            {
+                fingerButton[id] = btn = next;
+                if (btn == 1) firePressed = true;
+            }
         }
         if (btn == 1) touchFire = true;
         else if (btn == 2) touchBoost = true;
@@ -401,21 +413,12 @@ public class RaceHUD : MonoBehaviour
     // 白い照準は機首、青い山形は少し先のコース。自動操舵はしない。
     void DrawRoute(Camera cam,HoverShip ship,Vector2 aim,float w,float h)
     {
-        float look=Mathf.Clamp(ship.Speed*1.55f,165,315);
         var t=game.track;
         float s=ship.Progress;
-        // 入り口が近いときは、筒の向こう側のカーブではなく開口部へ誘導する。
-        for(int i=1;i<=6;i++)
-        {
-            float d=look*i/6f;
-            if(!ship.OnWall && t.InTube(s+d)) { look=d; break; }
-        }
-        Vector2 offset=Vector2.zero;
-        if(ship.OnWall && t.InTube(s+look))
-        {
-            look=Mathf.Min(look,120);
-            offset=new Vector2(ship.X,ship.Y)*.77f;
-        }
+        // 入口で視点が回るにつれ、誘導先も開口部から内壁の進行方向へ移す。
+        float attach=t.RideWeight(s);
+        float look=Mathf.Lerp(t.GuideDistance(s,ship.Speed),120f,attach);
+        Vector2 offset=t.InTube(s+look,1f) ? new Vector2(ship.X,ship.Y)*(.77f*attach) : Vector2.zero;
         var sp=cam.WorldToScreenPoint(t.Point(s+look,offset.x,offset.y));
         var pt=new Vector2(sp.x,h-sp.y);
         var center=new Vector2(w*.5f,h*.48f);
@@ -433,7 +436,7 @@ public class RaceHUD : MonoBehaviour
         float angle=straight ? 0 : Mathf.Atan2(delta.x,-delta.y)*Mathf.Rad2Deg;
         if(straight) pt=aim-Vector2.up*(h*.094f);
         else if(!edge && delta.magnitude<h*.093f) pt=aim+delta.normalized*(h*.093f);
-        pt.y=Mathf.Clamp(pt.y,h*.161f,h*.696f);
+        pt=FlightGuide.LimitCue(pt,w,h);
         Icon(6,pt,edge?h*.096f:h*.063f,1,angle);
     }
 
@@ -458,7 +461,7 @@ public class RaceHUD : MonoBehaviour
         {
             var sp=cam.WorldToScreenPoint(ship.transform.position+ship.MoveDir*150);
             var aim=new Vector2(sp.x,h-sp.y);
-            if(sp.z>0) Icon(7,aim,u*.069f,1);
+            if(sp.z>0) Icon(7,aim,u*(.069f+.021f*gun.ShotFlash),1);
             DrawRoute(cam,ship,aim,w,h);
             if(gun.HasLock)
             {
@@ -523,13 +526,22 @@ public class RaceHUD : MonoBehaviour
             Icon(3,new Vector2(p.x,h-p.y),u*.27f,stickId<0?.47f:.66f);
             var thumb=p+touchStick*StickRange;
             Icon(4,new Vector2(thumb.x,h-thumb.y),u*.106f,.85f);
-            Pad(0,FireCenter,FireR,ShipInput.Fire,!gun.Overheated);
+            Pad(0,FireCenter,FireR,ShipInput.Fire || gun.ShotFlash>.35f,!gun.Overheated);
             Pad(1,BoostCenter,BoostR,ShipInput.Boost,ship.Energy>1);
             Pad(2,BrakeCenter,BrakeR,ShipInput.Brake,true);
         }
         else if(game.countdown>-6f)
             Label(new Rect(0,h*.815f,w,u*.066f),"WASD  FLY       J  FIRE       SPACE  BOOST       SHIFT  BRAKE",.034f,middle,Color.white,true);
 
+        if(gun.Overheated)
+        {
+            // 親指で隠れない位置で、発射不能の理由と再開までの時間を知らせる。
+            float x=touch ? FireCenter.x : w*.5f+.17f*u;
+            var status=new Rect(x-u*.113f,h-u*(touch?.092f:.15f),u*.226f,u*.053f);
+            Fill(status,new Color(.195f,.031f,.025f,.95f));
+            float seconds=Mathf.Ceil(gun.RecoverySeconds*10)*.1f;
+            Label(status,"COOL  "+seconds.ToString("0.0")+"s",.031f,middle,new Color(1,.88f,.62f));
+        }
         Meter(w*.5f-u*.314f,ship.Energy/ship.maxEnergy,ship.BoostDenied?"EMPTY":"BOOST",Frost);
         Meter(w*.5f+u*.012f,gun.GunEnergy/MainCannon.MaxGunEnergy,gun.Overheated?"HOT":"GUN",gun.Overheated?new Color(1,.37f,.19f):Lemon);
     }

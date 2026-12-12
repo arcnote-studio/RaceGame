@@ -242,8 +242,12 @@ public class MainCannon : MonoBehaviour
     HoverShip ship;
     TargetField field;
     List<Racer> racers;
+    const float RestartEnergy = 30f;
     float cooldown, gunWait;
-    bool side;
+    bool side, bufferedShot;
+    public float ShotFlash { get; private set; }
+    public float RecoverySeconds => !Overheated ? 0f :
+        Mathf.Max(0f, gunWait) + Mathf.Max(0f, RestartEnergy - GunEnergy) / Mathf.Max(.01f, gunRegen);
 
     const int Pool = 36;
     Transform[] bullets;
@@ -292,30 +296,48 @@ public class MainCannon : MonoBehaviour
         }
     }
 
-    void Update()
+    void OnApplicationFocus(bool focused)
+    {
+        if (!focused) bufferedShot = false;
+    }
+
+    // 操縦・入力の取り込みが全機で終わってから、今フレームの発射を判定する。
+    void LateUpdate()
     {
         if (ship == null) return;
         float dt = Time.deltaTime;
+        ShotFlash = Mathf.MoveTowards(ShotFlash, 0f, dt * 9f);
 
-        // 射撃エネルギーの回復（撃っている間は回復しない）
         gunWait -= dt;
         if (gunWait <= 0f) GunEnergy = Mathf.Min(MaxGunEnergy, GunEnergy + gunRegen * dt);
-        if (Overheated && GunEnergy >= 30f) Overheated = false;
+        if (Overheated && GunEnergy >= RestartEnergy) Overheated = false;
 
         FindLock();
-
         cooldown -= dt;
-        if (!owner.finished && ship.input.fire && ship.controlEnabled && !Overheated && cooldown <= 0f)
+        if (owner.finished || !ship.controlEnabled) bufferedShot = false;
+        else
         {
-            cooldown = weapon.interval;
-            if (GunEnergy >= weapon.energy)
+            // 連射間隔中の押し直しを一発だけ保持。押しっぱなしでは予約を増やさない。
+            // 冷却中は終了直前のタップだけ受け取り、離して数秒後に勝手に撃つのを防ぐ。
+            if (ship.usePlayerInput && ShipInput.FirePressed)
             {
-                GunEnergy -= weapon.energy;
-                gunWait = gunRegenDelay;
-                Fire();
-                if (GunEnergy < weapon.energy) { Overheated = true; OverheatCount++; }
+                if (!Overheated || RecoverySeconds <= .15f) bufferedShot = true;
+                else DryFires++;
             }
-            else DryFires++;
+            if (!Overheated && cooldown <= 0f && (bufferedShot || ship.input.fire))
+            {
+                bufferedShot = false;
+                cooldown = weapon.interval;
+                if (GunEnergy >= weapon.energy)
+                {
+                    GunEnergy -= weapon.energy;
+                    gunWait = gunRegenDelay;
+                    Fire();
+                    ShotFlash = 1f;
+                    if (GunEnergy < weapon.energy) { Overheated = true; OverheatCount++; }
+                }
+                else DryFires++;
+            }
         }
 
         for (int i = 0; i < Pool; i++)
@@ -339,6 +361,13 @@ public class MainCannon : MonoBehaviour
                 }
             }
             if (bLife[i] <= 0f) { bullets[i].gameObject.SetActive(false); continue; }
+            // プレイヤーの光弾だけ、遠ざかるにつれて光跡を伸ばす。当たり判定は変えない。
+            if (owner.isPlayer)
+            {
+                float age = 1.4f - bLife[i];
+                float width = Mathf.Lerp(1.4f, 5.5f, Mathf.Clamp01(age * 3f));
+                bullets[i].localScale = new Vector3(width, width, Mathf.Min(5f, 1f + age * 60f));
+            }
             bullets[i].position = bPos[i];
             bullets[i].rotation = Quaternion.LookRotation(bVel[i] - ship.Velocity);
         }

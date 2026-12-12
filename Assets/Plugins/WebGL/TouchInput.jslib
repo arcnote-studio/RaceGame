@@ -31,7 +31,7 @@ mergeInto(LibraryManager.library, {
       var key = base + (++st.serial);
       st.byIdent[ident] = key;
       var p = pos(cx, cy);
-      st.touches[key] = { x: p.x, y: p.y, seen: false, dead: false };
+      st.touches[key] = { x: p.x, y: p.y, startX: p.x, startY: p.y, seen: false, dead: false };
     }
     function move(ident, cx, cy) {
       var key = st.byIdent[ident];
@@ -49,18 +49,34 @@ mergeInto(LibraryManager.library, {
       for (var i = 0; i < e.changedTouches.length; i++) { var t = e.changedTouches[i]; move('t' + t.identifier, t.clientX, t.clientY); }
     }, opt);
     function end(e) {
-      for (var i = 0; i < e.changedTouches.length; i++) release('t' + e.changedTouches[i].identifier);
+      for (var i = 0; i < e.changedTouches.length; i++) {
+        var id = 't' + e.changedTouches[i].identifier;
+        if (e.type === 'touchcancel') delete st.touches[st.byIdent[id]];
+        release(id);
+      }
     }
-    canvas.addEventListener('touchend', end, opt);
-    canvas.addEventListener('touchcancel', end, opt);
-    // 指が離れたのに記録が残る事故を防ぐ（画面外で離した場合など）
+    // 指が画面外へ出た場合も解放する。
     window.addEventListener('touchend', end, opt);
     window.addEventListener('touchcancel', end, opt);
-    // マウス（PC）
-    canvas.addEventListener('mousedown', function (e) { if (e.button === 0) start('m', e.clientX, e.clientY, 1000000); }, opt);
-    window.addEventListener('mousemove', function (e) { move('m', e.clientX, e.clientY); }, opt);
-    window.addEventListener('mouseup', function (e) { if (e.button === 0) release('m'); }, opt);
-    window.addEventListener('blur', function () { for (var k in st.byIdent) release(k); });
+
+    // タッチ後の互換マウスイベントは同じタップの二重入力になる。
+    // タッチは上の経路で扱い、ここでは実際のマウスとペンだけを受け取る。
+    var pointer = !!window.PointerEvent;
+    function mouse(e) {
+      return e.pointerType !== 'touch' && !(e.sourceCapabilities && e.sourceCapabilities.firesTouchEvents);
+    }
+    canvas.addEventListener(pointer ? 'pointerdown' : 'mousedown', function (e) {
+      if (e.button === 0 && mouse(e)) start('m', e.clientX, e.clientY, 1000000);
+    }, opt);
+    window.addEventListener(pointer ? 'pointermove' : 'mousemove', function (e) {
+      if (mouse(e)) move('m', e.clientX, e.clientY);
+    }, opt);
+    function mouseUp(e) { if (mouse(e)) release('m'); }
+    window.addEventListener(pointer ? 'pointerup' : 'mouseup', mouseUp, opt);
+    window.addEventListener('pointercancel', mouseUp, opt);
+    function clear() { st.touches = {}; st.byIdent = {}; st.enter = false; }
+    window.addEventListener('blur', clear);
+    document.addEventListener('visibilitychange', function () { if (document.hidden) clear(); });
     // Enter キー。日本語入力がオンだと Unity に Enter が届かないことがあるため、キーの位置（code）で受け取る
     window.addEventListener('keydown', function (e) {
       if (e.code === 'Enter' || e.code === 'NumpadEnter' || e.key === 'Enter') st.enter = true;
@@ -85,8 +101,9 @@ mergeInto(LibraryManager.library, {
       if (n >= max) break;
       var t = st.touches[key];
       HEAPF32[base + n * 3] = Number(key);
-      HEAPF32[base + n * 3 + 1] = t.x;
-      HEAPF32[base + n * 3 + 2] = t.y;
+      // 最初のフレームの前に指が動いても、押し始めの座標を一度渡す。
+      HEAPF32[base + n * 3 + 1] = t.seen ? t.x : t.startX;
+      HEAPF32[base + n * 3 + 2] = t.seen ? t.y : t.startY;
       n++;
       t.seen = true;
     }
