@@ -5,6 +5,10 @@
 - エンジン: Unity 6 (6000.3.25f1) / URP
 - テスト: WebGL ビルドを GitHub Pages（`docs/` フォルダ）で公開し、スマホのブラウザで確認
 
+## 企画書
+
+企画・ルール・機体設定は [`design/`](design/README.md) にまとめています。
+
 ## WebGL ビルドの作り方
 
 Unity エディタのメニュー `RaceGame > Build WebGL (docs)`、またはコマンドラインで:
