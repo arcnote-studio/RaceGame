@@ -78,6 +78,13 @@ public class AIPilot : MonoBehaviour
         float wantPitch = Mathf.Asin(Mathf.Clamp(ey * 1.0f / sp, -0.5f, 0.5f));
         ship.input.steer = Mathf.Clamp((wantYaw - ship.Yaw) * 4f - ship.CurveYawRate / ship.turnRate, -1f, 1f);
         ship.input.lift = Mathf.Clamp((wantPitch - ship.Pitch) * 4f - ship.CurvePitchRate / ship.pitchRate, -1f, 1f);
+        if (ship.OnWall)
+        {
+            // 筒の中では追い越しのため進路を周方向に分散する。
+            float targetAngle = laneX * 270f;
+            ship.input.steer = Mathf.Clamp(Mathf.DeltaAngle(ship.ControlRoll*Mathf.Rad2Deg,targetAngle)*.012f,-.68f,.68f);
+            ship.input.lift=0;
+        }
         ship.input.brake = false;
 
         // --- ブースト（エネルギーに余裕があるとき、ときどき） ---

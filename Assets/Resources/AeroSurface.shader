@@ -1,0 +1,79 @@
+Shader "RaceGame/AeroSurface"
+{
+    Properties
+    {
+        _Tint ("Livery",Color) = (1,0.04,0.01,1)
+        _Clouds ("Reflections",2D) = "white" {}
+    }
+    SubShader
+    {
+        Tags { "RenderType"="Opaque" "RenderPipeline"="UniversalPipeline" }
+        Pass
+        {
+            Cull Off
+            HLSLPROGRAM
+            #pragma vertex vert
+            #pragma fragment frag
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+            TEXTURE2D(_Clouds); SAMPLER(sampler_Clouds);
+            CBUFFER_START(UnityPerMaterial)
+                half4 _Tint;
+            CBUFFER_END
+            struct Input { float4 p:POSITION; float3 n:NORMAL; half4 col:COLOR; };
+            struct Varyings { float4 p:SV_POSITION; float3 pos:TEXCOORD0; half3 n:TEXCOORD1; half4 col:COLOR; };
+            Varyings vert(Input v)
+            {
+                Varyings o;
+                o.pos = TransformObjectToWorld(v.p.xyz);
+                o.p = TransformWorldToHClip(o.pos);
+                o.n = TransformObjectToWorldNormal(v.n);
+                o.col = v.col;
+                return o;
+            }
+            half4 frag(Varyings i) : SV_Target
+            {
+                half3 n = normalize(i.n);
+                float3 viewVec = _WorldSpaceCameraPos.xyz - i.pos;
+                float d = length(viewVec);
+                half3 v = viewVec/max(0.001,d);
+                n = dot(n,v)<0 ? -n : n;
+                half3 l = normalize(half3(-0.67,0.71,0.28));
+                half3 h = normalize(v+l);
+                half rim = pow(1-saturate(dot(v,n)),3);
+                half3 reflection = reflect(-v,n);
+                half3 paint = i.col.rgb * i.col.rgb;
+                half mode = i.col.a;
+                // 頂点のアルファは材質番号。塗装・着色・ガラス・発光を一つのメッシュにまとめる。
+                if (mode<0.1) paint *= _Tint.rgb;
+                half3 light = lerp(half3(.19,.26,.43),half3(.59,.73,.94),n.y*.5+.5);
+                half nl = saturate(dot(n,l));
+                half nh = saturate(dot(n,h));
+                half3 rgb = paint*(light+nl*half3(.86,.78,.66));
+                if (mode<.55)
+                {
+                    half3 env = SAMPLE_TEXTURE2D(_Clouds,sampler_Clouds,reflection.xy*half2(.3,.42)+half2(.5,.545)).rgb;
+                    half glass = step(.33,mode);
+                    rgb = lerp(rgb,env*half3(.30,.42,.69),glass*.21+rim*.43);
+                    rgb += half3(1,.95,.84)*pow(nh,100)*1.5 + pow(nh,13)*.085;
+                    rgb += rim*half3(.27,.47,.76)+smoothstep(.76,.82,reflection.y)*.09;
+                }
+                if (mode>.85) rgb = paint*1.65;
+                half haze = smoothstep(110.0,1560.0,d);
+                half cloud = smoothstep(0.0,195.0,-i.pos.y);
+                rgb = lerp(rgb,half3(.34,.59,.89),haze*.91);
+                // 雲より下は空の同じ方角をサンプルし、塔の足元を背景へつなぐ。
+                if(cloud>0)
+                {
+                    float3 ray = -viewVec / max(d,0.01);
+                    float lon = atan2(ray.x,ray.z)*0.15915494+.5;
+                    float lat = asin(clamp(ray.y,-1,1))*.31830989+.53;
+                    half3 baseSky = SAMPLE_TEXTURE2D_LOD(_Clouds,sampler_Clouds,float2(.01+lon*.94,lat),0).rgb;
+                    half3 wrap = SAMPLE_TEXTURE2D_LOD(_Clouds,sampler_Clouds,float2(.95+lon*.94,lat),0).rgb;
+                    rgb = lerp(rgb,lerp(wrap,baseSky,smoothstep(0,.046,lon)),cloud);
+                }
+                return half4(rgb,1);
+            }
+            ENDHLSL
+        }
+    }
+}

@@ -1,0 +1,54 @@
+Shader "RaceGame/SlipTube"
+{
+    SubShader
+    {
+        Tags { "RenderType"="Opaque" "RenderPipeline"="UniversalPipeline" }
+        Pass
+        {
+            Cull Off
+            HLSLPROGRAM
+            #pragma vertex vert
+            #pragma fragment frag
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+            struct Input { float4 p:POSITION; float2 uv:TEXCOORD0; };
+            struct Varyings { float4 p:SV_POSITION; float2 uv:TEXCOORD0; float3 world:TEXCOORD1; };
+            Varyings vert(Input i)
+            {
+                Varyings o;
+                o.world=TransformObjectToWorld(i.p.xyz);
+                o.p=TransformWorldToHClip(o.world);
+                o.uv=i.uv;
+                return o;
+            }
+            float seam(float x, float width)
+            {
+                float dx = clamp(fwidth(x)*.65,.0002,.44);
+                return (1-smoothstep(width-dx,width+dx,abs(frac(x+.5)-.5)))*saturate(width*2/dx);
+            }
+            half4 frag(Varyings i) : SV_Target
+            {
+                float u=i.uv.x, s=i.uv.y;
+                float z=s/36;
+                float az = u * 32;
+                float2 tile = floor(float2(az,s/9));
+                half3 alloy=lerp(half3(.016,.043,.091),half3(.05,.127,.213),.5+.5*cos(6.283*u*4));
+                alloy *= .83+.28*frac(tile.x*.726+tile.y*.317);
+                alloy *= 1-.64*max(seam(az,.012),seam(s/9,.012));
+                alloy += .028*max(seam(az-.02,.006),seam(s/9-.023,.005));
+                half strip = seam(u*8,.013);
+                half ribs = seam(z,.028);
+                half3 col=alloy*(1-.73*max(ribs,strip));
+                float t = abs(frac(z+.5)-.5);
+                float r = abs(frac(u*8+.5)-.5);
+                col+=half3(.002,.19,.27)*(exp2(-33*t)+exp2(-28*r));
+                col+=half3(.055,.85,1.25)*(seam(z,.009)+seam(u*8,.004)*.8);
+                col+=half3(1,.28,.028)*seam(u*8-.5,.022)*seam(z-.075,.028);
+                col+=half3(.012,.14,.24)*seam(z+u*4-_Time.y*.44,.006);
+                float dist = distance(i.world,_WorldSpaceCameraPos.xyz);
+                col=lerp(col,half3(.072,.215,.39),smoothstep(330,1340,dist));
+                return half4(col,1);
+            }
+            ENDHLSL
+        }
+    }
+}

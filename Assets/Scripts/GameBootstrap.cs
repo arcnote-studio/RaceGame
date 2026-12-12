@@ -39,15 +39,15 @@ public class GameBootstrap : MonoBehaviour
 
     void Awake()
     {
-        // 見た目の基本設定（霧で遠くを暗くして、奥行きを出す）
-        var bg = new Color(0.03f, 0.04f, 0.1f);
-        RenderSettings.fog = true;
-        RenderSettings.fogMode = FogMode.Linear;
-        RenderSettings.fogColor = bg;
-        RenderSettings.fogStartDistance = 250f;
-        RenderSettings.fogEndDistance = 1500f;
-        RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Flat;
-        RenderSettings.ambientLight = new Color(0.4f, 0.42f, 0.55f);
+        RaceArt.Init();
+        var bg = new Color(.46f,.75f,1f);
+        RenderSettings.fog=true;
+        RenderSettings.fogMode=FogMode.Linear;
+        RenderSettings.fogColor=bg;
+        RenderSettings.fogStartDistance=350;
+        RenderSettings.fogEndDistance=1490;
+        RenderSettings.ambientMode=UnityEngine.Rendering.AmbientMode.Flat;
+        RenderSettings.ambientLight=new Color(.71f,.79f,.96f);
 
         var trackGo = new GameObject("Track");
         track = trackGo.AddComponent<Track>();
@@ -83,6 +83,7 @@ public class GameBootstrap : MonoBehaviour
             racers.Add(r);
         }
         player = racers[PlayerSlot];
+        UpdatePositions();
         ship = player.ship;
         cannon = player.gun;
 
@@ -91,17 +92,20 @@ public class GameBootstrap : MonoBehaviour
 
         var cam = Camera.main;
         if (cam == null) cam = new GameObject("Main Camera", typeof(Camera)) { tag = "MainCamera" }.GetComponent<Camera>();
-        cam.clearFlags = CameraClearFlags.SolidColor;
+        cam.clearFlags = CameraClearFlags.Skybox;
         cam.backgroundColor = bg;
         cam.nearClipPlane = 0.3f;
         cam.farClipPlane = 2200f;
-        cam.gameObject.AddComponent<ChaseCamera>().ship = ship;
+        var chase=cam.gameObject.AddComponent<ChaseCamera>();
+        chase.ship=ship; chase.game=this;
 
         new GameObject("SpeedLines").AddComponent<SpeedLines>().Init(ship);
 
         gameObject.AddComponent<RaceHUD>().game = this;
         gameObject.AddComponent<SoundFx>().Init(this);
     }
+
+    void OnDestroy() => RaceArt.Release();
 
     // 選んだ機体をプレイヤーに、残りの7種をCPUに割り当てる
     void ApplySpecs()
@@ -205,6 +209,8 @@ public class GameBootstrap : MonoBehaviour
             {
                 r.cp++;
                 int rank = cpArrivals[r.cp]++;
+                if (rank==0 && r.cp<CpTotal && r.cp%CpPerLap==0)
+                    targets.BeginLap(1+r.cp/CpPerLap);
                 int pts = CpPoints[Mathf.Min(rank, CpPoints.Length - 1)];
                 r.cpScore += pts;
                 if (r.cp >= CpTotal) Finish(r);
@@ -220,6 +226,8 @@ public class GameBootstrap : MonoBehaviour
     void Finish(Racer r)
     {
         r.finished = true;
+        if (r.ai != null) r.ai.gun=null;
+        r.ship.input.fire=false;
         r.finishPos = ++finishedCount;
         r.finishTime = Time.time;
         r.finishBonus = FinishBonus[Mathf.Min(r.finishPos - 1, FinishBonus.Length - 1)];
@@ -252,9 +260,12 @@ public class GameBootstrap : MonoBehaviour
         foreach (var r in rest) Finish(r);
     }
 
+    readonly List<Racer> order = new List<Racer>(ShipCount);
+    readonly List<Racer> scoreOrder = new List<Racer>(ShipCount);
+
     void UpdatePositions()
     {
-        var order = new List<Racer>(racers);
+        order.Clear(); order.AddRange(racers);
         order.Sort((a, b) =>
         {
             if (a.finished != b.finished) return a.finished ? -1 : 1;
@@ -325,7 +336,8 @@ public class GameBootstrap : MonoBehaviour
     // 点数の高い順（同点ならゴール順）
     public List<Racer> ScoreRanking()
     {
-        var list = new List<Racer>(racers);
+        var list = scoreOrder;
+        list.Clear(); list.AddRange(racers);
         list.Sort((a, b) => a.Score != b.Score ? b.Score.CompareTo(a.Score) : a.position.CompareTo(b.position));
         return list;
     }

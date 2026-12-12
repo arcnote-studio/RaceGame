@@ -1,7 +1,7 @@
 using System.Collections.Generic;
 using UnityEngine;
 
-// 撃つ対象（空中に浮かぶ中立ターゲット）。壊すと点数とエネルギーが少しもらえ、しばらくすると復活する。
+// 撃つ対象（空中に浮かぶ中立ターゲット）。壊すと50点。先頭の周回時に全機共有で復活。
 public class AirTarget
 {
     public Transform tf;
@@ -10,7 +10,6 @@ public class AirTarget
     public float phase;
     public float hp;
     public bool alive = true;
-    public float respawnTimer;
     public float flash;
     public Vector3 Position => tf.position;
     public Vector3 Velocity;
@@ -22,7 +21,23 @@ public class TargetField : MonoBehaviour
     public const int Count = 10;          // 1周に置く数
     public const int Points = 50;         // 1つ壊したときの点（1周分全部で、CP1回の1位と4～5位の差くらい）
     const float MaxHp = 3f;
-    const float RespawnTime = 8f;
+    int activeLap=1;
+    public bool Eligible(Racer racer) => !racer.finished && 1+racer.cp/GameBootstrap.CpPerLap==activeLap;
+
+    public void BeginLap(int lap)
+    {
+        if(lap<=activeLap || lap>GameBootstrap.Laps) return;
+        activeLap=lap;
+        foreach(var t in targets)
+        {
+            t.hp=MaxHp;
+            t.alive=true;
+            t.flash=0;
+            t.tf.position=t.basePos;
+            t.Velocity=Vector3.zero;
+            t.tf.gameObject.SetActive(true);
+        }
+    }
 
     public readonly List<AirTarget> targets = new List<AirTarget>();
     public int PlayerDestroyed { get; private set; } // 音の合図（プレイヤーが壊した）
@@ -41,47 +56,36 @@ public class TargetField : MonoBehaviour
 
     public void Init(Track track)
     {
-        var rnd = new System.Random(21);
-        float Rn(float a, float b) => a + (float)rnd.NextDouble() * (b - a);
-
-        var coreMesh = new MeshBuilder();
-        coreMesh.AddBox(Vector3.zero, Quaternion.Euler(45f, 0f, 45f), new Vector3(2.6f, 2.6f, 2.6f));
-        var core = coreMesh.ToMesh("TargetCore");
-        var frameMesh = new MeshBuilder();
-        frameMesh.AddBox(Vector3.zero, Quaternion.identity, new Vector3(7f, 0.25f, 0.25f));
-        frameMesh.AddBox(Vector3.zero, Quaternion.identity, new Vector3(0.25f, 7f, 0.25f));
-        frameMesh.AddBox(Vector3.zero, Quaternion.identity, new Vector3(0.25f, 0.25f, 7f));
-        var frame = frameMesh.ToMesh("TargetFrame");
-
-        for (int i = 0; i < Count; i++)
+        // 二つのコース取りを選べるよう、開けた場所に高さの違う左右一対を置く。
+        float[] stations = {.033f,.218f,.356f,.637f,.919f};
+        var quad = new MeshBuilder();
+        quad.AddQuad(new Vector3(-6,-6,0),new Vector3(-6,6,0),new Vector3(6,6,0),new Vector3(6,-6,0),Vector3.back);
+        var mesh = RaceArt.Own(quad.ToMesh("Neutral beacon"));
+        mesh.bounds=new Bounds(Vector3.zero,Vector3.one*26);
+        var mat = RaceArt.Own(new Material(Resources.Load<Shader>("TargetBeacon")));
+        mat.mainTexture=RaceArt.Icons;
+        for (int i=0;i<Count;i++)
         {
-            float sPos = 350f + i * (track.Length - 450f) / Count + Rn(-60f, 60f);
-            Vector2 bd = track.Bounds2D(sPos);
-            float ang = Rn(0f, Mathf.PI * 2f);
-            float rad = Rn(0.15f, 0.7f);
-            track.Frame(sPos, out _, out _, out _, out var u);
-            var t = new AirTarget
+            int pair=i/2, side=i%2==0?-1:1;
+            float sPos=stations[pair]*track.Length;
+            Vector2 bounds=track.Bounds2D(sPos);
+            track.Frame(sPos,out _,out _,out _,out var u);
+            var t=new AirTarget
             {
-                basePos = track.TubeAmount(sPos) > 0.5f
-                    ? track.Point(sPos, Mathf.Cos(ang) * bd.x * 0.45f, Mathf.Sin(ang) * bd.y * 0.45f)
-                    : track.Point(sPos, Mathf.Cos(ang) * bd.x * rad, Mathf.Sin(ang) * bd.y * rad),
-                up = u,
-                phase = Rn(0f, 10f),
-                hp = MaxHp,
+                basePos=track.Point(sPos,side*bounds.x*.53f,side*(pair%2==0?-1:1)*bounds.y*.29f),
+                up=u,phase=i*1.81f,hp=MaxHp
             };
-            var go = new GameObject("Target" + i);
-            go.transform.SetParent(transform, false);
-            go.transform.position = t.basePos;
-            AddMesh(go.transform, core, Mats.Get("GlowOrange"));
-            AddMesh(go.transform, frame, Mats.Get("GlowWhite"));
+            var go = AeroMesh.Put(transform,mesh,mat).gameObject;
+            go.name="Target"+i;
+            go.transform.position=t.basePos;
             t.tf = go.transform;
             targets.Add(t);
         }
 
         // 爆発の破片と閃光を先に用意しておく（使い回す）
         var cube = new MeshBuilder();
-        cube.AddBox(Vector3.zero, Quaternion.identity, Vector3.one);
-        var cubeMesh = cube.ToMesh("Debris");
+        cube.AddBox(Vector3.zero,Quaternion.identity,new Vector3(.1f,.09f,.71f));
+        var cubeMesh = RaceArt.Own(cube.ToMesh("Debris"));
         debris = new Transform[DebrisCount];
         debrisVel = new Vector3[DebrisCount];
         debrisLife = new float[DebrisCount];
@@ -96,12 +100,13 @@ public class TargetField : MonoBehaviour
         flashes = new Transform[6];
         flashVel = new Vector3[6];
         flashLife = new float[6];
-        var flashMesh = coreMesh.ToMesh("Flash");
+        var flashMaterial=RaceArt.Own(new Material(mat));
+        flashMaterial.SetFloat("_Flash",1);
         for (int i = 0; i < flashes.Length; i++)
         {
             var go = new GameObject("Flash");
             go.transform.SetParent(transform, false);
-            AddMesh(go.transform, flashMesh, Mats.Get("GlowYellow"));
+            AddMesh(go.transform, mesh, flashMaterial);
             go.SetActive(false);
             flashes[i] = go.transform;
         }
@@ -123,21 +128,10 @@ public class TargetField : MonoBehaviour
         float time = Time.time;
         foreach (var t in targets)
         {
-            if (!t.alive)
-            {
-                t.respawnTimer -= dt;
-                if (t.respawnTimer <= 0f)
-                {
-                    t.alive = true;
-                    t.hp = MaxHp;
-                    t.tf.gameObject.SetActive(true);
-                }
-                continue;
-            }
+            if (!t.alive) continue;
             Vector3 prev = t.tf.position;
             t.tf.position = t.basePos + t.up * Mathf.Sin(time * 0.9f + t.phase) * 4f;
             t.Velocity = (t.tf.position - prev) / Mathf.Max(dt, 0.0001f);
-            t.tf.rotation = Quaternion.Euler(time * 40f + t.phase * 30f, time * 70f, 0f);
             t.flash = Mathf.Max(0f, t.flash - dt * 6f);
             t.tf.localScale = Vector3.one * (1f + t.flash * 0.35f);
         }
@@ -157,7 +151,7 @@ public class TargetField : MonoBehaviour
             if (flashLife[i] <= 0f) continue;
             flashLife[i] -= dt;
             float a = 1f - flashLife[i] / 0.3f;
-            flashes[i].localScale = Vector3.one * (2f + a * 7f) * (flashLife[i] > 0f ? 1f : 0f);
+            flashes[i].localScale = Vector3.one * (.25f+Mathf.Sin(a*Mathf.PI)*.60f)*(1f-a);
             flashes[i].position += flashVel[i] * dt;
             if (flashLife[i] <= 0f) flashes[i].gameObject.SetActive(false);
         }
@@ -178,19 +172,17 @@ public class TargetField : MonoBehaviour
         return null;
     }
 
-    // 当たった。壊したら撃った機体に点数とエネルギー
+    // 得点は破壊した機体だけに入る。ブーストには影響させない。
     public void Damage(AirTarget t, float damage, Racer owner)
     {
-        if (!t.alive) return;
+        if (!t.alive || !Eligible(owner)) return;
         t.hp -= damage;
         t.flash = 1f;
         if (owner.isPlayer) PlayerHits++;
         if (t.hp > 0.01f) return;
         t.alive = false;
-        t.respawnTimer = RespawnTime;
         t.tf.gameObject.SetActive(false);
         owner.AddTargetPoints(Points);
-        owner.ship.AddEnergy(8f);
         if (owner.isPlayer) PlayerDestroyed++;
         Explode(t.Position, owner.ship.Velocity * 0.6f, 14);
     }
@@ -204,6 +196,7 @@ public class TargetField : MonoBehaviour
             debrisNext = (debrisNext + 1) % DebrisCount;
             debris[i].gameObject.SetActive(true);
             debris[i].position = p;
+            debris[i].localScale=Vector3.one;
             debrisVel[i] = carry + Random.onUnitSphere * Random.Range(15f, 45f);
             debrisLife[i] = Random.Range(0.6f, 1.1f);
         }
@@ -211,13 +204,14 @@ public class TargetField : MonoBehaviour
         flashNext = (flashNext + 1) % flashes.Length;
         flashes[f].gameObject.SetActive(true);
         flashes[f].position = p;
+        flashes[f].localScale=Vector3.one*.28f;
         flashVel[f] = carry;
         flashLife[f] = 0.3f;
     }
 }
 
 // メイン砲。押している間、連射する。機体ごとに1つ。
-// 1発ごとにエネルギーを少し使い（ブーストと共有）、熱がたまりすぎるとオーバーヒートしてしばらく撃てない。
+// 1発ごとにエネルギーを少し使い（射撃専用）、熱がたまりすぎるとオーバーヒートしてしばらく撃てない。
 // 弾は中立ターゲットと、ほかの機体に当たる（機体に当たると相手が少し失速する）。
 public class MainCannon : MonoBehaviour
 {
@@ -283,11 +277,13 @@ public class MainCannon : MonoBehaviour
 
     public void ApplyWeapon(WeaponSpec w)
     {
+        if(weapon==w && bulletMesh!=null) return;
+        if (bulletMesh!=null) Destroy(bulletMesh);
         weapon = w;
         var mb = new MeshBuilder();
         float s = w.bulletSize;
-        mb.AddBox(Vector3.zero, Quaternion.identity, new Vector3(0.35f * s, 0.35f * s, 5f));
-        bulletMesh = mb.ToMesh("Bullet");
+        mb.AddBox(Vector3.zero, Quaternion.identity, new Vector3(0.19f * s, 0.19f * s, 3.6f));
+        bulletMesh = RaceArt.Own(mb.ToMesh("Bullet"));
         bulletMat = Mats.Get(w.material);
         foreach (var b in bullets)
         {
@@ -309,7 +305,7 @@ public class MainCannon : MonoBehaviour
         FindLock();
 
         cooldown -= dt;
-        if (ship.input.fire && ship.controlEnabled && !Overheated && cooldown <= 0f)
+        if (!owner.finished && ship.input.fire && ship.controlEnabled && !Overheated && cooldown <= 0f)
         {
             cooldown = weapon.interval;
             if (GunEnergy >= weapon.energy)
@@ -328,7 +324,8 @@ public class MainCannon : MonoBehaviour
             Vector3 a = bPos[i];
             bPos[i] += bVel[i] * dt;
             bLife[i] -= dt;
-            var hit = field.HitTest(a, bPos[i]);
+            if(owner.finished) { bLife[i]=0; bullets[i].gameObject.SetActive(false); continue; }
+            var hit = field.Eligible(owner) ? field.HitTest(a,bPos[i]) : null;
             if (hit != null) { field.Damage(hit, weapon.damage, owner); bLife[i] = 0f; }
             else
             {
@@ -352,7 +349,7 @@ public class MainCannon : MonoBehaviour
     {
         foreach (var r in racers)
         {
-            if (r == owner || r.ship == null) continue;
+            if (r == owner || r.finished || r.ship == null) continue;
             Vector3 p = r.ship.transform.position;
             Vector3 a2 = a - (p - r.ship.Velocity * dt);
             Vector3 b2 = b - p;
@@ -372,14 +369,14 @@ public class MainCannon : MonoBehaviour
         float bestScore = float.MaxValue;
         HasLock = false;
         LockShip = null;
-        foreach (var t in field.targets)
+        if (field.Eligible(owner)) foreach (var t in field.targets)
         {
             if (!t.alive) continue;
             Consider(t.Position, t.Velocity, null, origin, dir, minDot, ref bestScore);
         }
         foreach (var r in racers)
         {
-            if (r == owner || r.ship == null) continue;
+            if (r == owner || r.finished || r.ship == null) continue;
             Consider(r.ship.transform.position, r.ship.Velocity, r.ship, origin, dir, minDot, ref bestScore);
         }
     }

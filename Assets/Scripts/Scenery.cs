@@ -1,47 +1,59 @@
 using UnityEngine;
+using static AeroMesh;
 
-// 背景: 地面の格子と、遠くのビル群（1つのメッシュにまとめて軽くする）
+// 雲を突き抜けた観測塔。低高度の部分はシェーダーで雲海の色に溶け込ませる。
 public static class Scenery
 {
     public static void Build(Track track, Transform parent)
     {
-        var b = track.GetBounds();
-        float margin = 1800f;
-        Vector3 c = b.center;
-        float sx = b.size.x + margin * 2f, sz = b.size.z + margin * 2f;
-
-        // 地面
-        var ground = new MeshBuilder();
-        float y = Track.GroundY;
-        ground.AddQuad(
-            new Vector3(c.x - sx / 2, y, c.z - sz / 2),
-            new Vector3(c.x - sx / 2, y, c.z + sz / 2),
-            new Vector3(c.x + sx / 2, y, c.z + sz / 2),
-            new Vector3(c.x + sx / 2, y, c.z - sz / 2),
-            Vector3.up);
-        ground.ToObject("Ground", Mats.Clone("Ground", Mats.GridTexture(), new Vector2(sx / 60f, sz / 60f)), parent);
-
-        // ビル群
-        var rnd = new System.Random(7);
-        float R(float a, float bb) => a + (float)rnd.NextDouble() * (bb - a);
-        var towers = new MeshBuilder();
-        var caps = new MeshBuilder();
-        int placed = 0;
-        for (int tries = 0; tries < 2000 && placed < 260; tries++)
+        var rnd=new System.Random(72);
+        float Range(float a,float b) => Mathf.Lerp(a,b,(float)rnd.NextDouble());
+        for(int j=0;j<24;j++)
         {
-            var q = new Vector3(R(b.min.x - 900f, b.max.x + 900f), 0f, R(b.min.z - 900f, b.max.z + 900f));
-            float d = track.DistanceToTrackXZ(q);
-            if (d < 240f) continue;
-            float w = R(20f, 60f), dd = R(20f, 60f);
-            // コースの近くは低め、遠くは高め
-            float h = d < 380f ? R(20f, 60f) : R(60f, 380f);
-            var rot = Quaternion.Euler(0f, R(0f, 90f), 0f);
-            towers.AddBox(new Vector3(q.x, y + h / 2f, q.z), rot, new Vector3(w, h, dd));
-            if (rnd.NextDouble() < 0.35)
-                caps.AddBox(new Vector3(q.x, y + h + 0.6f, q.z), rot, new Vector3(w + 1f, 1.2f, dd + 1f));
-            placed++;
+            float s=(j+.5f)*track.Length/24;
+            var cluster=new AeroMesh();
+            for (int sign=-1;sign<=1;sign+=2)
+            {
+                float offset=Range(238,405);
+                var point=track.Point(s,sign*offset,0);
+                if(track.DistanceToTrackXZ(point)<207) continue;
+                float y=point.y+Range(-96,52);
+                point.y=y;
+                cluster.rotation=Quaternion.Euler(-90,0,0);
+                cluster.origin=point;
+                Tower(cluster,Range(.67f,1.22f));
+                for(int k=0;k<2;k++)
+                {
+                    var q=point+new Vector3(Range(-120,120),0,Range(-100,100));
+                    if(track.DistanceToTrackXZ(q)<198 || (q-point).sqrMagnitude<2100) continue;
+                    q.y=y-Range(40,175);
+                    cluster.origin=q;
+                    float w=Range(7,20);
+                    cluster.Loft(Ivory,8,R(-435,w),R(-45,w),R(-9,w*.83f),R(0,w*.54f),R(0,0));
+                    cluster.Loft(Navy,8,R(-52,w*1.02f),R(-18,w*.99f));
+                    cluster.Loft(Aqua,8,R(-21,w),R(-19,w));
+                }
+            }
+            if(!cluster.Empty) cluster.Attach("Aerostat station",parent);
         }
-        towers.ToObject("Towers", Mats.Get("Building"), parent);
-        caps.ToObject("TowerLights", Mats.Get("GlowMagenta"), parent);
+    }
+
+    static void Tower(AeroMesh m,float s)
+    {
+        float w=32*s;
+        m.Loft(Ivory,18,R(-560,3),R(-72,6),R(-28,9),R(-9,.57f*w),R(1,.9f*w),R(4,0));
+        m.Loft(Navy,20,R(-12,.68f*w),R(-7,w),R(-3,w),R(2,.76f*w));
+        m.Loft(Aqua,20,R(-9,.941f*w),R(-8,.984f*w));
+        m.Loft(Ivory,24,R(-6,1.06f*w),R(-3,1.11f*w),R(-1,w),R(1,.75f*w),R(2,0));
+        m.Loft(Navy,20,R(.4f,.66f*w),R(4,.63f*w),R(4,0));
+        m.Loft(Ivory,20,R(3.6f,.68f*w),R(6,.56f*w),R(9,.17f*w),R(24,1.46f),R(34,.49f));
+        m.Loft(Red,10,R(32,.68f),R(48,.25f));
+        m.Loft(White,8,R(48,1.1f),R(50,.12f));
+        for(int i=0;i<4;i++)
+        {
+            float x=(i-1.5f)*4;
+            m.Face(i%2==0?Red:Ivory,new Vector3(x+6,0,41+i*.25f),new Vector3(x+6,0,47+i*.25f),
+                new Vector3(x+10,0,47+(i+1)*.25f),new Vector3(x+10,0,41+(i+1)*.25f));
+        }
     }
 }

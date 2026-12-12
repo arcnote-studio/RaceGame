@@ -55,13 +55,13 @@ public class ShipSpec
     public static readonly ShipSpec[] All =
     {
         //                      最高速 加速 旋回 装甲
-        S("NOVA-A",  "BALANCE", 100, 100, 100, 100, WeaponType.Rapid, new Color(0.15f, 0.85f, 1f)),
+        S("NOVA-A",  "BALANCE", 100, 100, 100, 100, WeaponType.Rapid, new Color(0.97f, 0.13f, 0.09f)),
         S("NOVA-B",  "BALANCE", 100, 100, 100, 100, WeaponType.Heavy, new Color(0.2f, 0.45f, 1f)),
         S("BOLT-A",  "SPEED",   106,  94,  92,  90, WeaponType.Rapid, new Color(1f, 0.85f, 0.15f)),
         S("BOLT-B",  "SPEED",   106,  94,  92,  90, WeaponType.Heavy, new Color(1f, 0.5f, 0.1f)),
         S("WISP-A",  "HANDLING", 96, 106, 116,  92, WeaponType.Rapid, new Color(0.3f, 1f, 0.45f)),
         S("WISP-B",  "HANDLING", 96, 106, 116,  92, WeaponType.Heavy, new Color(0.65f, 1f, 0.2f)),
-        S("TITAN-A", "HEAVY",    98,  92,  90, 125, WeaponType.Rapid, new Color(1f, 0.25f, 0.3f)),
+        S("TITAN-A", "HEAVY",    98,  92,  90, 125, WeaponType.Rapid, new Color(0.11f, 0.82f, 1f)),
         S("TITAN-B", "HEAVY",    98,  92,  90, 125, WeaponType.Heavy, new Color(0.85f, 0.3f, 1f)),
     };
 }

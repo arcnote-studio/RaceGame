@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using UnityEngine;
+using static AeroMesh;
 
 // 空中を飛ぶコース。
 // 中心線（なめらかな曲線）に沿って「飛べる空間」が続く。位置は
@@ -7,12 +8,11 @@ using UnityEngine;
 // で表す。飛べる空間の断面は楕円で、チューブ区間では円（筒の中）、開けた区間では横長になる。
 public class Track : MonoBehaviour
 {
-    public const float GroundY = -110f; // 地面の高さ
 
     // 飛べる範囲（楕円の半径）
     public const float OpenHalfW = 170f, OpenHalfH = 95f; // 開けた区間
     public const float TubeR = 49f;                      // チューブ区間（見た目の筒はこれより少し大きい）
-    const float TubeVisualR = 50f;
+    const float TubeVisualR = 49.5f;
     const float Blend = 400f;                            // 区間の切り替わりの長さ
     const float Funnel = 50f;                            // 入口の何m手前で筒の大きさになるか
 
@@ -184,7 +184,7 @@ public class Track : MonoBehaviour
             // チューブの入口の少し手前で、飛べる範囲が筒の大きさまで狭まり終わるようにする（漏斗）
             float a0 = t.x - Funnel, a1 = t.y + Funnel;
             if (s >= a0 && s <= a1) d = 0f;
-            else d = Mathf.Min(Mathf.Abs(s - a0), Mathf.Abs(s - a1), Mathf.Abs(s + Length - a0), Mathf.Abs(s - Length - a1));
+            else d = Mathf.Min(Mathf.Min(Mathf.Abs(s-a0), Mathf.Abs(s-a1)), Mathf.Min(Mathf.Abs(s+Length-a0), Mathf.Abs(s-Length-a1)));
             best = Mathf.Max(best, 1f - Mathf.Clamp01(d / Blend));
         }
         return Mathf.SmoothStep(0f, 1f, best);
@@ -194,7 +194,7 @@ public class Track : MonoBehaviour
     {
         s = Wrap(s);
         foreach (var t in tubes)
-            if (s > t.x - margin && s < t.y + margin) return true;
+            if (s >= t.x - margin && s < t.y + margin) return true;
         return false;
     }
 
@@ -242,156 +242,109 @@ public class Track : MonoBehaviour
         return Mathf.Sqrt(best);
     }
 
-    // ---------------- 見た目（メッシュ）作り ----------------
+    // 筒に入る直前の短い範囲だけ、内壁へ滑らかに移る。出口に余分な吸着区間を作らない。
+    public float RideWeight(float s)
+    {
+        s=Wrap(s);
+        foreach(var t in tubes)
+            if(s>=t.x-135f && s<t.y)
+                return Mathf.SmoothStep(0f,1f,Mathf.InverseLerp(t.x-135f,t.x,s));
+        return 0;
+    }
 
     void BuildMeshes()
     {
-        const float MStep = 2f;
-
-        // 開けた区間の床（目印になる道）。チューブの中には作らない
-        float repeat = 20f;
-        var floor = new MeshBuilder();
-        var skirt = new MeshBuilder();
-        var edge = new MeshBuilder();
-        int rows = Mathf.CeilToInt(Length / MStep);
-        bool prevOn = false;
-        for (int i = 0; i <= rows; i++)
+        foreach (var tube in tubes)
         {
-            float s = Mathf.Min(i * MStep, Length);
-            bool on = !InTube(s, -1f);
-            if (on)
+            TubeShell(tube.x,tube.y);
+            Portal(tube.x,1);
+            Portal(tube.y,-1);
+        }
+        // コースの外縁だけをマークする。下に板を敷かない。
+        for(float s=0;s<Length;s+=420f)
+        {
+            var lights = new AeroMesh();
+            for(int i=0;i<4;i++)
             {
-                Frame(s, out var p, out _, out var r, out var u);
-                var bd = Bounds2D(s);
-                float hw = bd.x * 0.85f;
-                Vector3 c = p - u * (bd.y + 2f);
-                int vi = floor.verts.Count;
-                floor.verts.Add(c - r * hw); floor.verts.Add(c + r * hw);
-                floor.normals.Add(u); floor.normals.Add(u);
-                floor.uvs.Add(new Vector2(0, s / repeat)); floor.uvs.Add(new Vector2(1, s / repeat));
-                int si = skirt.verts.Count;
-                skirt.verts.Add(c - r * hw); skirt.verts.Add(c - r * hw - u * 1.5f);
-                skirt.verts.Add(c + r * hw); skirt.verts.Add(c + r * hw - u * 1.5f);
-                for (int k = 0; k < 4; k++) { skirt.normals.Add(u); skirt.uvs.Add(Vector2.zero); }
-                int ei = edge.verts.Count;
-                edge.verts.Add(c - r * (hw + 0.3f)); edge.verts.Add(c - r * (hw + 0.3f) + u * 0.8f);
-                edge.verts.Add(c + r * (hw + 0.3f)); edge.verts.Add(c + r * (hw + 0.3f) + u * 0.8f);
-                for (int k = 0; k < 4; k++) { edge.normals.Add(u); edge.uvs.Add(Vector2.zero); }
-                if (prevOn)
+                float z=s+i*105f;
+                if(z>=Length || InTube(z,65)) continue;
+                Frame(z,out var p,out var f,out var r,out var u);
+                Vector2 bounds=Bounds2D(z);
+                for(int sign=-1;sign<=1;sign+=2)
                 {
-                    int a = vi - 2, b = vi;
-                    floor.tris.AddRange(new[] { a, b, b + 1, a, b + 1, a + 1 });
-                    for (int side = 0; side < 2; side++)
-                    {
-                        int o = side * 2;
-                        int c0 = si - 4 + o, d0 = si + o;
-                        skirt.tris.AddRange(new[] { c0, d0, d0 + 1, c0, d0 + 1, c0 + 1 });
-                        int c1 = ei - 4 + o, d1 = ei + o;
-                        edge.tris.AddRange(new[] { c1, d1, d1 + 1, c1, d1 + 1, c1 + 1 });
-                    }
+                    lights.rotation=Quaternion.LookRotation(u,f);
+                    lights.origin=p+r*(sign*bounds.x*.9f);
+                    lights.Loft(Navy,6,R(-21,.12f),R(-13,1.6f),R(12,1.6f),R(21,.12f));
+                    lights.Loft(Ivory,6,R(-15,1.55f),R(-7,1.82f),R(6,1.82f),R(15,1.53f));
+                    lights.Loft(Aqua,6,R(-6,1.96f),R(6,1.96f));
+                    lights.Loft(Orange,6,R(8,1.9f),R(12,1.9f));
                 }
             }
-            prevOn = on;
+            if(!lights.Empty) lights.Attach("Lane lights",transform);
         }
-        floor.ToObject("Floor", Mats.Clone("Road", Mats.RoadTexture()), transform);
-        skirt.ToObject("FloorSide", Mats.Get("Dark"), transform);
-        edge.ToObject("FloorEdge", Mats.Get("GlowCyan"), transform);
-
-        // チューブ（筒）
-        var tube = new MeshBuilder();
-        const int Seg = 24;
-        float tubeRepeat = 12f;
-        foreach (var t in tubes)
-        {
-            int start = tube.verts.Count;
-            int tr = Mathf.CeilToInt((t.y - t.x) / MStep);
-            for (int i = 0; i <= tr; i++)
-            {
-                float s = Mathf.Min(t.x + i * MStep, t.y);
-                Frame(s, out var p, out _, out var r, out var u);
-                for (int k = 0; k <= Seg; k++)
-                {
-                    float th = k / (float)Seg * Mathf.PI * 2f;
-                    Vector3 dir = r * Mathf.Cos(th) + u * Mathf.Sin(th);
-                    tube.verts.Add(p + dir * TubeVisualR);
-                    tube.normals.Add(-dir);
-                    tube.uvs.Add(new Vector2(k / (float)Seg * 8f, s / tubeRepeat));
-                }
-                if (i > 0)
-                {
-                    int a = start + (i - 1) * (Seg + 1), b = start + i * (Seg + 1);
-                    for (int k = 0; k < Seg; k++)
-                        tube.tris.AddRange(new[] { a + k, b + k, b + k + 1, a + k, b + k + 1, a + k + 1 });
-                }
-            }
-        }
-        tube.ToObject("Tubes", Mats.Clone("Tunnel", Mats.TunnelTexture()), transform);
-
-        // 輪はチューブの入口・出口だけに置く（開けた区間には置かない）
-        var ringA = new MeshBuilder();
-        var ringB = new MeshBuilder();
-        foreach (var t in tubes)
-        {
-            AddRing(ringA, t.x, new Vector2(TubeVisualR + 1f, TubeVisualR + 1f), 3f);
-            AddRing(ringA, t.y, new Vector2(TubeVisualR + 1f, TubeVisualR + 1f), 3f);
-            // 入口・出口の手前の漏斗を示す輪
-            for (int k = 0; k < 1; k++)
-            {
-                float sa = t.x - Funnel - k * 120f, sb = t.y + Funnel + k * 120f;
-                AddRing(ringB, sa, Bounds2D(sa) + new Vector2(2f, 2f), 1.5f);
-                AddRing(ringB, sb, Bounds2D(sb) + new Vector2(2f, 2f), 1.5f);
-            }
-        }
-        ringA.ToObject("RingsCyan", Mats.Get("GlowCyan"), transform);
-        ringB.ToObject("RingsMagenta", Mats.Get("GlowMagenta"), transform);
-
-        // 床・チューブを支える柱
-        var pillars = new MeshBuilder();
-        for (float s = 0f; s < Length; s += 70f)
-        {
-            Frame(s, out var p, out _, out _, out var u);
-            float bottomOffset = InTube(s) ? TubeVisualR : Bounds2D(s).y + 3.5f;
-            Vector3 top = p - u * bottomOffset;
-            float h = top.y - GroundY;
-            if (h < 2f) continue;
-            pillars.AddBox(new Vector3(top.x, GroundY + h * 0.5f, top.z), Quaternion.identity, new Vector3(5f, h, 5f));
-        }
-        pillars.ToObject("Pillars", Mats.Get("Building"), transform);
-
-        // スタートゲート
-        var startGate = new MeshBuilder();
-        AddRing(startGate, 0f, new Vector2(90f, 55f), 3f); // スタート・ゴールの門
-        {
-            Frame(0f, out var p, out var f, out var r, out var u);
-            var rot = Quaternion.LookRotation(f, u);
-            var bd = Bounds2D(0f);
-            float hw = bd.x * 0.85f;
-            Vector3 c = p - u * (bd.y + 2f);
-            for (int k = 0; k < 16; k++)
-                for (int m = 0; m < 2; m++)
-                {
-                    if ((k + m) % 2 == 1) continue;
-                    float cw = hw * 2f / 16f;
-                    startGate.AddBox(c + r * (-hw + cw * (k + 0.5f)) + f * (m - 0.5f) * 2f + u * 0.03f, rot, new Vector3(cw, 0.02f, 2f));
-                }
-        }
-        startGate.ToObject("StartGate", Mats.Get("GlowWhite"), transform);
+        for(int i=0;i<GameBootstrap.CpPerLap;i++) Checkpoint(i*Length/GameBootstrap.CpPerLap,i==0);
     }
 
-    // 楕円の輪
-    void AddRing(MeshBuilder mb, float s, Vector2 radius, float thick)
+    void Checkpoint(float s,bool finish)
     {
-        Frame(s, out var p, out var f, out var r, out var u);
-        const int Seg = 40;
-        for (int k = 0; k < Seg; k++)
+        var gate=new AeroMesh();
+        Frame(s,out gate.origin,out var f,out _,out var u);
+        gate.rotation=Quaternion.LookRotation(f,u);
+        var bd=Bounds2D(s);
+        bool round=InTube(s);
+        float w=bd.x*(round ? .997f : 1.04f), h=bd.y*(round ? .997f : 1.08f);
+        for(int j=0;j<4;j++)
         {
-            float a0 = k / (float)Seg * Mathf.PI * 2f, a1 = (k + 1) / (float)Seg * Mathf.PI * 2f;
-            Vector3 d0 = r * Mathf.Cos(a0) * radius.x + u * Mathf.Sin(a0) * radius.y;
-            Vector3 d1 = r * Mathf.Cos(a1) * radius.x + u * Mathf.Sin(a1) * radius.y;
-            Vector3 mid = p + (d0 + d1) * 0.5f;
-            Vector3 along = d1 - d0;
-            var rot = Quaternion.LookRotation(f, Vector3.Cross(along.normalized, f));
-            mb.AddBox(mid, rot, new Vector3(along.magnitude + thick * 0.5f, thick, thick));
+            float mid=j*90;
+            gate.Arc(Navy,18,mid-24,mid+24,S(-1,w,h),S(-1,w+3,h+3),S(1,w+3,h+3));
+            gate.Arc(finish?White:Gold,18,mid-23,mid+23,S(-1.2f,w,h),S(-1.2f,w+1.4f,h+1.4f));
+            if(finish)
+                for(int k=-9;k<9;k++)
+                    gate.Arc((k&1)==0?Ink:Ivory,2,mid+k*2.5f,mid+(k+1)*2.5f,S(-1.3f,w+1.5f,h+1.5f),S(-1.3f,w+4.3f,h+4.3f));
         }
+        gate.Attach(finish ? "Finish" : "Scoring gate",transform);
+    }
+
+    void TubeShell(float begin,float end)
+    {
+        const int segments=48;
+        int length=Mathf.CeilToInt((end-begin)/5f);
+        var b=new MeshBuilder();
+        for(int i=0;i<=length;i++)
+        {
+            float s=Mathf.Lerp(begin,end,i/(float)length);
+            Frame(s,out var p,out _,out var right,out var up);
+            for(int j=0;j<=segments;j++)
+            {
+                float a=j*Mathf.PI*2/segments;
+                Vector3 dir=right*Mathf.Cos(a)+up*Mathf.Sin(a);
+                b.verts.Add(p+dir*TubeVisualR);
+                b.normals.Add(-dir);
+                b.uvs.Add(new Vector2(j/(float)segments,s-begin));
+                if(j==0 || i==0) continue;
+                int v=b.verts.Count-1, prev=v-segments-1;
+                b.tris.Add(prev-1); b.tris.Add(v-1); b.tris.Add(v);
+                b.tris.Add(prev-1); b.tris.Add(v); b.tris.Add(prev);
+            }
+        }
+        AeroMesh.Put(transform,RaceArt.Own(b.ToMesh("Magnetic tube")),RaceArt.Tube);
+    }
+
+    void Portal(float s,int direction)
+    {
+        var lip=new AeroMesh();
+        Frame(s,out lip.origin,out var f,out _,out var u);
+        lip.rotation=Quaternion.LookRotation(f*direction,u);
+        float radius=TubeVisualR;
+        lip.Loft(Navy,96,R(-.3f,radius-.18f),R(-.3f,55.4f),R(3,55.9f),R(7,51),R(7,radius));
+        for(int j=0;j<24;j++)
+        {
+            float a=j*15;
+            lip.Arc(j%4==0?Orange:Ivory,5,a+.24f,a+14.76f,
+                R(-.4f,51.2f),R(-1.36f,52.1f),R(-1.38f,54.9f),R(-.31f,56),R(2.31f,56));
+            lip.Arc(Aqua,5,a+1.4f,a+13.6f,R(-.65f,49.72f),R(-.76f,50.74f));
+            lip.Arc(Navy,3,a+3,a+11,R(-1.41f,54.52f),R(-1.41f,54.79f));
+        }
+        lip.Attach("Portal",transform);
     }
 }

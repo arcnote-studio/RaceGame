@@ -10,8 +10,7 @@ using UnityEngine;
 //   壁のすぐ近くでだけ、機首を少しコースの向きへ戻す弱いアシストがある。
 // ・ブレーキは押している間かならず減速する。ブーストはエネルギーがあればかならず加速する（ブレーキより優先）。
 // ・ブレーキ＋左右いっぱいでドリフト（速く曲がれる）。
-// ・チューブの中では、壁の近くにいると磁力で壁に張り付き、筒を一周（天井まで）回れる。
-//   「上」は筒の中心の向きになり、上を押すと壁から離れる。チューブを出ると向きは元に戻る。
+// ・筒内では底面を内壁に固定し、左右操縦で周方向へ。出口では姿勢を水平に戻す。
 public class HoverShip : MonoBehaviour
 {
     [Header("速度 (m/s)  ※ 1 m/s = 3.6 km/h")]
@@ -33,16 +32,15 @@ public class HoverShip : MonoBehaviour
     public float driftRegenBonus = 2.5f;
     public float driftExitBoost = 10f;
 
-    [Header("エネルギー（ブーストとメイン砲で共有）")]
+    [Header("ブースト用エネルギー")]
     public float maxEnergy = 100f;
     public float boostDrain = 30f;
     public float regen = 12f;
     public float regenDelay = 0.6f;
 
     [Header("チューブ（磁力で壁に張り付く）")]
-    public float magnetStart = 0.5f;   // 中心からこの割合より外に出ると壁に引き寄せられる
-    public float magnetPull = 140f;    // 引き寄せる強さ
-    public float rideGap = 1.2f;       // 壁から機体までのすき間（m）
+    public float rideGap = .54f;
+    public float orbitRate = 2.12f; // 周方向の最大角速度（rad/s）
 
     [HideInInspector] public Track track;
     [HideInInspector] public bool controlEnabled;
@@ -89,13 +87,11 @@ public class HoverShip : MonoBehaviour
     public float ControlRoll { get; private set; }
     public bool OnWall { get; private set; }
 
-    float magnetVel;        // 磁力で壁へ寄る速さ（チューブ）
+    float entryAngle;
     float regenWait;
     float driftDir, driftTime;
     float pitchVisual;
-    Material accentMat;
-    Transform[] flames;
-    Vector3[] flameBaseScale;
+    Airframe model;
 
     public void ApplySpec(ShipSpec s)
     {
@@ -107,7 +103,7 @@ public class HoverShip : MonoBehaviour
         turnRate = BaseTurn * ha;
         pitchRate = BasePitch * ha;
         Armor = s.armor / 100f;
-        if (accentMat != null) accentMat.SetColor("_BaseColor", s.color);
+        model.Paint(s.color);
     }
 
     // 弾が当たった: 少し失速する（装甲が厚いほど少ない）
@@ -122,7 +118,13 @@ public class HoverShip : MonoBehaviour
     // 機体同士がぶつかったときの押し合い
     public void Push(float dx, float dy, float speedScale)
     {
-        X += dx; Y += dy;
+        if (OnWall)
+        {
+            ControlRoll += Vector2.Dot(new Vector2(dx,dy), ControlRight)/(Track.TubeR-rideGap);
+            var p = -ControlUp*(Track.TubeR-rideGap);
+            X=p.x; Y=p.y;
+        }
+        else { X += dx; Y += dy; }
         Speed *= speedScale;
     }
 
@@ -133,20 +135,9 @@ public class HoverShip : MonoBehaviour
         X = startX;
         Y = -40f; // スタートの門の中から
         Energy = maxEnergy;
-        BuildModel();
+        model = new Airframe(transform);
         UpdateTransform();
     }
-
-    // メイン砲などがエネルギーを使う
-    public bool UseEnergy(float amount)
-    {
-        if (Energy < amount) return false;
-        Energy -= amount;
-        regenWait = regenDelay;
-        return true;
-    }
-
-    public void AddEnergy(float amount) => Energy = Mathf.Min(maxEnergy, Energy + amount);
 
     // 操縦の基準（傾き込み）での右と上を、コースの左右・上下の成分で返す
     static Vector2 RightOf(float roll) => new Vector2(Mathf.Cos(roll), Mathf.Sin(roll));
@@ -219,7 +210,28 @@ public class HoverShip : MonoBehaviour
 
         // --- 機首の向き: スティックで回す。コースが曲がると、相対的に機首がコースからずれていく ---
         TubeAmount = track.TubeAmount(Progress);
-        bool inTube = TubeAmount > 0.98f;
+        if (OnWall)
+        {
+            // 走行方向と壁の接線を合わせ、左右を離すと現在の角度で直進する。
+            float radius = Track.TubeR - rideGap;
+            float lateral = Mathf.Min(Speed*.72f, radius*orbitRate*(Drifting?1.32f:1f))*steer;
+            Yaw = Mathf.Asin(lateral / Mathf.Max(Speed,.01f));
+            Pitch = 0;
+            ControlRoll += lateral*dt/radius;
+            Progress += Speed*Mathf.Cos(Yaw)*dt;
+            var pinned = -ControlUp*radius;
+            X=pinned.x; Y=pinned.y;
+            TubeAmount=track.TubeAmount(Progress);
+            OnWall=track.InTube(Progress);
+            if (!OnWall)
+            {
+                ControlRoll=Yaw=Pitch=0;
+                driftDir=DriftAngle=SteerVisual=pitchVisual=0;
+            }
+            UpdateTransform();
+            return;
+        }
+        float entry=track.RideWeight(Progress);
         Vector2 rc = RightOf(ControlRoll), uc = UpOf(ControlRoll);
         float kh = track.CurvatureH(Progress), kv = track.CurvatureV(Progress);
         Vector2 curveWorld = new Vector2(-kh, -kv) * Speed;          // コースが曲がる分だけ、機首はコースに対して逆へずれる
@@ -234,7 +246,7 @@ public class HoverShip : MonoBehaviour
         Vector2 bd = track.Bounds2D(Progress);
         float pw = track.BoundsPower(Progress);
         float q = Track.BoundsRatio(pos, bd, pw);
-        if (q > 0.8f && !inTube)
+        if (q > 0.8f)
         {
             Vector2 n = Track.BoundsNormal(pos, bd, pw);
             float near = Mathf.InverseLerp(0.8f, 1f, q);
@@ -251,40 +263,24 @@ public class HoverShip : MonoBehaviour
         pos += heading * Speed * dt;
         Progress += Speed * Mathf.Cos(Yaw) * cp * dt;
 
-        // チューブ: 壁の近くにいると磁力で壁へ寄る（上=中心向きを押している間は寄らない）
-        float rideR = Track.TubeR - rideGap;
-        float radial = pos.magnitude;
-        if (inTube && lift < 0.3f && radial > rideR * magnetStart)
+        // 入口の手前で最も近い内壁へ。中央から入る場合は下側を選ぶ。
+        float next=track.RideWeight(Progress);
+        if(next>0)
         {
-            magnetVel = Mathf.Min(magnetVel + magnetPull * dt, 40f);
-            pos += pos / radial * magnetVel * dt;
+            if (entry<=0) entryAngle = pos.magnitude>10 ? Mathf.Atan2(pos.x,-pos.y) : 0;
+            float f = Mathf.InverseLerp(entry,1f,next);
+            ControlRoll = entryAngle * next;
+            pos = Vector2.Lerp(pos, -UpOf(entryAngle)*(Track.TubeR-rideGap),f);
+            Yaw *= 1-f; Pitch *= 1-f;
+            OnWall=track.InTube(Progress);
+            if(OnWall)
+            {
+                ControlRoll=entryAngle;
+                pos=-ControlUp*(Track.TubeR-rideGap);
+                Yaw=Pitch=DriftAngle=0;
+            }
         }
-        else magnetVel = 0f;
-
-        // --- チューブの壁に張り付く ---
-        TubeAmount = track.TubeAmount(Progress);
-        inTube = TubeAmount > 0.98f;
-        radial = pos.magnitude;
-        OnWall = false;
-        if (inTube && radial >= rideR)
-        {
-            Vector2 n = pos / radial;
-            pos = n * rideR;
-            OnWall = true;
-            magnetVel = 0f;
-            RemoveOutward(n); // 壁へ向かう機首は壁に沿う向きへ（減速しない）
-        }
-
-        // --- 操縦の基準の向き: チューブの壁では張り付いた位置に合わせる（天井なら逆さま）、外では水平に戻す ---
-        float newRoll = ControlRoll;
-        if (inTube)
-        {
-            float wallness = Mathf.InverseLerp(rideR * 0.45f, rideR * 0.9f, radial);
-            if (wallness > 0f)
-                newRoll = Mathf.LerpAngle(ControlRoll * Mathf.Rad2Deg, Mathf.Atan2(pos.x, -pos.y) * Mathf.Rad2Deg, 1f - Mathf.Exp(-14f * wallness * dt)) * Mathf.Deg2Rad;
-        }
-        else newRoll = Mathf.LerpAngle(ControlRoll * Mathf.Rad2Deg, 0f, 1f - Mathf.Exp(-2.5f * dt)) * Mathf.Deg2Rad;
-        SetControlRoll(newRoll);
+        TubeAmount=track.TubeAmount(Progress);
 
         // --- 見えない壁: 止めずに沿って滑らせる。浅い角度は少し、正面からは大きく減速 ---
         bd = track.Bounds2D(Progress);
@@ -328,16 +324,6 @@ public class HoverShip : MonoBehaviour
         Pitch = Mathf.Asin(Mathf.Clamp(Vector2.Dot(mv, uc), -0.95f, 0.95f));
     }
 
-    // 操縦の基準を回す。進んでいる向きが急に変わらないよう、Yaw/Pitch も合わせて直す
-    void SetControlRoll(float newRoll)
-    {
-        if (Mathf.Approximately(newRoll, ControlRoll)) return;
-        Vector2 mvWorld = RightOf(ControlRoll) * Mathf.Sin(Yaw) + UpOf(ControlRoll) * Mathf.Sin(Pitch);
-        ControlRoll = newRoll;
-        Yaw = Mathf.Asin(Mathf.Clamp(Vector2.Dot(mvWorld, RightOf(newRoll)), -0.95f, 0.95f));
-        Pitch = Mathf.Asin(Mathf.Clamp(Vector2.Dot(mvWorld, UpOf(newRoll)), -0.95f, 0.95f));
-    }
-
     // コースに対する角度から、世界の向きを求める（操縦の基準の傾き込み）
     public Vector3 DirFromAngles(float s, float yaw, float pitch)
     {
@@ -357,59 +343,10 @@ public class HoverShip : MonoBehaviour
         transform.position = p + r * X + u * Y + shipUp * bob;
         MoveDir = DirFromAngles(Progress, Yaw, Pitch);
         Vector3 bodyDir = DirFromAngles(Progress, Yaw + DriftAngle, Pitch);
-        float roll = -SteerVisual * 35f - DriftAngle * Mathf.Rad2Deg * 0.5f;
+        float roll = OnWall ? 0 : -SteerVisual * 35f - DriftAngle * Mathf.Rad2Deg * 0.5f;
         ShipUp = shipUp;
-        transform.rotation = Quaternion.LookRotation(bodyDir, shipUp) * Quaternion.Euler(-pitchVisual * 6f, 0f, roll);
+        transform.rotation = Quaternion.LookRotation(bodyDir, shipUp) * Quaternion.Euler(OnWall ? 0 : -pitchVisual * 6f, 0f, roll);
 
-        if (flames != null)
-        {
-            float n = Speed / maxSpeed;
-            float len = 0.3f + n * 0.7f + (Boosting ? 0.9f + Mathf.Sin(Time.time * 40f) * 0.15f : 0f);
-            for (int i = 0; i < flames.Length; i++)
-            {
-                var s = flameBaseScale[i];
-                flames[i].localScale = new Vector3(s.x, s.y, s.z * len);
-            }
-        }
-    }
-
-    // 箱を組み合わせた簡単な機体モデル
-    void BuildModel()
-    {
-        var body = new MeshBuilder();
-        body.AddBox(new Vector3(0, 0, 0.2f), Quaternion.identity, new Vector3(1.3f, 0.45f, 3.6f));          // 胴体
-        body.AddBox(new Vector3(0, -0.05f, 2.3f), Quaternion.Euler(8f, 0, 0), new Vector3(0.8f, 0.3f, 1.4f)); // 機首
-        body.AddBox(new Vector3(0, -0.05f, -1.0f), Quaternion.identity, new Vector3(4.4f, 0.12f, 1.5f));    // 主翼
-        body.AddBox(new Vector3(-1.35f, 0.05f, -0.9f), Quaternion.identity, new Vector3(0.6f, 0.55f, 2.0f)); // 左エンジン
-        body.AddBox(new Vector3(1.35f, 0.05f, -0.9f), Quaternion.identity, new Vector3(0.6f, 0.55f, 2.0f));  // 右エンジン
-        body.AddBox(new Vector3(0, -0.25f, 1.2f), Quaternion.identity, new Vector3(0.25f, 0.2f, 1.0f));     // 砲身
-        body.ToObject("ShipBody", Mats.Get("ShipBody"), transform);
-
-        var accent = new MeshBuilder();
-        accent.AddBox(new Vector3(-2.15f, 0.35f, -1.3f), Quaternion.identity, new Vector3(0.1f, 0.8f, 0.9f));
-        accent.AddBox(new Vector3(2.15f, 0.35f, -1.3f), Quaternion.identity, new Vector3(0.1f, 0.8f, 0.9f));
-        accent.AddBox(new Vector3(0, 0.24f, 0.0f), Quaternion.identity, new Vector3(0.5f, 0.06f, 3.0f));
-        accent.AddBox(new Vector3(-2.2f, -0.05f, -1.0f), Quaternion.identity, new Vector3(0.5f, 0.16f, 1.2f)); // 翼の先（機体の色）
-        accent.AddBox(new Vector3(2.2f, -0.05f, -1.0f), Quaternion.identity, new Vector3(0.5f, 0.16f, 1.2f));
-        accentMat = new Material(Mats.Get("ShipAccent"));
-        if (spec != null) accentMat.SetColor("_BaseColor", spec.color);
-        accent.ToObject("ShipAccent", accentMat, transform);
-
-        var canopy = new MeshBuilder();
-        canopy.AddBox(new Vector3(0, 0.32f, 0.9f), Quaternion.Euler(-6f, 0, 0), new Vector3(0.6f, 0.3f, 1.2f));
-        canopy.ToObject("Canopy", Mats.Get("GlowCyan"), transform);
-
-        flames = new Transform[2];
-        flameBaseScale = new Vector3[2];
-        for (int i = 0; i < 2; i++)
-        {
-            var fm = new MeshBuilder();
-            fm.AddBox(new Vector3(0, 0, -0.5f), Quaternion.identity, new Vector3(1f, 1f, 1f));
-            var go = fm.ToObject("Flame" + i, Mats.Get("GlowOrange"), transform);
-            go.transform.localPosition = new Vector3(i == 0 ? -1.35f : 1.35f, 0.05f, -1.9f);
-            flameBaseScale[i] = new Vector3(0.4f, 0.4f, 1f);
-            go.transform.localScale = flameBaseScale[i];
-            flames[i] = go.transform;
-        }
+        model.Drive(Speed/maxSpeed, Boosting);
     }
 }
