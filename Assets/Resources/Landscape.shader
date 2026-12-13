@@ -110,6 +110,17 @@ Shader "RaceGame/Landscape"
                 bool bay=_Route<3.5;
                 half3 deep=bay ? half3(.012,.023,.084) : half3(.005,.164,.225);
                 float reflection=ripple(w.xz*.007+(.045*wave+.089*swell));
+                if(_Route>5.5)
+                {
+                    float reef=ripple(w.xz*.00191+.12*reflection);
+                    half3 lagoon=lerp(half3(.003,.108,.28),half3(.009,.689,.637),smoothstep(.14,.9,reef));
+                    float shine=dot(v,normalize(float3(.53,.52,-.67)));
+                    float glitter=smoothstep(.64,.93,wave*.52+swell*.48);
+                    float foam=smoothstep(.742,.91,swell*.37+wave*.3+reflection*.33);
+                    half3 sea=lagoon*(.7+.28*wave+.19*swell)+half3(.58,.93,1)*foam;
+                    sea+=half3(1,.91,.73)*glitter*(.21+3.5*pow(saturate(shine),12));
+                    return lerp(sea,Horizon(_Route),fresnel*.54);
+                }
                 half3 sheen=bay ? lerp(half3(.028,.117,.345),half3(.64,.105,.187),smoothstep(.35,.85,reflection))
                     : half3(.019,.56,.418);
                 half3 color=lerp(deep,sheen,(swell*.21+wave*.12+.22*reflection)*(.72+.28*reflection));

@@ -18,6 +18,8 @@ public partial class Track
             1 => (.511f, .646f, .89f, new[]{-90, 180, 90}),
             NeonBayId => (.323f, .531f, .901f, new[]{90, -90}),
             JadeRiftId => (.218f, .463f, .886f, new[]{90, 180, -90}),
+            HelixId => (.156f, .522f, .878f, new[]{-90, 180, 90}),
+            TidalId => (.247f, .432f, .901f, new[]{90, 180}),
             _ => (.275f, .442f, .901f, new[]{180, -90, 0, 90})
         };
         BoostGates = new Gate[tubes.Count+3];
@@ -31,8 +33,14 @@ public partial class Track
             s=Mathf.Min(tube.y-122f,Mathf.Max(tube.x+525f,s));
             BoostGates[i]=new Gate(this,s,offset);
         }
-        BoostGates[tubes.Count]=new Gate(this,firstOpen,28,12);
-        BoostGates[tubes.Count+1]=new Gate(this,secondOpen,-34,-18);
+        // 高度を取りに行くコースと、切り返しの内側を狙うコースの違いを作る。
+        var (x,y) = CourseId switch {
+            1 => (12,52), 2 => (-64,15), NeonBayId => (55,8),
+            JadeRiftId => (30,-37), HelixId => (58,28), TidalId => (-43,-26),
+            _ => (18,6)
+        };
+        BoostGates[tubes.Count]=new Gate(this,firstOpen,x,y);
+        BoostGates[tubes.Count+1]=new Gate(this,secondOpen,-x,-y);
         BoostGates[tubes.Count+2]=new Gate(this,lastOpen,4,-24);
         foreach (var gate in BoostGates) BuildBoostGate(gate);
     }

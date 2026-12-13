@@ -1,6 +1,6 @@
 """Rebuild the race calls, original finish cue and flight loop. Run from the repository root.
 Python 3.12, numpy 2.3.5. Voice rendering also needs onnxruntime 1.32.0.
-python Tools/RaceAudio.py --voice-dir <directory> --music --race
+python Tools/RaceAudio.py --voice-dir <directory> --music --race --stages
 Voice directory contents: tokenizer.json, onnx/model.onnx and voices/af_heart.bin
 (saved by basename) from https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX
 revision 1939ad2a8e416c0acfeecc08a694d14ef25f2231. No TTS runtime in the player.
@@ -221,11 +221,133 @@ def race_loop():
     save("Updraft", np.tanh(1.36*mix), .81)
 
 
+def stage_loop(coast):
+    """Surfline: 132 BPM syncopated keys. Apogee: 164 BPM rising broken chords."""
+    beat = 60 / (132 if coast else 164)
+    mix = np.zeros((round(96*beat*RATE), 2))
+    rng = np.random.default_rng(2205 if coast else 930)
+
+    def add(at, signal, gain, pan=0):
+        start = round(at*beat*RATE) % len(mix)
+        audio = signal[:, None]*gain*np.sqrt([1-pan, 1+pan])
+        n = min(len(audio), len(mix)-start)
+        mix[start:start+n] += audio[:n]
+        mix[:len(audio)-n] += audio[n:]
+
+    def note(at, pitch, span, layer, level, pan=0):
+        hold = span*beat
+        release = (.095, .34, .28, .38)[layer]
+        t = np.arange(round((hold+release)*RATE))/RATE
+        p = TAU*440*2**((pitch-69)/12)*t
+        attack = (.003, .006 if coast else .054, .002, .014)[layer]
+        env = (1-np.exp(-t/attack))*np.exp(-6*np.maximum(0, t-hold)/release)
+        if layer == 0:
+            # Plucked bass with a short falling attack on the coast.
+            p += (1.7 if coast else .45)*(1-np.exp(-72*t))
+            x = np.sin(p)+.52*np.sin(2*p)+.26*np.sin(3*p)*np.exp(-9*t)
+            x = np.tanh(x*(1.21 if coast else 1.72))
+        elif layer == 1:
+            if coast:
+                x = np.sin(p+.75*np.sin(2*p)*np.exp(-11*t))+.49*np.sin(2.008*p)
+                env *= np.exp(-2.1*t)
+            else:
+                x = np.sin(.997*p)+np.sin(p)*.61+np.sin(2.004*p)*.22
+                env *= .66-.34*np.cos(TAU*t/beat)
+        elif layer == 2:
+            x = np.sin(p+.85*np.sin(p*2)*np.exp(-25*t))
+            x += .39*np.sin((3.98 if coast else 2.006)*p)*np.exp(-18*t)
+            env *= np.exp(-(7.6 if coast else 13)*t)
+        else:
+            q = p+.14*np.sin(32*t)*(1-np.exp(-7*t))
+            x = np.sin(q)+.52*np.sin(1.004*q)+.37*np.sin(2*q+.33)
+            if not coast:
+                x += .26*np.sin(3.004*q)+.18*np.sin(4*q)
+            env *= .71+.29*np.exp(-22*t)
+        add(at, x*env, level, pan)
+
+    t = np.arange(RATE)/RATE
+    noise = rng.normal(0, .29, len(t))
+    hiss = np.diff(noise, prepend=0)
+    kick = (np.sin(TAU*(54*t+2.12*(1-np.exp(-52*t))))+.35*hiss*np.exp(-173*t))*np.exp(-11*t)
+    snap = .63*np.sin(TAU*(191*t+.42*(1-np.exp(-96*t))))*np.exp(-38*t)
+    snare = snap+(noise+.45*hiss)*np.exp(-18*t)
+    hat = hiss*np.exp(-45*t)
+    conga = np.sin(TAU*(348*t+.81*(1-np.exp(-103*t))))*np.exp(-25*t)
+    if coast:  # A major, F#m7, Dmaj9, E6, Bm7, C#m
+        chords = [(33,[56,59,61,64]), (30,[57,61,64,68]), (38,[54,57,61,64]),
+                  (28,[56,59,61,64]), (35,[54,57,62,66]), (37,[56,59,61,64])]
+        changes = [0,3,1,2,0,5,4,3, 2,3,5,1,2,5,4,3, 1,3,2,0,4,5,2,3]
+        melody = [(0,76,.7),(.75,73,.31),(1.5,71,.35),(2,69,1.2),(3.5,71,.41),
+                  (4,68,.45),(4.75,71,.41),(5.5,73,.7),(7,76,.44),
+                  (8,78,.82),(9.5,76,.42),(10,73,.51),(10.75,69,.93),
+                  (12.5,71,.39),(13,69,.52),(13.75,66,.42),(14.5,64,1.05)]
+    else:  # D minor, Bbmaj7, Fadd9, C, Gm9, A7
+        chords = [(38,[53,57,62,65]), (34,[53,57,62,65]), (29,[53,57,60,67]),
+                  (36,[52,55,60,64]), (31,[53,57,58,62]), (33,[52,55,61,64])]
+        changes = [0,1,2,3,0,1,4,5, 1,3,0,2,1,3,4,5, 0,1,2,3,4,1,3,5]
+        melody = [(0,69,1.12),(1.5,72,.42),(2,74,1.65),(4,77,.8),(5,76,.54),
+                  (6,74,1.36),(7.5,72,.44),(8,69,.42),(8.75,72,.48),
+                  (9.5,77,.75),(11,79,.72),(12,81,1.45),(13.5,79,.75),(15,76,.62)]
+
+    for bar, idx in enumerate(changes):
+        at = bar*4
+        bass, voicing = chords[idx]
+        breakaway = 8 <= bar < 12
+        if coast:
+            for offset in (0, 1.5, 2.75):
+                for k, pitch in enumerate(voicing):
+                    note(at+offset, pitch, .83, 1, .079, (.43,-.45,.29,-.31)[k])
+            steps = [(0,0,.62),(.75,12,.38),(1.5,0,.71),(2.5,7,.45),(3.25,12,.49)]
+            kicks = [0,1,2,3]
+        else:
+            for k, pitch in enumerate(voicing):
+                note(at, pitch, 3.79, 1, .071, (.58,-.66,.37,-.42)[k])
+            steps = [(0,0,.68),(1,0,.32),(1.5,12,.34),(2,0,.36),(2.75,0,.46),(3.5,12,.36)]
+            kicks = [0,1.5,2.5] if bar%2 else [0,.75,2,2.75]
+        for pos, octaves, span in steps:
+            note(at+pos, bass+octaves, span, 0, .28 if octaves==0 else .177)
+        for offset in ([0] if breakaway else kicks):
+            add(at+offset, kick, .64)
+        for k in range(4):
+            if k%2 and not breakaway:
+                add(at+k, snare, .34 if coast else .49)
+                add(at+k+.057, hiss*np.exp(-26*t), .13, -.31)
+            add(at+k+.5, hiss*np.exp(-27*t), .131, .43)
+            add(at+k+.764, hat, .062, -.42)
+            if coast:
+                add(at+k+.25, conga, .066 if k%2 else .12, -.46)
+                arps = [(.5, voicing[(k+bar)%4]+12)]
+            else:
+                arps = [(.0,voicing[k]+12),(.25,voicing[(k+2)%4]+12),(.5,voicing[k]+24)]
+            for offset, pitch in arps:
+                pos = at+k+offset
+                note(pos,pitch,.37,2,.166 if coast else .092,(-1)**k*.55)
+                note(pos+.75,pitch,.32,2,.034,-(-1)**k*.58)
+        if bar%8 == 7:
+            for k in range(4):
+                add(at+3+k*.25,snare,.11+k*.065,-.47+.31*k)
+        if bar in (0,8,12,16):
+            add(at,hiss*np.exp(-4.5*t),.15)
+
+    for start in (0,16,48,64,80):
+        for offset,pitch,span in melody:
+            if start in (16,48,80) and offset>=12:
+                pitch = ({71:76,69:73,66:71,64:68} if coast else {81:76,79:73,76:69})[pitch]
+            if start==48 and offset<8:
+                continue
+            note(start+offset,pitch,span,3,.131)
+            note(start+offset+.75,pitch,span,3,.034,.48)
+            note(start+offset+1.5,pitch,span,3,.017,-.53)
+    mix += .089*np.roll(mix[:,::-1], round(.052*RATE), axis=0)
+    save("Surfline" if coast else "Apogee", np.tanh(1.29*mix), .78)
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--voice-dir", type=Path)
     parser.add_argument("--music", action="store_true")
     parser.add_argument("--race", action="store_true")
+    parser.add_argument("--stages", action="store_true")
     args = parser.parse_args()
     OUT.mkdir(parents=True, exist_ok=True)
     if args.voice_dir:
@@ -234,3 +356,6 @@ if __name__ == "__main__":
         finish_cue()
     if args.race:
         race_loop()
+    if args.stages:
+        stage_loop(False)
+        stage_loop(True)

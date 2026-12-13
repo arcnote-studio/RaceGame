@@ -130,7 +130,7 @@ def restart():
 
 
 def turbine(gate):
-    """Fast intake, pressure pulse, rising compressor and fading thrust."""
+    """Pressure front, expansion, then the wake of a jet. No pitched motor layer."""
     t = clock(.963 if gate else .782)
     k = 2210 if gate else 2310
     # The gate answers with an upward harmonic sweep before the engine kicks.
@@ -141,22 +141,21 @@ def turbine(gate):
             bell = np.sin(phase) + .27*np.sin(phase*2.008)
             tone += later(.43*bell*env(t,.002,.108+.017*i),.042*i)
         tone += .36*later(tone,.167)
-    whump = TAU*(63*t + 2.42*(1-np.exp(-t/.017)))
-    thump = (np.sin(whump)+.52*np.sin(2.04*whump)+.24*np.sin(3.15*whump))*env(t,.0025,.099)
-    # Correlated air turbulence shifts through three overlapping frequency bands.
-    flutter = 1+.19*band(t,k,7,48)
-    high = band(t,k+1,900,6700)*env(t,.017,.107)
-    mid = band(t,k+2,240,1660)*env(t,.066,.177)
-    low = band(t,k+3,82,650)*env(t,.085,.23)
-    thrust = flutter*(.34*high+.57*mid+.60*low)+.41*thump
-    freq = 113+590*(1-np.exp(-t/.26))
-    phase = TAU*np.cumsum(freq*(1+.009*band(t,k+4,14,96)))/RATE
-    rasp = np.sin(phase)+.5*np.sin(1.021*phase)+.35*np.sin(1.974*phase)
-    thrust += (.78 if not gate else .61)*rasp*env(t,.063,.225)
-    thrust *= 1-np.clip((t-.53)/.25,0,1)
-    intake = .26*band(t,k+5,1800,9200)*env(t,.006,.061)
-    dry = intake+later(thrust,.083 if gate else .009)+tone
-    write("Gate" if gate else "Afterburn",dry+.25*later(dry,.033),.84)
+    # Broadband front with a close double impulse rather than a repeating pitch.
+    pulse = TAU*(66*t + 1.85*(1-np.exp(-t/.011)))
+    pressure = (np.sin(pulse)+.53*np.sin(2.07*pulse))*env(t,.0014,.058)
+    front = band(t,k,1360,7200)*env(t,.001,.022)
+    body = band(t,k+1,72,335)*env(t,.012,.193)
+    air = band(t,k+2,315,2050)*env(t,.03,.194)
+    spray = band(t,k+3,1700,7900)*env(t,.081,.235)
+    sweep = np.exp(-((t-.091)/.085)**2)
+    diffuse = 1+.133*band(t,k+5,4,24)
+    blast = (.78*body+(.81+.29*sweep)*air+.38*spray)*diffuse
+    blast += .69*pressure+.55*front+.27*later(front,.019)
+    blast += .36*band(t,k+4,80,720)*env(t,.19,.32)
+    blast *= 1-np.clip((t-.47)/.28,0,1)
+    dry = later(blast*.84,.061)+tone if gate else blast
+    write("Gate" if gate else "Afterburn",dry+.21*later(dry,.043),.84)
 
 
 def detonation():

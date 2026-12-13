@@ -70,7 +70,7 @@ Shader "RaceGame/AeroSurface"
                 if (_Route>2.5)
                 {
                     hazeColor=Horizon(_Route);
-                    cloud=0;
+                    cloud=(_Route>4.5 && _Route<5.5) ? cloud:0;
                     if(mode<.85) rgb*= _Route<3.5 ? half3(1.37,1.12,1) : half3(1.39,1.39,.95);
                 }
                 rgb = lerp(rgb,hazeColor,haze*.91);

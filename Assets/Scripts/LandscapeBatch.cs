@@ -15,7 +15,7 @@ sealed class LandscapeBatch : MeshBuilder
         this.parent=parent;
         material=RaceArt.Own(new Material(Resources.Load<Shader>("Landscape")));
         material.SetFloat("_Route",track.CourseId);
-        if(track.CourseId==Track.JadeRiftId)
+        if(track.CourseId==Track.JadeRiftId || track.CourseId==Track.TidalId)
             material.SetTexture("_Gneiss",Resources.Load<Texture2D>("JadeGneiss"));
         Bounds bounds=track.GetBounds();
         Vector3 c=bounds.center;

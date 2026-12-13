@@ -10,7 +10,7 @@ public partial class RaceHUD
     int cursor, course, set;
     bool details, confirmExit;
     readonly List<int> order = new List<int>(RacePlan.MaxRounds);
-    static readonly Color[] RouteColor = { new(.32f,.95f,1), new(1,.64f,.27f), new(.77f,.65f,1), new(1,.46f,.71f), new(.32f,1,.73f) };
+    static readonly Color[] RouteColor = { new(.32f,.95f,1), new(1,.64f,.27f), new(.77f,.65f,1), new(1,.46f,.71f), new(.32f,1,.73f), new(1,.72f,.27f), new(.31f,.87f,1) };
     static readonly Color Panel = new(.016f,.071f,.153f,.94f), Highlight = new(.027f,.435f,.612f,.99f);
     static readonly string[] Modes = { "SINGLE RACE", "GRAND PRIX", "CUSTOM CUP" };
     static readonly string[] Summaries = { "Pick a course and beat your record", "Race a set on Easy or Hard", "Choose 2 to 5 races in any order" };
@@ -20,7 +20,7 @@ public partial class RaceHUD
     Rect DetailsRect => Box(.306f,.696f,.15f,.093f);
     Rect PauseRect => new(Screen.width*.5f-Unit*.089f,Unit*.024f,Unit*.178f,Unit*.088f);
     Rect ModeRect(int i) => Box(.524f,.185f+i*.201f,.437f,.172f);
-    Rect CourseRect(int i) => Box(.524f,.17f+i*.127f,.437f,.115f);
+    Rect CourseRect(int i) => Box(.524f,.161f+i*(page==Page.Custom?.091f:.114f),.437f,page==Page.Custom?.084f:.104f);
     Rect SetRect(int i) => Box(.524f,.19f+i*.314f,.437f,.284f);
     Rect ExtraRect(int i) => Box(.524f+.227f*i,.816f,.210f,.12f);
     Rect OrderRect(int i) => Box(.044f,.225f+.132f*i,.403f,.115f);
@@ -231,9 +231,9 @@ public partial class RaceHUD
             Fill(r,menuHeld && r.Contains(menuOrigin) ? Highlight : cursor==i ? new Color(.023f,.234f,.38f,.96f) : Tint);
             Fill(new Rect(r.x,r.y,Unit*.009f,r.height),color);
             Text(new Rect(r.x+r.width*.045f,r.y,r.width*.105f,r.height),(i+1).ToString("00"),.035f,color,true);
-            Text(new Rect(r.x+r.width*.16f,r.y,r.width*.52f,r.height*.56f),route.name,.040f,Color.white,true);
+            Text(new Rect(r.x+r.width*.16f,r.y,r.width*.52f,r.height*.56f),route.name,page==Page.Custom?.034f:.04f,Color.white,true);
             Text(new Rect(r.x+r.width*.66f,r.y,r.width*.29f,r.height*.56f),route.tunnels.Length+" TUBES",.025f,color,false,TextAnchor.MiddleRight);
-            Text(new Rect(r.x+r.width*.16f,r.y+r.height*.51f,r.width*.82f,r.height*.43f),route.description,.028f,Frost);
+            Text(new Rect(r.x+r.width*.16f,r.y+r.height*.51f,r.width*.82f,r.height*.43f),route.description,page==Page.Custom?.025f:.028f,Frost);
         }
     }
 
@@ -290,21 +290,20 @@ public partial class RaceHUD
         if (single)
         {
             CourseList(true);
-            Fill(Box(.028f,.626f,.432f,.336f),Panel);
-            Text(Box(.04f,.635f,.116f,.05f),"RECORDS",.027f,Frost,true);
+            Fill(Box(.028f,.598f,.432f,.369f),Panel);
+            Text(Box(.04f,.604f,.116f,.045f),"RECORDS",.027f,Frost,true);
             for (int col=0;col<3;col++)
-                Text(Box(.156f+.098f*col,.635f,.092f,.05f),col==0?"TIME":col==1?"LAP":"PTS",.026f,Frost,false,TextAnchor.MiddleRight);
+                Text(Box(.156f+.098f*col,.604f,.092f,.045f),col==0?"TIME":col==1?"LAP":"PTS",.026f,Frost,false,TextAnchor.MiddleRight);
             for (int i=0;i<Track.Courses.Length;i++)
             {
-                float y=.692f+i*.052f;
-                Text(Box(.04f,y,.116f,.047f),Track.Courses[i].name,.027f,RouteColor[i]);
+                float y=.65f+i*.0435f;
+                Text(Box(.04f,y,.116f,.043f),Track.Courses[i].name,.025f,RouteColor[i]);
                 float time=RaceRecords.Time(i),lap=RaceRecords.Lap(i);
                 int pts=RaceRecords.Score(i);
                 Text(Box(.156f,y,.092f,.047f),time>0?LapTime(time):"--",.027f,Color.white,false,TextAnchor.MiddleRight);
                 Text(Box(.254f,y,.092f,.047f),lap>0?LapTime(lap):"--",.027f,Color.white,false,TextAnchor.MiddleRight);
                 Text(Box(.352f,y,.092f,.047f),pts>0?pts.ToString("N0"):"--",.028f,Lemon,false,TextAnchor.MiddleRight);
             }
-            Text(StartRect,"Pick a course to select your ship",.032f,Frost,false,TextAnchor.MiddleCenter);
         }
         else
         {
@@ -418,7 +417,7 @@ public partial class RaceHUD
     static readonly string[] Topics = { "FLY", "TUBES", "BOOST", "BRAKE", "FIRE", "SCORE" };
     static readonly string[] Keys = { "WASD", "A / D", "SPACE", "SHIFT", "J", "POINTS" };
     static readonly string[] Tips = {
-        "Drag on the left. Follow the blue arches and arrows.",
+        "Drag on the left. Follow the blue arches and arrows.\nMap shows your heading. Rival tags show race rank.",
         "Steer along the wall. The camera levels out at the exit.",
         "Tap on GO for a shield. Empty boost locks until full.\nGold gates give free speed, even during cooldown.",
         "Slow down and steer hard to drift through a turn.",

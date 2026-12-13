@@ -277,7 +277,7 @@ public partial class RaceHUD : MonoBehaviour
     static readonly Color Navy = new Color(.012f,.056f,.139f,.82f);
     static readonly Color Tint = new Color(.015f,.104f,.206f,.8f);
 
-    void Icon(int index,Vector2 at,float width,float alpha=1,float angle=0)
+    void Icon(int index,Vector2 at,float width,float alpha=1,float angle=0,bool outline=false)
     {
         Rect uv=cells[index];
         var texture = index == 2 ? RaceArt.ReverseThrust :
@@ -287,7 +287,7 @@ public partial class RaceHUD : MonoBehaviour
         if(angle!=0) GUIUtility.RotateAroundPivot(angle,at);
         var dest=new Rect(at.x-width*.5f,at.y-width*.5f,width,width);
         var source=new Rect(uv.x/1254f,1-uv.yMax/1254f,uv.width/1254f,uv.height/1254f);
-        if(index==7)
+        if(index==7 || outline)
         {
             // 空、白い雲、暗い内壁のどこでも輪郭を残す。原画のアルファをそのまま使う。
             float d=Mathf.Max(1,Unit*.0026f);
@@ -461,7 +461,7 @@ public partial class RaceHUD : MonoBehaviour
     }
 
     // 白い照準は機首、水色の矢印は少し先のコース。自動操舵はしない。
-    void DrawRoute(Camera cam,HoverShip ship,Vector2 aim,float w,float h)
+    Rect DrawRoute(Camera cam,HoverShip ship,Vector2 aim,float w,float h)
     {
         var t=game.track;
         float s=ship.Progress;
@@ -487,7 +487,11 @@ public partial class RaceHUD : MonoBehaviour
         if(straight) pt=aim-Vector2.up*(h*.094f);
         else if(!edge && delta.magnitude<h*.093f) pt=aim+delta.normalized*(h*.093f);
         pt=FlightGuide.LimitCue(pt,w,h);
-        Icon(6,pt,edge?h*.087f:straight?h*.047f:h*.061f,straight?.87f:1,angle);
+        var map=MapRect;
+        if(pt.x>map.x-h*.046f && pt.y<map.yMax+h*.082f) pt.y=map.yMax+h*.082f;
+        float size=edge?h*.087f:straight?h*.047f:h*.061f;
+        Icon(6,pt,size,straight?.87f:1,angle);
+        return new Rect(pt.x-.59f*size,pt.y-.59f*size,1.18f*size,1.18f*size);
     }
 
     static readonly Color RepairMint=new(.39f,1,.66f);
@@ -497,11 +501,11 @@ public partial class RaceHUD : MonoBehaviour
         float fraction=ship.Hull/ship.MaxHull;
         bool low=fraction<=.25f;
         Color color=low ? new Color(1,.38f,.23f) : ship.RepairFlash>0 ? RepairMint : Frost;
-        Rect panel=new Rect(.054f*u,.144f*u,.38f*u,.055f*u);
+        Rect panel=new Rect(.054f*u,.144f*u,.431f*u,.055f*u);
         Fill(panel,Navy);
         Label(new Rect(panel.x+.011f*u,panel.y,.21f*u,panel.height),
             "HULL  "+ship.Hull.ToString("0")+"/"+ship.MaxHull.ToString("0"),.0265f,TextAnchor.MiddleLeft,color);
-        Rect line=new Rect(.257f*u,panel.y+.017f*u,.162f*u,.020f*u);
+        Rect line=new Rect(.307f*u,panel.y+.017f*u,.162f*u,.020f*u);
         Fill(line,new Color(.43f,.58f,.76f,.55f));
         line.width*=fraction;
         Fill(line,color);
@@ -537,6 +541,7 @@ public partial class RaceHUD : MonoBehaviour
             float y=Screen.height-sp.y;
             if (y<Unit*.23f || y>Unit*.72f || sp.x<Unit*.18f || sp.x>Screen.width-Unit*.23f) continue;
             var rect=new Rect(sp.x-.121f*u,y+.051f*u,.242f*u,.044f*u);
+            if(rect.Overlaps(MapArea)) continue;
             Fill(rect,Navy);
             Label(rect,kind+"  "+Mathf.CeilToInt(ahead)+" m",.026f,TextAnchor.MiddleCenter,color);
         }
@@ -596,22 +601,93 @@ public partial class RaceHUD : MonoBehaviour
         GUI.matrix=old;
     }
 
-    // 前方の機体のすぐ上に下向きの小さな印を置く。ロック枠や、壁越しの機体とは重ねない。
-    void DrawRivals(Camera cam,HoverShip ship,HoverShip locked)
+    // 自機の前の候補を距離順に並べ、ロック中の機体を含めて最大3つに絞る。
+    const int MarkerLimit=3;
+    readonly (Racer rival,float ahead)[] aheadList=new (Racer,float)[GameBootstrap.ShipCount];
+    readonly Rect[] marks=new Rect[MarkerLimit];
+
+    static Color MarkerColor(Racer pilot) => Color.Lerp(pilot.ship.spec.color,Color.white,.14f);
+
+    void RankTag(Racer pilot,Rect tag,float alpha)
+    {
+        Color c=MarkerColor(pilot);
+        c.a=alpha;
+        Fill(tag,new Color(.01f,.036f,.091f,.87f*alpha));
+        Fill(new Rect(tag.x,tag.y,tag.width*.19f,tag.height),c);
+        tag.x+=tag.width*.09f;
+        Label(tag,pilot.position.ToString(),.028f,TextAnchor.MiddleCenter,new Color(1,1,1,alpha));
+    }
+
+    Racer PilotOf(HoverShip other)
+    {
+        if(other==null) return null;
+        foreach(var pilot in game.racers) if(pilot.ship==other) return pilot;
+        return null;
+    }
+
+    // 照準、進路の矢印、ロック表示を順に優先し、残る空間にだけ通常の順位札を置く。
+    Rect LockLabel(Rect frame,float width,Rect sight,Rect arrow)
+    {
+        float u=Unit, gap=u*.012f;
+        var label=new Rect(0,0,width,u*.041f);
+        for(int i=0;i<4;i++)
+        {
+            int side=game.Signal==0 ? (i^1):i;
+            label.x=side==2 ? frame.x-gap-width : side==3 ? frame.xMax+gap :
+                Mathf.Clamp(frame.center.x-width*.5f,0,Screen.width-width);
+            label.y=side==0 ? frame.y-gap-label.height : side==1 ? frame.yMax+gap :
+                frame.y-label.height*.5f;
+            if(label.x<0 || label.xMax>Screen.width || label.y<.17f*u || label.yMax>.72f*u) continue;
+            if(label.Overlaps(sight) || label.Overlaps(arrow) || label.Overlaps(MapArea)) continue;
+            if(label.x<.50f*u && label.y<.205f*u) continue;
+            if(label.xMax>Screen.width-.47f*u && label.yMax>.46f*u) continue;
+            return label;
+        }
+        return default;
+    }
+
+    void DrawRivals(Camera cam,HoverShip ship,HoverShip locked,Rect reticle,Rect arrow,Rect lockLabel)
     {
         float unit=Unit;
-        var tint=GUI.color;
+        int count=0;
         foreach(var rival in game.racers)
         {
             var other=rival.ship;
-            if (rival.finished || other==null || other==ship || other==locked || other.Recovering) continue;
+            if(rival.finished || other==null || other==ship || other==locked || other.Recovering) continue;
             float ahead=game.track.Wrap(other.Progress-ship.Progress);
-            if (ahead<=0 || ahead>=620) continue;
+            if(ahead<=0 || ahead>=540) continue;
+            int index=count++;
+            while(index>0 && aheadList[index-1].ahead>ahead)
+            {
+                aheadList[index]=aheadList[index-1]; index--;
+            }
+            aheadList[index]=(rival,ahead);
+        }
+        int shown=0;
+        if(locked!=null)
+        {
+            var lockPt=cam.WorldToScreenPoint(locked.transform.position);
+            marks[shown++]=new Rect(lockPt.x-unit*.16f,Screen.height-lockPt.y-unit*.14f,unit*.32f,unit*.27f);
+        }
+        Rect map=MapArea;
+        var tint=GUI.color;
+        for(int i=0;i<count && shown<MarkerLimit;i++)
+        {
+            var (rival,ahead)=aheadList[i];
+            var other=rival.ship;
             var pt=cam.WorldToScreenPoint(other.transform.position);
-            if (pt.z<9 || pt.x<.02f*Screen.width || pt.x>.98f*Screen.width) continue;
-            float y=Screen.height-pt.y-unit*Mathf.Clamp(.021f+2.6f/pt.z,.028f,.106f);
-            if(y<.14f*unit || y>.89f*unit) continue;
+            if(pt.z<9 || pt.x<.04f*Screen.width || pt.x>.96f*Screen.width) continue;
+            float y=Screen.height-pt.y-unit*Mathf.Clamp(.017f+2.75f/pt.z,.03f,.109f);
+            float size=Mathf.Max(15,unit*.041f);
+            var group=new Rect(pt.x-size*.66f,y-size*1.48f,size*1.32f,size*1.55f);
+            if(group.y<.165f*unit || y>.74f*unit || group.Overlaps(map) || group.Overlaps(reticle)) continue;
+            if(group.Overlaps(arrow) || group.Overlaps(lockLabel)) continue;
+            if(group.x<.50f*unit && group.y<.205f*unit) continue;
+            if(group.xMax>Screen.width-.47f*unit && y>.46f*unit) continue;
             bool hidden=false;
+            for(int j=0;j<shown;j++) if(marks[j].Overlaps(group)) { hidden=true; break; }
+            if(hidden) continue;
+            // 角の向こうや別の高さの同じ筒にいる相手は見せない。
             for(int j=1;j<5;j++)
             {
                 float k=.2f*j,s=ship.Progress+k*ahead;
@@ -622,17 +698,20 @@ public partial class RaceHUD : MonoBehaviour
                 { hidden=true; break; }
             }
             if(hidden) continue;
-            float size=Mathf.Max(11,unit*Mathf.Lerp(.039f,.026f,ahead/620));
-            float alpha=1-Mathf.SmoothStep(0,1,Mathf.InverseLerp(465,620,ahead));
-            // コース標識の山形を下に向け、照準の中央は開けておく。
-            Rect uv=new Rect(.54f,.365f,.422f,-.25f);
-            var marker=new Rect(pt.x-size*.5f,y-size*.29f,size,size*.58f);
+            float alpha=1-Mathf.SmoothStep(0,1,Mathf.InverseLerp(390,540,ahead));
+            var badge=new Rect(pt.x-size*.53f,y-size*1.42f,size*1.06f,size*.91f);
+            RankTag(rival,badge,alpha);
+            Rect uv=new(.54f,.365f,.422f,-.25f);
+            var marker=new Rect(pt.x-size*.48f,y-size*.55f,size*.96f,size*.55f);
             GUI.color=new Color(.015f,.025f,.084f,alpha);
             GUI.DrawTextureWithTexCoords(new Rect(marker.x-1,marker.y-1,size+2,marker.height+3),RaceArt.Signals,uv);
-            GUI.color=new Color(1,.38f,.18f,alpha);
+            var color=MarkerColor(rival);
+            color.a=alpha;
+            GUI.color=color;
             GUI.DrawTextureWithTexCoords(marker,RaceArt.Signals,uv);
+            GUI.color=tint;
+            marks[shown++]=group;
         }
-        GUI.color=tint;
     }
 
     void DrawRace()
@@ -645,7 +724,7 @@ public partial class RaceHUD : MonoBehaviour
         var left=TextAnchor.MiddleLeft;
         var right=TextAnchor.MiddleRight;
         var middle=TextAnchor.MiddleCenter;
-        if (ship.Recovering) { DrawRecovery(ship); return; }
+        if (ship.Recovering) { DrawMap(ship); DrawRecovery(ship); return; }
         if(ship.HitFlash>0)
         {
             var c=new Color(1,.07f,.025f,.58f*ship.HitFlash);
@@ -657,11 +736,12 @@ public partial class RaceHUD : MonoBehaviour
         {
             var sp=cam.WorldToScreenPoint(ship.transform.position+ship.MoveDir*150);
             var aim=new Vector2(sp.x,h-sp.y);
+            Rect sight=new Rect(aim.x-u*.048f,aim.y-u*.047f,u*.096f,u*.094f);
+            Rect arrow=default,lockLabel=default;
             if (game.Signal<0)
             {
                 if(sp.z>0) Icon(7,aim,u*(.069f+.021f*gun.ShotFlash),1);
-                DrawRoute(cam,ship,aim,w,h);
-                DrawRivals(cam,ship,gun.LockShip);
+                arrow=DrawRoute(cam,ship,aim,w,h);
             }
             if(gun.HasLock && (game.Signal<0 || (game.Signal==0 && gun.weapon.Missile)))
             {
@@ -675,23 +755,26 @@ public partial class RaceHUD : MonoBehaviour
                         size=Mathf.Max(size,u*.077f)+u*.048f*latch;
                     }
                     var rect=new Rect(tp.x-size*.5f,h-tp.y-size*.5f,size,size);
-                    var col=gun.LockShip!=null?new Color(1,.25f,.17f,.95f):Lemon;
+                    var pilot=PilotOf(gun.LockShip);
+                    var col=pilot!=null?MarkerColor(pilot):Lemon;
+                    float badge=pilot!=null?u*.046f:0;
                     if (gun.weapon.Missile)
                     {
-                        float y=rect.y-u*.045f;
-                        if (y<h*.17f || game.Signal==0) y=rect.yMax+u*.008f;
-                        float wide=Mathf.Max(u*.216f,66f);
-                        var tag=new Rect(Mathf.Clamp(tp.x-wide*.5f,0,w-wide),y,wide,u*.037f);
-                        var ink=gun.LockShip!=null?new Color(1,.34f,.21f):Lemon;
-                        if (y<h*.67f)
+                        col=pilot!=null?new Color(1,.34f,.21f):Lemon;
+                        lockLabel=LockLabel(rect,Mathf.Max(u*.224f,72f)+badge,sight,arrow);
+                        if (lockLabel.width>0)
                         {
+                            var tag=lockLabel;
+                            tag.xMin+=badge;
                             Fill(tag,new Color(.032f,.056f,.115f,.86f));
-                            Fill(new Rect(tag.x,tag.y,u*.005f,tag.height),ink);
+                            Fill(new Rect(tag.x,tag.y,u*.005f,tag.height),col);
                             int range=Mathf.RoundToInt(Vector3.Distance(ship.transform.position,gun.LockPos));
-                            Label(tag,(gun.LockShip!=null?"LOCK  ":"MARK  ")+range+" m",.0245f,middle,Color.white,true);
+                            Label(tag,(pilot!=null?"LOCK  ":"MARK  ")+range+" m",.0245f,middle,Color.white,true);
                         }
-                        col=ink;
                     }
+                    else if(pilot!=null) lockLabel=LockLabel(rect,badge,sight,arrow);
+                    if(pilot!=null && lockLabel.width>0)
+                        RankTag(pilot,new Rect(lockLabel.x,lockLabel.y,badge,lockLabel.height),1);
                     float len=size*.27f;
                     for(int i=0;i<4;i++)
                     {
@@ -701,6 +784,7 @@ public partial class RaceHUD : MonoBehaviour
                     }
                 }
             }
+            if(game.Signal<0) DrawRivals(cam,ship,gun.LockShip,sight,arrow,lockLabel);
             if(sp.z>0) DrawConfirmation(gun,aim);
             if(me.smallPopupTime>0)
                 Label(new Rect(aim.x-u*.14f,aim.y-u*.19f,u*.28f,u*.06f),"+"+me.smallPopupPoints,.052f,middle,Lemon,true);
@@ -725,13 +809,15 @@ public partial class RaceHUD : MonoBehaviour
             string split=Mathf.Approximately(game.lastLap,game.bestLap)?"BEST LAP  ":"LAST LAP  ";
             Label(new Rect(l,.202f*u,u*.55f,.05f*u),split+LapTime(game.lastLap),.032f,left,Lemon,true);
         }
-        float r=w-.058f*u;
-        Label(new Rect(r-.475f*u,.018f*u,.379f*u,.093f*u),ship.KmH.ToString("0"),.084f,right,Color.white,true);
-        Label(new Rect(r-.108f*u,.056f*u,.108f*u,.047f*u),"km/h",.032f,right,Frost,true);
+        DrawMap(ship);
+        float r=MapRect.x-.021f*u;
+        float speedFit=narrow?.736f:1f;
+        Label(new Rect(r-.475f*u,.018f*u,(.475f-.096f*speedFit)*u,.093f*u),ship.KmH.ToString("0"),.084f*speedFit,right,Color.white,true);
+        Label(new Rect(r-.108f*u,.056f*u,.108f*u,.047f*u),"km/h",.032f*speedFit,right,Frost,true);
         int distance=Mathf.Max(0,Mathf.CeilToInt((me.cp+1)*game.track.Length/GameBootstrap.CpPerLap-ship.Progress));
         string next = me.cp+1==game.CpTotal?"FINISH":"NEXT CP";
-        if(!me.finished) Label(new Rect(r-.58f*u,.105f*u,.58f*u,.053f*u),next+"   "+distance+" m",.034f,right,Color.white,true);
-        if(ship.slip>.6f) Label(new Rect(r-.55f*u,.158f*u,.55f*u,.046f*u),"SLIPSTREAM",.032f,right,Frost,true);
+        if(!me.finished) Label(new Rect(r-.58f*u,.105f*u,.58f*u,.053f*u),next+"   "+distance+" m",.034f*speedFit,right,Color.white,true);
+        if(ship.slip>.6f) Label(new Rect(r-.55f*u,.158f*u,.55f*u,.046f*u),"SLIPSTREAM",.032f*speedFit,right,Frost,true);
         if(ship.Drifting) Label(new Rect(w*.33f,h*.67f,w*.34f,u*.067f),"DRIFT",.053f,middle,Lemon,true);
         if(debugInfo)
             Label(new Rect(w*.15f,h*.25f,w*.7f,u*.06f),string.Format("FPS {0:0}  {1:0}m  X {2:0}  Y {3:0}  ROLL {4:0}  WALL {5}",fps,ship.Progress,ship.X,ship.Y,ship.ControlRoll*Mathf.Rad2Deg,ship.OnWall),.033f,middle,Color.white,true);

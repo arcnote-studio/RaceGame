@@ -11,7 +11,7 @@ public class SoundFx : MonoBehaviour
     int lastHits, lastDriftBoosts, lastCount = -1, lastLap;
     AudioSource radio, music;
     AudioClip[] signals;
-    AudioClip updraft, afterglow, select, confirm;
+    AudioClip raceMusic, afterglow, select, confirm;
     AudioSource menu;
     bool racing;
     AudioClip secondLap, finalLap, finish;
@@ -116,7 +116,7 @@ public class SoundFx : MonoBehaviour
         message = Channels[channel] + (value == 0 ? "   OFF" : "   "+(25*value)+"%");
         sampleUntil = Time.unscaledTime+1.8f;
         if (value == 0 || Blocked) return;
-        menu.clip = channel==0 ? updraft : channel==1 ? signals[0] : channel==2 ? Shot : engine.clip;
+        menu.clip = channel==0 ? raceMusic : channel==1 ? signals[0] : channel==2 ? Shot : engine.clip;
         menu.pitch = channel==3 ? 1.12f : 1;
         menu.volume = channel==0 ? MusicGain*.54f : channel==1 ? VoiceGain :
             channel==2 ? FxGain*.59f : AmbienceGain*.36f;
@@ -155,6 +155,7 @@ public class SoundFx : MonoBehaviour
         duckUntil = Time.time + clip.length;
     }
     bool wasBoosting, wasHot;
+    float thrustMix;
     int lastGate, lastWaterLap;
     AudioSource thrust;
     AudioClip burnClip, sprayClip;
@@ -189,13 +190,15 @@ public class SoundFx : MonoBehaviour
         music = gameObject.AddComponent<AudioSource>();
         music.playOnAwake = radio.playOnAwake = false;
         afterglow = Read("Afterglow");
-        updraft = Read("Updraft");
+        raceMusic = Read(g.track.CourseId switch {
+            Track.HelixId => "Apogee", Track.TidalId => "Surfline", _ => "Updraft"
+        });
         radio.volume = VoiceGain;
         music.volume = MusicGain;
-        engine = Loop(MakeEngine(), 0f);
-        wind = Loop(MakeNoise(2f, 0.08f, 1), 0f);
-        boost = Loop(MakeBoostLoop(), 0f);
-        skid = Loop(MakeSkid(), 0f);
+        engine = Loop(AirLoop(Air.Cruise), 0f);
+        wind = Loop(AirLoop(Air.Slipstream), 0f);
+        boost = Loop(AirLoop(Air.Burn), 0f);
+        skid = Loop(AirLoop(Air.Brake), 0f);
         oneShot = gameObject.AddComponent<AudioSource>();
         oneShot.playOnAwake = false;
         hitClip = MakeHit();
@@ -341,7 +344,7 @@ public class SoundFx : MonoBehaviour
         if (game.phase == GameBootstrap.Phase.Race && !racing)
         {
             racing = true;
-            music.clip = updraft;
+            music.clip = raceMusic;
             music.loop = true;
             music.volume = 0;
             musicEpoch = Time.time;
@@ -398,13 +401,15 @@ public class SoundFx : MonoBehaviour
         contact.volume = FxGain * (finishPlayed ? .08f : speaking ? .68f : 1);
 
         if (ship.Recovering) bed *= .11f;
-        // エンジン: 待機中も小さく鳴り、速いほど高く・大きく
-        engine.pitch = Mathf.Lerp(engine.pitch, 0.55f + sn * 0.85f + boostN * 0.35f, 1f - Mathf.Exp(-6f * dt));
-        engine.volume = bed * (0.18f + sn * 0.17f);
-        wind.volume = Mathf.Lerp(wind.volume, bed * (sn * sn * 0.35f + boostN * 0.15f), 1f - Mathf.Exp(-4f * dt));
-        wind.pitch = 0.8f + sn * 0.5f;
-        boost.volume = Mathf.Lerp(boost.volume, ship.Boosting ? bed * .35f : 0f, 1f - Mathf.Exp(-10f * dt));
-        boost.pitch = 0.9f + boostN * 0.3f;
+        // アクセルを入れた瞬間に持続噴射へ。離すと巡航音に滑らかに戻す。
+        float blend=1-Mathf.Exp(-dt*7);
+        thrustMix=Mathf.Lerp(thrustMix,ship.Boosting ? 1:0,1-Mathf.Exp(-dt*(ship.Boosting?15:6)));
+        engine.pitch=Mathf.Lerp(engine.pitch,.69f+.43f*sn,blend);
+        engine.volume=bed*(.115f+.197f*sn)*(1-.73f*thrustMix);
+        wind.volume=bed*sn*sn*(.236f-.108f*thrustMix);
+        wind.pitch=Mathf.Lerp(wind.pitch,.72f+.41f*sn,blend);
+        boost.volume=bed*.54f*thrustMix;
+        boost.pitch=Mathf.Lerp(boost.pitch,.82f+.23f*boostN,blend);
         float skidTarget = ship.Drifting ? 0.28f : (ship.Braking && ship.Speed > 20f ? 0.12f : 0f);
         skid.volume = Mathf.Lerp(skid.volume, skidTarget * bed, 1f - Mathf.Exp(-12f * dt));
         skid.pitch = 0.8f + sn * 0.4f;
@@ -479,84 +484,56 @@ public class SoundFx : MonoBehaviour
         return RaceArt.Own(c);
     }
 
-    // エンジン: 低い音の倍音を重ねた「うなり」。1秒でちょうど繰り返すように整数Hzで作る
-    static AudioClip MakeEngine()
-    {
-        int n = Rate;
-        var d = new float[n];
-        for (int i = 0; i < n; i++)
-        {
-            float t = i / (float)Rate;
-            float v = 0f;
-            for (int h = 1; h <= 8; h++)
-                v += Mathf.Sin(2f * Mathf.PI * 80f * h * t + h * 0.7f) / h;
-            v += 0.5f * Mathf.Sin(2f * Mathf.PI * 120f * t);   // 5度上の音で厚みを出す
-            v += 0.3f * Mathf.Sin(2f * Mathf.PI * 241f * t);   // わずかにずらしてうねらせる
-            float am = 0.75f + 0.25f * Mathf.Sin(2f * Mathf.PI * 20f * t);
-            d[i] = v * am * 0.22f;
-        }
-        return Clip("Engine", d);
-    }
+    // 通常推進は低い排気の共鳴、加速中は圧のある広帯域の噴流。固定音程や周期的な音量変調は使わない。
+    enum Air { Cruise, Slipstream, Burn, Brake }
 
-    // ノイズ（風切り音など）。lp が小さいほどこもった音
-    static AudioClip MakeNoise(float seconds, float lp, int seed)
+    static AudioClip AirLoop(Air kind)
     {
-        int n = (int)(Rate * seconds);
-        var d = new float[n];
-        var rnd = new System.Random(seed);
-        float y = 0f;
-        for (int i = 0; i < n; i++)
+        const int overlap=Rate/8;
+        int n=Rate*(kind==Air.Brake?2:3);
+        var d=new float[n];
+        var rng=new System.Random(831+(int)kind);
+        float rumble=0,body=0,jet=0,hiss=0,low=0,turbulence=0,voice=0,previous=0;
+        float angle=2*Mathf.PI*(kind==Air.Burn?428:184)/Rate;
+        float decay=kind==Air.Burn?.966f:.994f;
+        float a=2*decay*Mathf.Cos(angle), b=decay*decay, gain=Mathf.Sin(angle)*(1-decay);
+        // 先にフィルタを安定させ、末尾から連続する余剰分を冒頭へ重ねる。
+        for(int i=-overlap;i<n+overlap;i++)
         {
-            float x = (float)rnd.NextDouble() * 2f - 1f;
-            y += (x - y) * lp;
-            d[i] = y * 2.5f;
+            float noise=(float)rng.NextDouble()*2-1;
+            turbulence+=.0012f*(noise-turbulence);
+            low+=.014f*(noise-low);
+            rumble+=.043f*(low-rumble);
+            body+=.087f*(noise-body);
+            jet+=.29f*(noise-jet);
+            hiss+=.72f*(noise-hiss);
+            float y=a*voice-b*previous+gain*noise;
+            previous=voice;
+            voice=y;
+            if(i<0) continue;
+            float value=kind switch {
+                Air.Cruise => (body-rumble)*.41f+(low-turbulence)*1.52f+voice*1.68f,
+                Air.Burn => (low-turbulence)*2.7f+(body-low)*1.16f+(jet-body)*.52f+(hiss-jet)*.11f+voice*.7f,
+                Air.Brake => (hiss-jet)*.82f+(jet-body)*.51f,
+                _ => (jet-body)*.42f+(body-low)*.69f
+            };
+            value*=1+Mathf.Clamp(turbulence*5,-.17f,.17f);
+            if(i<n) d[i]=value;
+            else
+            {
+                float cross=Mathf.SmoothStep(0,1,(i-n)/(float)overlap);
+                d[i-n]=Mathf.Sqrt(1-cross)*value+Mathf.Sqrt(cross)*d[i-n];
+            }
         }
-        // つなぎ目が目立たないよう端をなめらかに
-        int fade = Rate / 20;
-        for (int i = 0; i < fade; i++)
+        float power=0;
+        foreach(float v in d) power+=v*v;
+        float level=(kind==Air.Burn?.205f:.16f)/Mathf.Sqrt(power/n);
+        for(int i=0;i<n;i++)
         {
-            float a = i / (float)fade;
-            d[n - fade + i] = Mathf.Lerp(d[n - fade + i], d[i], a);
+            float v=d[i]*level;
+            d[i]=v/(1+.29f*v*v);
         }
-        return Clip("Noise", d);
-    }
-
-    // ブースト: 高めのノイズ + ジェットっぽい音
-    static AudioClip MakeBoostLoop()
-    {
-        int n = Rate;
-        var d = new float[n];
-        var rnd = new System.Random(3);
-        float y = 0f;
-        for (int i = 0; i < n; i++)
-        {
-            float t = i / (float)Rate;
-            float x = (float)rnd.NextDouble() * 2f - 1f;
-            y += (x - y) * 0.35f;
-            float tone = Mathf.Sin(2f * Mathf.PI * 330f * t) * 0.25f + Mathf.Sin(2f * Mathf.PI * 495f * t) * 0.15f;
-            d[i] = (y * 0.8f + tone) * (0.8f + 0.2f * Mathf.Sin(2f * Mathf.PI * 30f * t));
-        }
-        return Clip("BoostLoop", d);
-    }
-
-    // ドリフト: 「シャー」という擦れる音
-    static AudioClip MakeSkid()
-    {
-        int n = Rate;
-        var d = new float[n];
-        var rnd = new System.Random(5);
-        float y = 0f, prev = 0f;
-        for (int i = 0; i < n; i++)
-        {
-            float t = i / (float)Rate;
-            float x = (float)rnd.NextDouble() * 2f - 1f;
-            y += (x - y) * 0.6f;
-            float hp = y - prev; // 高い成分だけ残す
-            prev = y;
-            float wob = 0.7f + 0.3f * Mathf.Sin(2f * Mathf.PI * 13f * t);
-            d[i] = (hp * 1.2f + Mathf.Sin(2f * Mathf.PI * 1200f * t) * 0.08f) * wob;
-        }
-        return Clip("Skid", d);
+        return Clip(kind.ToString(),d);
     }
 
     // 壁ヒット: ドンという低音 + ガシャッというノイズ
