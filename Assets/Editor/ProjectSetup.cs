@@ -165,7 +165,7 @@ public static class ProjectSetup
         var report = BuildPipeline.BuildPlayer(options);
         // GitHub Pages の Jekyll 処理を止める（_ で始まるファイルが消えないように）
         File.WriteAllText(Path.Combine(BuildDir, ".nojekyll"), "");
-        PatchIndexHtml();
+        PatchIndexHtml(report.summary.guid.ToString());
         Debug.Log("[ProjectSetup] Build result: " + report.summary.result + " size=" + report.summary.totalSize);
         if (Application.isBatchMode && report.summary.result != BuildResult.Succeeded)
             EditorApplication.Exit(1);
@@ -178,11 +178,17 @@ public static class ProjectSetup
     }
 
     // スマホ向けに index.html を少し調整する
-    static void PatchIndexHtml()
+    static void PatchIndexHtml(string buildId)
     {
         var path = Path.Combine(BuildDir, "index.html");
         if (!File.Exists(path)) return;
         var html = File.ReadAllText(path);
+        // 入力バッファの形式が変わったときも、古い JS と新しい WASM の混在を防ぐ。
+        foreach (string suffix in new[] { "loader.js", "framework.js.unityweb", "data.unityweb", "wasm.unityweb" })
+        {
+            string file = "/docs." + suffix;
+            html = html.Replace(file + "\"", file + "?v=" + buildId + "\"");
+        }
         // 高解像度スマホで重くなりすぎないよう、描画解像度に上限をつける
         html = html.Replace("// config.devicePixelRatio = 1;", "config.devicePixelRatio = Math.min(window.devicePixelRatio || 1, 1.5);");
         // タッチ操作でページがスクロール・拡大されないようにする

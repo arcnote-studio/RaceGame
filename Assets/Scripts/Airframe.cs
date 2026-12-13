@@ -4,18 +4,15 @@ using static AeroMesh;
 // 一対の独立推進器と中央のキャノピー。全機が外形メッシュを共有し塗装と噴射光を変える。
 public sealed class Airframe
 {
-    static Mesh body, exhaust;
     readonly MeshRenderer hull;
     readonly MeshRenderer[] jets = new MeshRenderer[2];
     readonly MaterialPropertyBlock paint = new MaterialPropertyBlock();
     public Airframe(Transform ship)
     {
-        if (body == null) body = Build();
-        if (exhaust == null) exhaust = JetMesh();
-        hull=Put(ship,body,RaceArt.Shell);
+        hull=Put(ship,RaceArt.Body,RaceArt.Shell);
         for(int i=0;i<2;i++)
         {
-            jets[i]=Put(ship,exhaust,RaceArt.Plume);
+            jets[i]=Put(ship,RaceArt.Exhaust,RaceArt.Plume);
             jets[i].transform.localPosition = new Vector3(i==0 ? -1.94f : 1.94f,0,-1.65f);
         }
     }
@@ -36,7 +33,7 @@ public sealed class Airframe
         foreach(var jet in jets) jet.transform.localScale=new Vector3(1,1,length);
     }
 
-    static Mesh JetMesh()
+    internal static Mesh BuildExhaust()
     {
         var b=new MeshBuilder();
         for(int k=0;k<2;k++)
@@ -47,7 +44,7 @@ public sealed class Airframe
         return RaceArt.Own(b.ToMesh("Ion stream"));
     }
 
-    static Mesh Build()
+    internal static Mesh BuildBody()
     {
         var m = new AeroMesh();
         // 上面を絞り、尾部に向かって細くなる中央船体

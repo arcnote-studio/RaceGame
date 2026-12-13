@@ -19,6 +19,7 @@ public class Track : MonoBehaviour
     public float Length { get; private set; }
     public const float HScale = 1.28f; // コースの形を水平方向に広げる倍率（1周およそ50秒に）
 
+    public const float LightSpacing = 105f;
     const float Step = 1f;
     Vector3[] pos, fwd, right, up;
     float[] curvH, curvV;
@@ -198,7 +199,7 @@ public class Track : MonoBehaviour
         return false;
     }
 
-    // 矢印と光のラインの共通の行き先。入口手前では必ず開口部へ誘導する。
+    // 進路の矢印が指す距離。入口手前では必ず開口部へ誘導する。
     public float GuideDistance(float s, float speed)
     {
         float look = Mathf.Clamp(speed * 1.55f, 165f, 315f);
@@ -269,12 +270,12 @@ public class Track : MonoBehaviour
             Portal(tube.y,-1);
         }
         // コースの外縁だけをマークする。下に板を敷かない。
-        for(float s=0;s<Length;s+=420f)
+        for(float s=0;s<Length;s+=4*LightSpacing)
         {
             var lights = new AeroMesh();
             for(int i=0;i<4;i++)
             {
-                float z=s+i*105f;
+                float z=s+i*LightSpacing;
                 if(z>=Length || InTube(z,65)) continue;
                 Frame(z,out var p,out var f,out var r,out var u);
                 Vector2 bounds=Bounds2D(z);

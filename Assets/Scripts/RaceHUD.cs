@@ -5,7 +5,7 @@ public static class ShipInput
 {
     public static float Steer;  // -1(左) ～ 1(右)
     public static float Lift;   // -1(下) ～ 1(上)
-    public static bool Boost;
+    public static bool Boost, BoostPressed, LeftBoostButton;
     public static bool Brake;
     public static bool Fire, FirePressed;
 }
@@ -33,6 +33,7 @@ public class RaceHUD : MonoBehaviour
     float FireR => Unit * 0.104f;
     Vector2 BoostCenter => new Vector2(Screen.width - Unit * 0.297f, Unit * 0.36f);
     float BoostR => Unit * 0.082f;
+    Rect BoostLabelRect => new Rect(BoostCenter.x-Unit*.14f, Screen.height-BoostCenter.y-Unit*.137f, Unit*.28f, Unit*.045f);
     Vector2 BrakeCenter => new Vector2(Screen.width - Unit * 0.38f, Unit * 0.159f);
     float BrakeR => Unit * 0.082f;
     float StickRange => Unit * 0.15f;
@@ -44,16 +45,15 @@ public class RaceHUD : MonoBehaviour
     [System.Runtime.InteropServices.DllImport("__Internal")] static extern int RG_TakeEnter();
 #endif
     const int MaxTouches = 10;
-    readonly float[] touchBuf = new float[MaxTouches * 3];
-    System.Collections.Generic.HashSet<int> prevIds = new System.Collections.Generic.HashSet<int>();
-    System.Collections.Generic.HashSet<int> curIds = new System.Collections.Generic.HashSet<int>();
+    const int TouchStride = 6; // TouchInput.jslib と共通
+    readonly float[] touchBuf = new float[MaxTouches * TouchStride];
 
     void Awake()
     {
 #if UNITY_WEBGL && !UNITY_EDITOR
         RG_InitTouch();
-        Input.simulateMouseWithTouches = false;
 #endif
+        Input.simulateMouseWithTouches = false;
         white = Texture2D.whiteTexture;
         debugInfo = Application.absoluteURL.Contains("debug");
 
@@ -65,35 +65,48 @@ public class RaceHUD : MonoBehaviour
         fps = Mathf.Lerp(fps, 1f / Mathf.Max(dt, 0.001f), 0.05f);
 
         touchBoost = touchBrake = touchFire = firePressed = false;
+        ShipInput.BoostPressed = Input.GetKeyDown(KeyCode.Space);
+        ShipInput.LeftBoostButton = false;
         bool stickSeen = false;
+        menuHeld = false;
 
 #if UNITY_WEBGL && !UNITY_EDITOR
         // ブラウザから直接読んだタッチ（複数の指を確実に扱うため）
         int n = RG_GetTouches(touchBuf, MaxTouches);
-        curIds.Clear();
         for (int i = 0; i < n; i++)
         {
-            int id = (int)touchBuf[i * 3];
-            var p = new Vector2(touchBuf[i * 3 + 1] * Screen.width, touchBuf[i * 3 + 2] * Screen.height);
-            if (id < 1000000) usedTouch = true; // 1000000 以上はPCのマウス
-            curIds.Add(id);
-            HandlePointer(id, p, !prevIds.Contains(id), false, ref stickSeen);
+            int j = i * TouchStride;
+            int id = (int)touchBuf[j], state = (int)touchBuf[j + 5];
+            if (id < 1000000) usedTouch = true;
+            if ((state & 1) != 0)
+            {
+                var start = new Vector2(touchBuf[j + 1] * Screen.width, touchBuf[j + 2] * Screen.height);
+                HandlePointer(id, start, true, false, ref stickSeen);
+            }
+            if (state != 1)
+            {
+                var current = new Vector2(touchBuf[j + 3] * Screen.width, touchBuf[j + 4] * Screen.height);
+                HandlePointer(id, current, false, (state & 2) != 0, ref stickSeen);
+            }
         }
-        var swap = prevIds; prevIds = curIds; curIds = swap;
 #else
         for (int i = 0; i < Input.touchCount; i++)
         {
             var t = Input.GetTouch(i);
             usedTouch = true;
-            HandlePointer(t.fingerId, t.position, t.phase == TouchPhase.Began,
-                t.phase == TouchPhase.Ended || t.phase == TouchPhase.Canceled, ref stickSeen);
+            if (t.phase != TouchPhase.Canceled)
+                HandlePointer(t.fingerId, t.position, t.phase == TouchPhase.Began,
+                    t.phase == TouchPhase.Ended, ref stickSeen);
         }
-        if (Input.touchCount == 0 && !usedTouch)
+        if (Input.touchCount == 0)
         {
-            if (Input.GetMouseButton(0) || Input.GetMouseButtonUp(0))
-                HandlePointer(999, Input.mousePosition, Input.GetMouseButtonDown(0), Input.GetMouseButtonUp(0), ref stickSeen);
+            if (Input.GetMouseButton(0) || Input.GetMouseButtonDown(0))
+                HandlePointer(999, Input.mousePosition, Input.GetMouseButtonDown(0), false, ref stickSeen);
+            if (Input.GetMouseButtonUp(0))
+                HandlePointer(999, Input.mousePosition, false, true, ref stickSeen);
         }
 #endif
+        if (!menuHeld) menuPointer = -1; // キャンセル、フォーカス喪失
         if (!stickSeen) { stickId = -1; touchStick = Vector2.zero; }
         CleanupFingers();
 
@@ -114,7 +127,7 @@ public class RaceHUD : MonoBehaviour
 
         if (Input.GetKeyDown(KeyCode.R)) game.Restart();
         HandleMenus();
-        taps.Clear();
+        menuTaps.Clear();
     }
 
     // ---------------- 機体選択・リザルトの画面の操作 ----------------
@@ -124,6 +137,15 @@ public class RaceHUD : MonoBehaviour
         float W = Screen.width, H = Screen.height;
         return new Rect(W*(.526f+.225f*(i%2)),H*(.184f+(i/2)*.15f),W*.21f,H*.128f);
     }
+    // 余白は最寄りのカードに含める。最下段とスタートの間には離隔を残す。
+    Rect CardHitRect(int i)
+    {
+        Rect r = CardRect(i);
+        r.size = new Vector2(Screen.width * .225f, Screen.height * .15f);
+        r.position -= new Vector2(Screen.width * .0075f, Screen.height * .011f);
+        return r;
+    }
+    Rect PreviewRect => new Rect(0, Screen.height * .2f, Screen.width * .487f, Screen.height * .59f);
     Rect StartRect => new Rect(Screen.width*.526f,Screen.height*.812f,Screen.width*.435f,Screen.height*.122f);
     Rect RetryRect => new Rect(Screen.width * 0.38f, Screen.height * 0.83f, Screen.width * 0.24f, Screen.height * 0.12f);
 
@@ -148,32 +170,55 @@ public class RaceHUD : MonoBehaviour
             if (Input.GetKeyDown(KeyCode.DownArrow) || Input.GetKeyDown(KeyCode.S)) game.SelectShip((game.selected + 2) % n);
             if (Input.GetKeyDown(KeyCode.UpArrow) || Input.GetKeyDown(KeyCode.W)) game.SelectShip((game.selected + n - 2) % n);
             if (enter || Input.GetKeyDown(KeyCode.Space)) { game.StartRace(); return; }
-            foreach (var t in taps)
+            foreach (var tap in menuTaps)
             {
+                if (tap.Inside(StartRect)) { game.StartRace(); return; }
+                if (tap.Inside(PreviewRect)) { game.SelectShip(game.selected + 1); continue; }
                 for (int i = 0; i < n; i++)
-                    if (CardRect(i).Contains(t))
-                    {
-                        // 選んでいる機体をもう一度タップしてもスタート
-                        if (i == game.selected) { game.StartRace(); return; }
-                        game.SelectShip(i);
-                    }
-                if (StartRect.Contains(t)) { game.StartRace(); return; }
+                {
+                    if (!tap.Inside(CardHitRect(i))) continue;
+                    if (i != game.selected) game.SelectShip(i);
+                    break;
+                }
             }
         }
         else if (game.phase == GameBootstrap.Phase.Results)
         {
-            foreach (var t in taps)
-                if (RetryRect.Contains(t)) { game.Restart(); return; }
+            foreach (var tap in menuTaps)
+                if (tap.Inside(RetryRect)) { game.Restart(); return; }
         }
     }
 
-    // 画面をタップした位置（画面左上が原点）。機体選択とリザルトのボタン用
-    readonly System.Collections.Generic.List<Vector2> taps = new System.Collections.Generic.List<Vector2>();
+    // メニューは同じ領域で押して離した場合にだけ確定。走行中のボタンは押した瞬間に反応。
+    struct MenuTap
+    {
+        public Vector2 down, up;
+        public bool Inside(Rect r) => r.Contains(down) && r.Contains(up);
+    }
+    readonly System.Collections.Generic.List<MenuTap> menuTaps = new System.Collections.Generic.List<MenuTap>();
+    int menuPointer = -1;
+    bool menuHeld;
+    Vector2 menuOrigin;
 
     void HandlePointer(int id, Vector2 p, bool began, bool ended, ref bool stickSeen)
     {
-        if (began) taps.Add(new Vector2(p.x, Screen.height - p.y));
-        if (game.phase == GameBootstrap.Phase.Select || game.phase == GameBootstrap.Phase.Results) return;
+        if (game.phase == GameBootstrap.Phase.Select || game.phase == GameBootstrap.Phase.Results)
+        {
+            Vector2 at = new Vector2(p.x, Screen.height - p.y);
+            if (began && menuPointer == -1)
+            {
+                menuPointer = id;
+                menuOrigin = at;
+            }
+            if (id != menuPointer) return;
+            menuHeld = !ended;
+            if (ended)
+            {
+                menuTaps.Add(new MenuTap { down = menuOrigin, up = at });
+                menuPointer = -1;
+            }
+            return;
+        }
         // 画面の左半分はスティック、右半分はボタン（ボタン間に少し余裕を持たせる）
         if (began && stickId < 0 && p.x < Screen.width * 0.5f)
         {
@@ -201,6 +246,7 @@ public class RaceHUD : MonoBehaviour
         if (!holding && p.x < Screen.width * .5f) return;
         float df = (p - FireCenter).magnitude / FireR;
         float db = (p - BoostCenter).magnitude / BoostR;
+        if (!holding && BoostLabelRect.Contains(new Vector2(p.x, Screen.height-p.y))) db = 0;
         float dk = (p - BrakeCenter).magnitude / BrakeR;
         float nearest = Mathf.Min(df, Mathf.Min(db, dk));
         if (!holding || nearest < .86f)
@@ -214,7 +260,9 @@ public class RaceHUD : MonoBehaviour
             }
             if (next != btn)
             {
+                if (btn == 2) ShipInput.LeftBoostButton = true;
                 fingerButton[id] = btn = next;
+                if (btn == 2) ShipInput.BoostPressed = true;
                 if (btn == 1) firePressed = true;
             }
         }
@@ -239,9 +287,9 @@ public class RaceHUD : MonoBehaviour
 
     // アイコンは生成原画をアトラスのまま読み、ラベルは共通のフォントで別に重ねる。
     static readonly Rect[] cells = {
-        new Rect(48,41,378,378), new Rect(438,42,376,376), new Rect(827,42,378,378),
+        new Rect(48,41,378,378), new Rect(32,47,570,570), new Rect(827,42,378,378),
         new Rect(47,435,378,378),new Rect(513,514,226,226),new Rect(824,431,382,382),
-        new Rect(84,871,306,306),new Rect(472,867,308,308)
+        new Rect(697,81,486,486),new Rect(472,867,308,308)
     };
     static readonly Color Frost = new Color(.68f,.964f,1f);
     static readonly Color Lemon = new Color(1,.91f,.32f);
@@ -252,12 +300,13 @@ public class RaceHUD : MonoBehaviour
     void Icon(int index,Vector2 at,float width,float alpha=1,float angle=0)
     {
         Rect uv=cells[index];
+        var texture = index == 1 || index == 6 ? RaceArt.Signals : RaceArt.Icons;
         var old=GUI.color;
         var before=GUI.matrix;
         if(angle!=0) GUIUtility.RotateAroundPivot(angle,at);
         var dest=new Rect(at.x-width*.5f,at.y-width*.5f,width,width);
         var source=new Rect(uv.x/1254f,1-uv.yMax/1254f,uv.width/1254f,uv.height/1254f);
-        if(index==6 || index==7)
+        if(index==7)
         {
             // 空、白い雲、暗い内壁のどこでも輪郭を残す。原画のアルファをそのまま使う。
             float d=Mathf.Max(1,Unit*.0026f);
@@ -267,11 +316,11 @@ public class RaceHUD : MonoBehaviour
                 var behind=dest;
                 behind.x+=i==0?-d:i==1?d:0;
                 behind.y+=i==2?-d:i==3?d:0;
-                GUI.DrawTextureWithTexCoords(behind,RaceArt.Icons,source);
+                GUI.DrawTextureWithTexCoords(behind,texture,source);
             }
         }
         GUI.color=new Color(1,1,1,alpha);
-        GUI.DrawTextureWithTexCoords(dest,RaceArt.Icons,source);
+        GUI.DrawTextureWithTexCoords(dest,texture,source);
         GUI.matrix=before;
         GUI.color=old;
     }
@@ -338,10 +387,13 @@ public class RaceHUD : MonoBehaviour
             Label(new Rect(r.x+r.width*.105f,r.y+r.height*.53f,r.width*.83f,r.height*.34f),s.Weapon.name,.027f,left,Frost);
         }
         var start=StartRect;
-        Fill(start,new Color(.002f,.66f,.85f));
+        bool starting = menuHeld && start.Contains(menuOrigin);
+        Fill(start,starting ? new Color(.035f,.38f,.57f) : new Color(.002f,.66f,.85f));
         Label(start,"START  RACE",.053f*fit,TextAnchor.MiddleCenter,Color.white,true);
         Label(new Rect(w*.039f,h*.038f,w*.42f,h*.108f),selected.name,.086f*fit,left,Color.white,true);
         Label(new Rect(w*.044f,h*.14f,w*.41f,h*.056f),selected.line+"    /    "+selected.Weapon.name,.033f*fit,left,Frost,true);
+
+        Label(new Rect(0,h*.72f,w*.487f,h*.06f),"TAP SHIP TO SWITCH",.027f*fit,TextAnchor.MiddleCenter,Color.white,true);
 
         // 現在選択している一機だけの性能を大きく表示
         Fill(new Rect(w*.031f,h*.792f,w*.428f,h*.164f),Navy);
@@ -410,7 +462,7 @@ public class RaceHUD : MonoBehaviour
         return string.Format("{0}:{1:00}.{2:00}",ticks/6000,(ticks/100)%60,ticks%100);
     }
 
-    // 白い照準は機首、青い山形は少し先のコース。自動操舵はしない。
+    // 白い照準は機首、水色の矢印は少し先のコース。自動操舵はしない。
     void DrawRoute(Camera cam,HoverShip ship,Vector2 aim,float w,float h)
     {
         var t=game.track;
@@ -437,7 +489,7 @@ public class RaceHUD : MonoBehaviour
         if(straight) pt=aim-Vector2.up*(h*.094f);
         else if(!edge && delta.magnitude<h*.093f) pt=aim+delta.normalized*(h*.093f);
         pt=FlightGuide.LimitCue(pt,w,h);
-        Icon(6,pt,edge?h*.096f:h*.063f,1,angle);
+        Icon(6,pt,edge?h*.087f:straight?h*.047f:h*.061f,straight?.87f:1,angle);
     }
 
     void DrawRace()
@@ -527,7 +579,10 @@ public class RaceHUD : MonoBehaviour
             var thumb=p+touchStick*StickRange;
             Icon(4,new Vector2(thumb.x,h-thumb.y),u*.106f,.85f);
             Pad(0,FireCenter,FireR,ShipInput.Fire || gun.ShotFlash>.35f,!gun.Overheated);
-            Pad(1,BoostCenter,BoostR,ShipInput.Boost,ship.Energy>1);
+            bool counting = game.phase == GameBootstrap.Phase.Countdown;
+            Pad(1,BoostCenter,BoostR,ship.Boosting || ShipInput.Boost,ship.BoostReady);
+            string boostLabel = counting ? "HOLD BOOST" : !ship.BoostReady ? "CHARGE  " + ChargeTime(ship) : "BOOST";
+            Label(BoostLabelRect,boostLabel,.03f,middle,!ship.BoostReady || ship.Boosting ? Lemon : Color.white,true);
             Pad(2,BrakeCenter,BrakeR,ShipInput.Brake,true);
         }
         else if(game.countdown>-6f)
@@ -542,9 +597,12 @@ public class RaceHUD : MonoBehaviour
             float seconds=Mathf.Ceil(gun.RecoverySeconds*10)*.1f;
             Label(status,"COOL  "+seconds.ToString("0.0")+"s",.031f,middle,new Color(1,.88f,.62f));
         }
-        Meter(w*.5f-u*.314f,ship.Energy/ship.maxEnergy,ship.BoostDenied?"EMPTY":"BOOST",Frost);
+        Meter(w*.5f-u*.314f,ship.Energy/ship.maxEnergy,ship.BoostReady?"BOOST":ChargeTime(ship),
+            !ship.BoostReady || ship.Boosting ? Lemon : Frost);
         Meter(w*.5f+u*.012f,gun.GunEnergy/MainCannon.MaxGunEnergy,gun.Overheated?"HOT":"GUN",gun.Overheated?new Color(1,.37f,.19f):Lemon);
     }
+    static string ChargeTime(HoverShip ship) => (Mathf.Ceil(ship.BoostRecoverySeconds*10)*.1f).ToString("0.0")+"s";
+
     void Meter(float x,float ratio,string name,Color tint)
     {
         float u=Unit,y=Screen.height-u*.082f;

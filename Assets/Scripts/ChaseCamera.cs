@@ -62,6 +62,6 @@ public class ChaseCamera : MonoBehaviour
         transform.SetPositionAndRotation(pos,Quaternion.LookRotation(look-pos,up));
         cam.fieldOfView=60+sn*7+boostAmt*10;
         guide ??= new FlightGuide(track);
-        guide.Draw(cam,ship,game.phase!=GameBootstrap.Phase.Results);
+        guide.Draw(ship.Progress,game.phase!=GameBootstrap.Phase.Results);
     }
 }

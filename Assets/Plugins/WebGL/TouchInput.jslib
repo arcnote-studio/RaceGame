@@ -17,17 +17,19 @@ mergeInto(LibraryManager.library, {
       var r = canvas.getBoundingClientRect();
       return { x: (cx - r.left) / r.width, y: 1 - (cy - r.top) / r.height };
     }
-    function release(ident) {
+    function release(ident, cx, cy, cancel) {
       var key = st.byIdent[ident];
       if (key === undefined) return;
       delete st.byIdent[ident];
       var t = st.touches[key];
       if (!t) return;
-      if (t.seen) delete st.touches[key];
-      else t.dead = true;
+      if (cancel) { delete st.touches[key]; return; }
+      var p = pos(cx, cy);
+      t.x = p.x; t.y = p.y;
+      t.dead = true;
     }
     function start(ident, cx, cy, base) {
-      release(ident); // 同じ番号の古い指は、ここで離したことにする
+      release(ident, cx, cy, true); // 古い指を確定せずに破棄
       var key = base + (++st.serial);
       st.byIdent[ident] = key;
       var p = pos(cx, cy);
@@ -50,9 +52,8 @@ mergeInto(LibraryManager.library, {
     }, opt);
     function end(e) {
       for (var i = 0; i < e.changedTouches.length; i++) {
-        var id = 't' + e.changedTouches[i].identifier;
-        if (e.type === 'touchcancel') delete st.touches[st.byIdent[id]];
-        release(id);
+        var t = e.changedTouches[i];
+        release('t' + t.identifier, t.clientX, t.clientY, e.type === 'touchcancel');
       }
     }
     // 指が画面外へ出た場合も解放する。
@@ -71,7 +72,10 @@ mergeInto(LibraryManager.library, {
     window.addEventListener(pointer ? 'pointermove' : 'mousemove', function (e) {
       if (mouse(e)) move('m', e.clientX, e.clientY);
     }, opt);
-    function mouseUp(e) { if (mouse(e)) release('m'); }
+    function mouseUp(e) {
+      if (mouse(e) && (e.button === 0 || e.type === 'pointercancel'))
+        release('m', e.clientX, e.clientY, e.type === 'pointercancel');
+    }
     window.addEventListener(pointer ? 'pointerup' : 'mouseup', mouseUp, opt);
     window.addEventListener('pointercancel', mouseUp, opt);
     function clear() { st.touches = {}; st.byIdent = {}; st.enter = false; }
@@ -79,6 +83,7 @@ mergeInto(LibraryManager.library, {
     document.addEventListener('visibilitychange', function () { if (document.hidden) clear(); });
     // Enter キー。日本語入力がオンだと Unity に Enter が届かないことがあるため、キーの位置（code）で受け取る
     window.addEventListener('keydown', function (e) {
+      if (e.repeat) return;
       if (e.code === 'Enter' || e.code === 'NumpadEnter' || e.key === 'Enter') st.enter = true;
     }, true);
   },
@@ -91,7 +96,8 @@ mergeInto(LibraryManager.library, {
     return 1;
   },
 
-  // buf に [番号, x, y] を指の数だけ書き込み、指の数を返す
+  // 1フレーム内で終わったタップでも押下と解放の両座標を渡す。
+  // [番号, 押下X, 押下Y, 現在X, 現在Y, 状態ビット (1=押下、2=解放)]
   RG_GetTouches: function (buf, max) {
     var st = window.__rgTouch;
     if (!st) return 0;
@@ -100,10 +106,13 @@ mergeInto(LibraryManager.library, {
     for (var key in st.touches) {
       if (n >= max) break;
       var t = st.touches[key];
-      HEAPF32[base + n * 3] = Number(key);
-      // 最初のフレームの前に指が動いても、押し始めの座標を一度渡す。
-      HEAPF32[base + n * 3 + 1] = t.seen ? t.x : t.startX;
-      HEAPF32[base + n * 3 + 2] = t.seen ? t.y : t.startY;
+      var offset = base + n * 6;
+      HEAPF32[offset] = Number(key);
+      HEAPF32[offset + 1] = t.startX;
+      HEAPF32[offset + 2] = t.startY;
+      HEAPF32[offset + 3] = t.x;
+      HEAPF32[offset + 4] = t.y;
+      HEAPF32[offset + 5] = (t.seen ? 0 : 1) | (t.dead ? 2 : 0);
       n++;
       t.seen = true;
     }

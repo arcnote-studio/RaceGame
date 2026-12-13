@@ -8,7 +8,7 @@ using UnityEngine;
 //   コースが曲がれば、自分で機首を向けないと外側へ流れていく。
 // ・見えない壁には止められず、浅い角度なら壁に沿って滑る（少し減速）。正面から突っ込んだときだけ大きく減速。
 //   壁のすぐ近くでだけ、機首を少しコースの向きへ戻す弱いアシストがある。
-// ・ブレーキは押している間かならず減速する。ブーストはエネルギーがあればかならず加速する（ブレーキより優先）。
+// ・ブレーキは押している間かならず減速する。ブースト中は加速を優先し、離してブレーキに切り替えるとすぐに減速する。
 // ・ブレーキ＋左右いっぱいでドリフト（速く曲がれる）。
 // ・筒内では底面を内壁に固定し、左右操縦で周方向へ。出口では姿勢を水平に戻す。
 public class HoverShip : MonoBehaviour
@@ -68,7 +68,12 @@ public class HoverShip : MonoBehaviour
     public float Speed { get; private set; }   // 前へ進む速さ
     public float Energy { get; private set; }
     public bool Boosting { get; private set; }
-    public bool BoostDenied { get; private set; }  // ブーストを押したがエネルギー切れ
+    // 使い切ったら短い加速1回の分が戻るまで充電する。長押し中は残量ゼロまで使える。
+    const float TapDuration = .25f;
+    float StartEnergy => Mathf.Min(maxEnergy, boostDrain * TapDuration);
+    public bool BoostReady => Energy > 0f && (Boosting || Energy >= StartEnergy);
+    public float BoostRecoverySeconds => BoostReady ? 0f : Mathf.Max(0, regenWait) +
+        Mathf.Max(0, StartEnergy - Energy) / (regen * (Drifting ? driftRegenBonus : 1f));
     public float SteerVisual { get; private set; }
     public float Impact { get; private set; }
     public float KmH => Speed * 3.6f;
@@ -88,7 +93,8 @@ public class HoverShip : MonoBehaviour
     public bool OnWall { get; private set; }
 
     float entryAngle;
-    float regenWait;
+    float regenWait, boostTapLeft;
+    bool queuedBoost;
     float driftDir, driftTime;
     float pitchVisual;
     Airframe model;
@@ -145,6 +151,44 @@ public class HoverShip : MonoBehaviour
     public Vector2 ControlRight => RightOf(ControlRoll);
     public Vector2 ControlUp => UpOf(ControlRoll);
 
+    void OnApplicationFocus(bool focused)
+    {
+        if (!focused) { boostTapLeft = 0; queuedBoost = false; }
+    }
+
+    void UpdateBoost(float dt)
+    {
+        bool held = controlEnabled && input.boost;
+        if (!controlEnabled || !usePlayerInput)
+        {
+            boostTapLeft = 0;
+            queuedBoost = false;
+            Boosting = held && Energy > 0;
+            return;
+        }
+
+        // 回復間際だけ入力を予約。早く離した後に時間をおいて勝手に加速させない。
+        if (ShipInput.BoostPressed && BoostRecoverySeconds <= .15f) queuedBoost = true;
+        if (!held && (input.brake || ShipInput.LeftBoostButton))
+        {
+            boostTapLeft = 0;
+            queuedBoost = false;
+        }
+        if (!BoostReady)
+        {
+            Boosting = false;
+            boostTapLeft = 0;
+            return;
+        }
+        if (queuedBoost || (held && !Boosting))
+        {
+            boostTapLeft = TapDuration;
+            queuedBoost = false;
+        }
+        Boosting = held || boostTapLeft > .0001f;
+        boostTapLeft = Mathf.Max(0, boostTapLeft - dt);
+    }
+
     void Update()
     {
         float dt = Mathf.Min(Time.deltaTime, 0.05f);
@@ -158,13 +202,8 @@ public class HoverShip : MonoBehaviour
         Impact = Mathf.MoveTowards(Impact, 0f, dt * 3f);
         float steer = controlEnabled ? Mathf.Clamp(input.steer, -1f, 1f) : 0f;
         float lift = controlEnabled ? Mathf.Clamp(input.lift, -1f, 1f) : 0f;
-        bool wantBoost = controlEnabled && input.boost;
         bool brake = controlEnabled && input.brake;
-
-        // --- エネルギーとブースト（エネルギーが少しでもあれば必ず発動） ---
-        if (wantBoost && Energy > 1f) Boosting = true;
-        else if (!wantBoost || Energy <= 0f) Boosting = false;
-        BoostDenied = wantBoost && !Boosting;
+        UpdateBoost(dt);
         if (Boosting) brake = false; // ブーストはブレーキより優先
 
         // --- ドリフト（ブレーキ＋左右いっぱい） ---

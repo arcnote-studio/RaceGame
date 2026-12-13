@@ -1,5 +1,11 @@
 Shader "RaceGame/FlightGuide"
 {
+    Properties
+    {
+        _MainTex ("Course atlas",2D)="white" {}
+        _LapLength ("Lap length",Float)=1
+        _Progress ("Progress",Float)=0
+    }
     SubShader
     {
         Tags { "Queue"="Transparent-40" "RenderType"="Transparent" "RenderPipeline"="UniversalPipeline" }
@@ -12,31 +18,28 @@ Shader "RaceGame/FlightGuide"
             #pragma vertex vert
             #pragma fragment frag
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
-            struct V { float4 pos:SV_POSITION; float2 uv:TEXCOORD0; half2 style:TEXCOORD1; };
-            V vert(float4 p:POSITION, float2 uv:TEXCOORD0, float2 style:TEXCOORD1)
+            TEXTURE2D(_MainTex); SAMPLER(sampler_MainTex);
+            CBUFFER_START(UnityPerMaterial)
+                float _LapLength, _Progress;
+            CBUFFER_END
+            struct V { float4 pos:SV_POSITION; float2 uv:TEXCOORD0; half fade:TEXCOORD1; };
+            V vert(float4 p:POSITION, float2 uv:TEXCOORD0, float2 station:TEXCOORD1)
             {
                 V o;
-                o.pos = TransformObjectToHClip(p.xyz);
+                // 周回境界をまたいでも、自機からの距離で同じように明滅する。
+                float ahead = frac((station.x - _Progress) / _LapLength) * _LapLength;
+                float visible = smoothstep(44,126,ahead) * (1-smoothstep(324,540,ahead));
+                float pulse = 1-smoothstep(.08,.42,abs(frac(station.x/420 - _Time.y*.85)-.5));
+                o.pos = visible > 0 ? TransformObjectToHClip(p.xyz) : float4(0,0,0,1);
                 o.uv = uv;
-                o.style = style;
+                o.fade = visible * lerp(.56+.42*pulse,1,station.y);
                 return o;
             }
             half4 frag(V i):SV_Target
             {
-                float across = abs(i.uv.x);
-                float guide = i.style.y;
-                float beat = lerp(i.uv.y / 105, i.uv.y / 69 - _Time.y * 1.35, guide);
-                float pulse = 1 - smoothstep(.064,.16,abs(frac(beat+.5)-.5));
-                pulse *= 1 - smoothstep(.16,.48,fwidth(beat));
-                float aa = clamp(fwidth(i.uv.x)*.54,.045,.39);
-                float core = 1-smoothstep(.38-aa,.38+aa,across);
-                float edge = 1-smoothstep(.76-aa,.76+aa,across);
-                half3 rim = half3(.005,.066,.165);
-                half3 ice = lerp(half3(.025,.66,.98),half3(.01,.9,1),guide);
-                half3 light = lerp(ice,half3(.88,1,1),pulse);
-                half3 rgb = lerp(rim,light,core);
-                float a = (.78*edge+.22*core)*lerp(.86,.98,guide);
-                return half4(rgb,a*i.style.x);
+                half4 c = SAMPLE_TEXTURE2D(_MainTex,sampler_MainTex,i.uv);
+                c.a *= i.fade;
+                return c;
             }
             ENDHLSL
         }
