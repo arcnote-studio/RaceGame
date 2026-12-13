@@ -1,0 +1,91 @@
+using UnityEngine;
+using static AeroMesh;
+
+public partial class Track
+{
+    public const float BoostRadius = 22f;
+    public Gate[] BoostGates { get; private set; }
+
+    public bool CrossedBoost(float from,float to,Vector2 previous,Vector2 current)
+        => Crossed(BoostGates, BoostRadius, from, to, previous, current);
+
+    void BuildBoostGates()
+    {
+        // 最初の筒で底面の加速を体験し、最後の筒で壁・天井のラインを選べる。
+        Gate InTunnel(Vector2 tube,float degrees)
+        {
+            float a = degrees * Mathf.Deg2Rad;
+            Vector2 bottom = new Vector2(Mathf.Sin(a),-Mathf.Cos(a)) * (TubeR-.54f);
+            return new Gate(this, Mathf.Lerp(tube.x,tube.y,.58f), bottom);
+        }
+        BoostGates = new[] {
+            InTunnel(tubes[0],0),
+            new Gate(this,CourseId==0 ? .313f : CourseId==1 ? .511f : .275f, 28, 12),
+            new Gate(this,CourseId==0 ? .561f : CourseId==1 ? .646f : .442f, -34,-18),
+            InTunnel(tubes[tubes.Count-1], CourseId==0 ? 78 : CourseId==1 ? -104 : 180),
+            new Gate(this,CourseId==0 ? .882f : CourseId==1 ? .89f : .901f, 4,-24)
+        };
+        foreach (var gate in BoostGates) BuildBoostGate(gate);
+    }
+
+    void BuildBoostGate(Gate gate)
+    {
+        bool wall = InTube(gate.s);
+        Frame(gate.s,out _,out var f,out _,out var up);
+        float roll = wall ? Mathf.Atan2(gate.offset.x,-gate.offset.y) : 0;
+        var mesh = new AeroMesh {
+            origin=gate.world,
+            rotation=Quaternion.LookRotation(f,up)*Quaternion.AngleAxis(roll*Mathf.Rad2Deg,Vector3.forward)
+        };
+        var glow = new Color32(255,216,68,255);
+        var shell = new Color32(49,33,53,180);
+        // 筒では走行面と交わる位置までのアーチ。空中では中央を開けた二重の加速リング。
+        const float r = BoostRadius;
+        float trim = wall ? Mathf.Asin(r/(2*gate.offset.magnitude))*Mathf.Rad2Deg : 0;
+        float end = wall ? 180-trim : 360;
+        int steps = wall ? 24 : 48;
+        mesh.Arc(shell,steps,trim,end,R(-2,r),R(-2,r+3.4f),R(1,r+4),R(3,r+2.6f),R(3,r),R(-2,r));
+        mesh.Arc(glow,steps,trim,end,R(-2.15f,r+1.65f),R(-2.15f,r-.1f),R(3,r-.1f));
+        mesh.Arc(Gold,steps,trim,end,R(5,r+1),R(6,r+2.5f),R(7,r+1));
+        int parts=wall?4:10;
+        for (int j=0; j<parts; j++)
+        {
+            float mid=Mathf.Lerp(trim,end,(j+.5f)/parts);
+            mesh.Arc(Orange,5,mid-13,mid+13,R(-2.22f,r+2),R(-2.22f,r+3.4f),R(1,r+4.1f));
+            mesh.Arc(Ivory,2,mid-2,mid+2,R(-2.35f,r+2),R(-2.35f,r+3.8f),R(2,r+4.3f));
+        }
+
+        if (wall)
+        {
+            // 壁に沿う三連の山形。カーブの内側でも筒の外へ埋まらないように各点を投影。
+            mesh.origin=Vector3.zero;
+            mesh.rotation=Quaternion.identity;
+            Vector3 Mark(float x,float z)
+            {
+                float rad=roll+x/TubeR;
+                return Point(gate.s+z, Mathf.Sin(rad)*(TubeR-.34f), -Mathf.Cos(rad)*(TubeR-.34f));
+            }
+            for (int k=0;k<3;k++)
+            for (int j=-5;j<5;j++)
+            {
+                float a=j*3.5f,b=a+3.5f,z=-53+k*17;
+                float l=z-Mathf.Abs(a)*.48f, h=z-Mathf.Abs(b)*.48f;
+                mesh.Face(k==2?glow:Gold,Mark(a,l),Mark(b,h),Mark(b,h+7),Mark(a,l+7));
+                mesh.Face(Ivory,Mark(a,l+7),Mark(b,h+7),Mark(b,h+8),Mark(a,l+8));
+            }
+        }
+        else
+        {
+            // 両側の翼を内向きに揃え、加速ゲートの通過位置を示す。
+            foreach (int side in new[]{-1,1})
+            for (int k=0;k<2;k++)
+            {
+                float x=side*(r+5+k*7);
+                foreach (int half in new[]{-1,1})
+                    mesh.Face(k==0?glow:Gold,new Vector3(x,0,-2),new Vector3(x+side*6,half*11,0),
+                        new Vector3(x+side*11,half*11,0),new Vector3(x+side*5,0,-2));
+            }
+        }
+        mesh.Attach("Boost gate",transform);
+    }
+}

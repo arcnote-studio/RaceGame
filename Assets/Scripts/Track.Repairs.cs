@@ -4,27 +4,30 @@ using static AeroMesh;
 public partial class Track
 {
     public const float RepairRadius = 20;
-    public readonly struct Repair
+    public readonly struct Gate
     {
         public readonly float s;
         public readonly Vector2 offset;
         public readonly Vector3 world;
-        public Repair(Track track,float fraction,float x,float y)
+        public Gate(Track track,float fraction,float x,float y)
+            : this(track, track.Length * fraction, new Vector2(x,y)) { }
+
+        public Gate(Track track,float distance,Vector2 location)
         {
-            s = track.Length * fraction;
-            offset = new Vector2(x,y);
-            world = track.Point(s,x,y);
+            s = distance;
+            offset = location;
+            world = track.Point(s,offset.x,offset.y);
         }
     }
-    public Repair[] Repairs { get; private set; }
+    public Gate[] Repairs { get; private set; }
 
     void BuildRepairs()
     {
         // 筒を出てからコース取りを変えられる区間に置く。最終ゲートはフィニッシュの約500～700m手前。
         Repairs = new[] {
-            new Repair(this,CourseId==2?.234f:.28f,-25,11),
-            new Repair(this,CourseId==2?.478f:.60f,31,-14),
-            new Repair(this,.934f,-8,-5)
+            new Gate(this,CourseId==2?.234f:.28f,-25,11),
+            new Gate(this,CourseId==2?.478f:.60f,31,-14),
+            new Gate(this,.934f,-8,-5)
         };
         foreach (var gate in Repairs)
         {
@@ -61,15 +64,18 @@ public partial class Track
 
     // 開口面をまたいだフレームだけ、前後の位置を補間する。通過権は機体同士で取り合わない。
     public bool CrossedRepair(float from,float to,Vector2 previous,Vector2 current)
+        => Crossed(Repairs, RepairRadius, from, to, previous, current);
+
+    bool Crossed(Gate[] gates,float radius,float from,float to,Vector2 previous,Vector2 current)
     {
-        if (to<=from || Repairs==null || from<0) return false;
+        if (to<=from || gates==null || from<0) return false;
         float lapStart = Mathf.Floor(from/Length)*Length;
-        foreach (var gate in Repairs)
+        foreach (var gate in gates)
         {
             float plane = lapStart + gate.s;
             if (plane<=from || plane>to) continue;
             Vector2 delta = Vector2.Lerp(previous,current,(plane-from)/(to-from))-gate.offset;
-            if (delta.sqrMagnitude <= RepairRadius*RepairRadius) return true;
+            if (delta.sqrMagnitude <= radius*radius) return true;
         }
         return false;
     }

@@ -1,6 +1,6 @@
 using UnityEngine;
 
-// エンジンや操作音は波形合成。英語のコールとゴール曲は Tools/RaceAudio.py で事前制作。
+// エンジンや操作音は実行時に合成。装備音・加速音は Tools/FlightEffects.py、曲と声は Tools/RaceAudio.py で事前制作。
 public class SoundFx : MonoBehaviour
 {
     public GameBootstrap game;
@@ -135,10 +135,12 @@ public class SoundFx : MonoBehaviour
         radio.Play();
         duckUntil = Time.time + clip.length;
     }
-    bool wasBoosting;
+    bool wasBoosting, wasHot;
+    int lastGate;
     AudioSource gunSrc;
-    AudioClip snap, pulse, surge, targetHitClip, explodeClip, overheatClip, dryClip;
-    AudioClip Shot => game.cannon.weapon.damage < 1.2f ? snap : game.cannon.weapon.damage < 2 ? pulse : surge;
+    AudioClip[] shots;
+    AudioClip targetHitClip, explodeClip, overheatClip, dryClip, gateClip, readyClip;
+    AudioClip Shot => shots[game.selected];
     int lastShots, lastTargetHits, lastDestroyed, lastOverheat, lastDry;
 
     public void Init(GameBootstrap g)
@@ -172,18 +174,18 @@ public class SoundFx : MonoBehaviour
         beepLow = MakeBeep(660f, 0.18f);
         beepHigh = MakeBeep(1320f, 0.45f);
         lapClip = MakeChime();
-        boostStartClip = MakeWhoosh(0.5f, 0.35f);
+        boostStartClip = Read("Ignition");
+        gateClip = Read("Gate");
+        readyClip = Read("Ready");
         driftBoostClip = MakeWhoosh(0.35f, 0.6f);
         gunSrc = gameObject.AddComponent<AudioSource>();
         gunSrc.playOnAwake = false;
-        snap = MakeShot(0);
-        pulse = MakeShot(1);
-        surge = MakeShot(2);
-        targetHitClip = MakeBeep(1800f, 0.05f);
+        shots = System.Array.ConvertAll(ShipSpec.All, spec => Read("Shot" + spec.Weapon.name));
+        targetHitClip = Read("Tag");
         explodeClip = MakeExplosion();
-        overheatClip = MakeAlarm();
+        overheatClip = Read("Vent");
         dryClip = MakeBeep(220f, 0.06f);
-        shipHitClip = MakeBeep(1100f, 0.06f);
+        shipHitClip = Read("Contact");
         cpClip = MakeBeep(1568f, 0.2f);
     }
 
@@ -226,35 +228,6 @@ public class SoundFx : MonoBehaviour
         }
     }
 
-    // アーケード用の発射音。低いパルスに短い金属的な立ち上がりと空気の余韻を重ねる。
-    // 連射の速い機体ほど短くし、音程が長く滑る波形を使わない。
-    static AudioClip MakeShot(int weight)
-    {
-        int n = (int)(Rate*(.113f+.047f*weight));
-        var d = new float[n];
-        var rnd = new System.Random(730+weight);
-        float low=0, mid=0, last=0;
-        float root = 158f-29f*weight;
-        const float tau = 2*Mathf.PI;
-        for (int i=0;i<n;i++)
-        {
-            float t=i/(float)Rate;
-            float noise=(float)rnd.NextDouble()*2-1;
-            low += (noise-low)*.081f;
-            mid += (noise-mid)*.52f;
-            float env=Mathf.Exp(-t*(42-8*weight));
-            float phase=tau*(root*t+1.68f*(1-Mathf.Exp(-121*t)));
-            float body=Mathf.Sin(phase)+.43f*Mathf.Sin(2*phase+.13f)+.19f*Mathf.Sin(3*phase);
-            float ring=Mathf.Sin(phase*3.41f+1.65f*Mathf.Sin(phase*1.97f)*Mathf.Exp(-t*96));
-            float strike=(noise-last)*Mathf.Exp(-210*t)+1.11f*(mid-low)*Mathf.Exp(-t*78);
-            float tail=(mid-low)*.45f*env+low*.65f*Mathf.Exp(-t*28);
-            float mix=body*.89f*env+ring*.57f*Mathf.Exp(-t*69)+strike*.87f+tail;
-            d[i]=Mathf.Clamp01(i/8f)*Mathf.Clamp01((n-i)/340f)*mix/(.83f+Mathf.Abs(mix));
-            last=noise;
-        }
-        return Clip("Arc pulse "+weight,d);
-    }
-
     // 爆発: 低いドーンと長めのノイズ
     static AudioClip MakeExplosion()
     {
@@ -272,20 +245,6 @@ public class SoundFx : MonoBehaviour
             d[i] = .94f*mix/(1f+.70f*Mathf.Abs(mix));
         }
         return Clip("Explosion", d);
-    }
-
-    // オーバーヒート: ピピピッ
-    static AudioClip MakeAlarm()
-    {
-        int n = (int)(Rate * 0.5f);
-        var d = new float[n];
-        for (int i = 0; i < n; i++)
-        {
-            float t = i / (float)Rate;
-            bool on = Mathf.Repeat(t, 0.16f) < 0.1f;
-            d[i] = on ? Mathf.Sign(Mathf.Sin(2f * Mathf.PI * 990f * t)) * 0.25f : 0f;
-        }
-        return Clip("Alarm", d);
     }
 
     AudioSource Loop(AudioClip clip, float vol)
@@ -386,7 +345,18 @@ public class SoundFx : MonoBehaviour
             lastRepairs=ship.Repairs;
             oneShot.PlayOneShot(lapClip,.35f);
         }
-        if (ship.Boosting && !wasBoosting) oneShot.PlayOneShot(boostStartClip, 0.6f);
+        if (ship.GatePasses != lastGate)
+        {
+            lastGate = ship.GatePasses;
+            oneShot.PlayOneShot(gateClip, .73f);
+        }
+        else if (ship.Boosting && !wasBoosting) oneShot.PlayOneShot(boostStartClip, .61f);
+        if (ship.BoostOverheated != wasHot)
+        {
+            wasHot = ship.BoostOverheated;
+            if (wasHot) oneShot.PlayOneShot(overheatClip, .56f);
+            else if (!ship.Boosting) oneShot.PlayOneShot(readyClip, .42f);
+        }
         wasBoosting = ship.Boosting;
 
         if (ship.WallHits != lastHits)

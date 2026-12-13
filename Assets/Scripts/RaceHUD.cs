@@ -476,8 +476,17 @@ public partial class RaceHUD : MonoBehaviour
         Fill(line,color);
         if (ship.RepairFlash>0)
             Label(new Rect(0,.314f*u,Screen.width,.069f*u),"REPAIR  +"+ship.Restored.ToString("0"),.044f,TextAnchor.MiddleCenter,RepairMint,true);
-        if (fraction>=1 || cam==null || ship.Recovering) return;
-        foreach(var gate in game.track.Repairs)
+        if (cam==null || ship.Recovering) return;
+        if (ship.GateActive)
+            Label(new Rect(0,.314f*u,Screen.width,.069f*u),"GATE BOOST",.044f,TextAnchor.MiddleCenter,Lemon,true);
+        if (fraction<1) DrawGateMarker(ship,cam,game.track.Repairs,"REPAIR",RepairMint);
+        DrawGateMarker(ship,cam,game.track.BoostGates,"BOOST",Lemon);
+    }
+
+    void DrawGateMarker(HoverShip ship,Camera cam,Track.Gate[] gates,string kind,Color color)
+    {
+        float u=Unit;
+        foreach(var gate in gates)
         {
             float ahead=game.track.Wrap(gate.s-ship.Progress);
             if (ahead<58 || ahead>430) continue;
@@ -487,7 +496,7 @@ public partial class RaceHUD : MonoBehaviour
             if (y<Unit*.23f || y>Unit*.72f || sp.x<Unit*.18f || sp.x>Screen.width-Unit*.23f) continue;
             var rect=new Rect(sp.x-.121f*u,y+.051f*u,.242f*u,.044f*u);
             Fill(rect,Navy);
-            Label(rect,"REPAIR  "+Mathf.CeilToInt(ahead)+" m",.026f,TextAnchor.MiddleCenter,RepairMint);
+            Label(rect,kind+"  "+Mathf.CeilToInt(ahead)+" m",.026f,TextAnchor.MiddleCenter,color);
         }
     }
 
@@ -588,6 +597,7 @@ public partial class RaceHUD : MonoBehaviour
             Label(new Rect(0,h*.155f,w,h*.08f),me.popup,.057f,middle,new Color(1,.95f,.6f,Mathf.Clamp01(me.popupTime*2)),true);
         if(me.finished) return;
 
+        Color hot=new Color(1,.40f,.21f);
         bool touch=usedTouch || Input.touchSupported || stickId>=0;
         if(touch)
         {
@@ -597,11 +607,15 @@ public partial class RaceHUD : MonoBehaviour
             Icon(4,new Vector2(thumb.x,h-thumb.y),u*.106f,.85f);
             Pad(0,FireCenter,FireR,ShipInput.Fire || gun.ShotFlash>.35f,!gun.Overheated);
             Pad(1,BoostCenter,BoostR,ship.Boosting || ShipInput.Boost,ship.BoostReady);
-            string boostLabel = ship.RocketActive ? "SHIELD" : !ship.BoostReady ? "CHARGE  " + ChargeTime(ship) : "BOOST";
-            Label(BoostLabelRect,boostLabel,.03f,middle,!ship.BoostReady || ship.Boosting ? Lemon : Color.white,true);
+            string boostLabel = ship.RocketActive ? "SHIELD" : ship.BoostOverheated ? "OVERHEAT" :
+                !ship.BoostReady ? "CHARGE  " + ChargeTime(ship) : "BOOST";
+            Label(BoostLabelRect,boostLabel,.03f,middle,ship.BoostOverheated ? hot :
+                !ship.BoostReady || ship.Boosting ? Lemon : Color.white,true);
             Pad(2,BrakeCenter,BrakeR,ShipInput.Brake,true);
             Label(BrakeLabelRect,"BRAKE",.029f,middle,ShipInput.Brake ? Lemon : Color.white,true);
         }
+        else if(ship.BoostOverheated)
+            Label(new Rect(w*.5f-u*.36f,h-u*.15f,u*.376f,u*.056f),"BOOST OVERHEAT",.032f,middle,hot,true);
         else if(game.countdown>-6f)
             Label(new Rect(0,h*.815f,w,u*.066f),"WASD  FLY       J  FIRE       SPACE  BOOST       SHIFT  BRAKE",.034f,middle,Color.white,true);
 
@@ -617,7 +631,7 @@ public partial class RaceHUD : MonoBehaviour
         // 横幅の狭いタブレットでも BRAKE の文字とゲージが重ならない位置に寄せる。
         float gaugeCenter = touch ? Mathf.Min(w*.5f, BrakeLabelRect.xMin-u*.325f) : w*.5f;
         Meter(gaugeCenter-u*.314f,ship.Energy/ship.maxEnergy,ship.BoostReady?"BOOST":ChargeTime(ship),
-            !ship.BoostReady || ship.Boosting ? Lemon : Frost);
+            ship.BoostOverheated ? hot : !ship.BoostReady || ship.Boosting ? Lemon : Frost);
         Meter(gaugeCenter+u*.012f,gun.GunEnergy/MainCannon.MaxGunEnergy,gun.Overheated?"HOT":"GUN",gun.Overheated?new Color(1,.37f,.19f):Lemon);
     }
     static string ChargeTime(HoverShip ship) => (Mathf.Ceil(ship.BoostRecoverySeconds*10)*.1f).ToString("0.0")+"s";

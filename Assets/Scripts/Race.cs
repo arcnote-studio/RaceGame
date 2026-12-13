@@ -90,12 +90,12 @@ public class AIPilot : MonoBehaviour
         // --- ブースト（エネルギーに余裕があるとき、ときどき） ---
         boostCooldown -= dt;
         if (boostTimer > 0f) boostTimer -= dt;
-        else if (boostCooldown <= 0f && ship.Energy > 55f && Random.value < dt * 0.6f)
+        else if (boostCooldown <= 0f && ship.BoostReady && !ship.GateActive && ship.Energy > 55f && Random.value < dt * 0.6f)
         {
             boostTimer = Random.Range(1f, 2.2f);
             boostCooldown = Random.Range(3f, 7f);
         }
-        ship.input.boost = boostTimer > 0f && ship.Energy > 5f;
+        ship.input.boost = boostTimer > 0f && ship.BoostReady && ship.Energy > 5f;
 
         // --- 射撃（前に狙える相手がいれば、短く連射） ---
         fireWait -= dt;

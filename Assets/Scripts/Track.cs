@@ -106,6 +106,7 @@ public partial class Track : MonoBehaviour
             tubes.Add(t.y > 1 ? t : t * Length); // 最初の筒だけ従来の開始位置・長さ（m）を保持
         BuildMeshes();
         BuildRepairs();
+        BuildBoostGates();
     }
 
     // ---------------- コースの形の計算 ----------------

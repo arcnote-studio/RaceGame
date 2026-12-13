@@ -393,7 +393,7 @@ public partial class RaceHUD
     static readonly string[] Tips = {
         "Drag on the left. Follow the blue arches and arrows.",
         "Steer along the wall. The camera levels out at the exit.",
-        "Tap on GO for a shielded start. Hold to spend energy.",
+        "Tap on GO for a shield. Empty boost locks until full.\nGold gates give free speed, even during cooldown.",
         "Slow down and steer hard to drift through a turn.",
         "Hold to fire. Green gates repair your hull. Zero costs 4 s.",
         "Lead at checkpoints, hit targets and finish early."
