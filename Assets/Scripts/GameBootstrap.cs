@@ -22,6 +22,7 @@ public class GameBootstrap : MonoBehaviour
     public RacePlan Plan { get; private set; }
     public bool NewRecord { get; private set; }
     public bool Paused { get; private set; }
+    public bool Interrupted { get; private set; }
     public bool ChangingScene { get; private set; }
     public SoundFx Sound { get; private set; }
     bool automatic, quickResult;
@@ -90,6 +91,7 @@ public class GameBootstrap : MonoBehaviour
             var s = go.AddComponent<HoverShip>();
             var r = new Racer { ship = s, isPlayer = i == PlayerSlot };
             s.Init(track, prog, x);
+            s.Effects = targets;
             s.usePlayerInput = r.isPlayer;
             var gun = new GameObject("Cannon" + i).AddComponent<MainCannon>();
             gun.Init(r, targets, racers);
@@ -141,7 +143,8 @@ public class GameBootstrap : MonoBehaviour
         if (pause && phase != Phase.Countdown && phase != Phase.Race) return;
         Paused = pause;
         Time.timeScale = pause ? 0 : 1;
-        AudioListener.pause = pause;
+        if (pause) Sound?.Silence();
+        else Interrupted = false;
         readyToLaunch = false;
     }
 
@@ -219,7 +222,24 @@ public class GameBootstrap : MonoBehaviour
 
     void OnApplicationFocus(bool focused)
     {
-        if (!focused) readyToLaunch = false;
+        if (!focused) Interrupt();
+    }
+
+    void OnApplicationPause(bool paused)
+    {
+        if (paused) Interrupt();
+    }
+
+    public void Interrupt()
+    {
+        readyToLaunch = false;
+        if (ChangingScene || Sound == null) return;
+        if (!Paused && (phase == Phase.Countdown || phase == Phase.Race))
+        {
+            Interrupted = true;
+            SetPaused(true);
+        }
+        else Sound.Silence();
     }
 
     // GO の少し前に離した短いタップも拾う。長押しの継続だけでは成立させない。
@@ -392,11 +412,13 @@ public class GameBootstrap : MonoBehaviour
         for (int i = 0; i < racers.Count; i++)
         {
             var a = racers[i].ship;
+            if (a.Recovering) continue;
             float want = 0f;
             for (int j = 0; j < racers.Count; j++)
             {
                 if (i == j) continue;
                 var b = racers[j].ship;
+                if (b.Recovering) continue;
                 float dp = b.Progress - a.Progress;
                 if (dp < SlipMin || dp > SlipMax) continue;
                 float lat = new Vector2(b.X - a.X, b.Y - a.Y).magnitude;
@@ -410,7 +432,7 @@ public class GameBootstrap : MonoBehaviour
         {
             var a = racers[i].ship;
             var b = racers[j].ship;
-            if (a.RocketActive || b.RocketActive) continue;
+            if (a.RocketActive || b.RocketActive || a.Recovering || b.Recovering) continue;
             float dp = b.Progress - a.Progress;
             if (Mathf.Abs(dp) > BodyLen) continue;
             Vector2 d = new Vector2(b.X - a.X, b.Y - a.Y);
@@ -466,6 +488,7 @@ public class GameBootstrap : MonoBehaviour
     {
         if (ChangingScene) return;
         ChangingScene = true;
+        Sound.Silence();
         pending = plan;
         if (Paused) SetPaused(false);
         UnityEngine.SceneManagement.SceneManager.LoadScene(0);

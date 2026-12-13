@@ -51,7 +51,7 @@ public class TargetField : MonoBehaviour
     int debrisNext;
     Transform[] flashes;
     Vector3[] flashVel;
-    float[] flashLife;
+    float[] flashLife, flashSize;
     int flashNext;
 
     public void Init(Track track)
@@ -100,6 +100,7 @@ public class TargetField : MonoBehaviour
         flashes = new Transform[6];
         flashVel = new Vector3[6];
         flashLife = new float[6];
+        flashSize = new float[6];
         var flashMaterial=RaceArt.Own(new Material(mat));
         flashMaterial.SetFloat("_Flash",1);
         for (int i = 0; i < flashes.Length; i++)
@@ -152,7 +153,7 @@ public class TargetField : MonoBehaviour
             if (flashLife[i] <= 0f) continue;
             flashLife[i] -= dt;
             float a = 1f - flashLife[i] / 0.3f;
-            flashes[i].localScale = Vector3.one * (.25f+Mathf.Sin(a*Mathf.PI)*.60f)*(1f-a);
+            flashes[i].localScale = Vector3.one * (.25f+Mathf.Sin(a*Mathf.PI)*.60f)*(1f-a)*flashSize[i];
             flashes[i].position += flashVel[i] * dt;
             if (flashLife[i] <= 0f) flashes[i].gameObject.SetActive(false);
         }
@@ -189,7 +190,7 @@ public class TargetField : MonoBehaviour
     }
 
     // 爆発の見た目。carry は破片が一瞬で後ろへ消えないよう足す速さ
-    public void Explode(Vector3 p, Vector3 carry, int pieces)
+    public void Explode(Vector3 p, Vector3 carry, int pieces, float size=1)
     {
         for (int k = 0; k < pieces; k++)
         {
@@ -207,6 +208,7 @@ public class TargetField : MonoBehaviour
         flashes[f].position = p;
         flashes[f].localScale=Vector3.one*.28f;
         flashVel[f] = carry;
+        flashSize[f] = size;
         flashLife[f] = 0.3f;
     }
 }
@@ -315,6 +317,18 @@ public class MainCannon : MonoBehaviour
         if (gunWait <= 0f) GunEnergy = Mathf.Min(MaxGunEnergy, GunEnergy + gunRegen * dt);
         if (Overheated && GunEnergy >= RestartEnergy) Overheated = false;
 
+        if (ship.Recovering)
+        {
+            bufferedShot = HasLock = false;
+            LockShip = null;
+            for (int i=0; i<Pool; i++)
+            {
+                if (bLife[i]<=0) continue;
+                bLife[i]=0;
+                bullets[i].gameObject.SetActive(false);
+            }
+            return;
+        }
         FindLock();
         bool firing = cooldown > 0;
         cooldown -= dt;
@@ -362,7 +376,7 @@ public class MainCannon : MonoBehaviour
                     if (hs.ship.TakeHit(weapon.damage))
                     {
                         ShipHits++;
-                        field.Explode(bPos[i], hs.ship.Velocity * 0.9f, 3);
+                        if (!hs.ship.Recovering) field.Explode(bPos[i], hs.ship.Velocity * 0.9f, 3);
                     }
                     bLife[i] = 0f;
                 }
@@ -385,7 +399,7 @@ public class MainCannon : MonoBehaviour
     {
         foreach (var r in racers)
         {
-            if (r == owner || r.finished || r.ship == null) continue;
+            if (r == owner || r.finished || r.ship == null || r.ship.Recovering) continue;
             Vector3 p = r.ship.transform.position;
             Vector3 a2 = a - (p - r.ship.Velocity * dt);
             Vector3 b2 = b - p;
@@ -412,7 +426,7 @@ public class MainCannon : MonoBehaviour
         }
         foreach (var r in racers)
         {
-            if (r == owner || r.finished || r.ship == null || r.ship.RocketActive) continue;
+            if (r == owner || r.finished || r.ship == null || r.ship.Recovering || r.ship.RocketActive) continue;
             Consider(r.ship.transform.position, r.ship.Velocity, r.ship, origin, dir, minDot, ref bestScore);
         }
     }

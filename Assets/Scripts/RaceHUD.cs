@@ -62,6 +62,14 @@ public partial class RaceHUD : MonoBehaviour
 
     void Update()
     {
+        if (game.Sound.PollInterruption())
+        {
+            menuHeld = false;
+            stickId = menuPointer = -1;
+            touchStick = keyStick = Vector2.zero;
+            fingerButton.Clear();
+            menuTaps.Clear();
+        }
         float dt = Time.unscaledDeltaTime;
         fps = Mathf.Lerp(fps, 1f / Mathf.Max(dt, 0.001f), 0.05f);
 
@@ -451,6 +459,54 @@ public partial class RaceHUD : MonoBehaviour
         Icon(6,pt,edge?h*.087f:straight?h*.047f:h*.061f,straight?.87f:1,angle);
     }
 
+    static readonly Color RepairMint=new(.39f,1,.66f);
+    void DrawHull(HoverShip ship,Camera cam)
+    {
+        float u=Unit;
+        float fraction=ship.Hull/ship.MaxHull;
+        bool low=fraction<=.25f;
+        Color color=low ? new Color(1,.38f,.23f) : ship.RepairFlash>0 ? RepairMint : Frost;
+        Rect panel=new Rect(.054f*u,.144f*u,.38f*u,.055f*u);
+        Fill(panel,Navy);
+        Label(new Rect(panel.x+.011f*u,panel.y,.21f*u,panel.height),
+            "HULL  "+ship.Hull.ToString("0")+"/"+ship.MaxHull.ToString("0"),.0265f,TextAnchor.MiddleLeft,color);
+        Rect line=new Rect(.257f*u,panel.y+.017f*u,.162f*u,.020f*u);
+        Fill(line,new Color(.43f,.58f,.76f,.55f));
+        line.width*=fraction;
+        Fill(line,color);
+        if (ship.RepairFlash>0)
+            Label(new Rect(0,.314f*u,Screen.width,.069f*u),"REPAIR  +"+ship.Restored.ToString("0"),.044f,TextAnchor.MiddleCenter,RepairMint,true);
+        if (fraction>=1 || cam==null || ship.Recovering) return;
+        foreach(var gate in game.track.Repairs)
+        {
+            float ahead=game.track.Wrap(gate.s-ship.Progress);
+            if (ahead<58 || ahead>430) continue;
+            var sp=cam.WorldToScreenPoint(gate.world);
+            if (sp.z<25) continue;
+            float y=Screen.height-sp.y;
+            if (y<Unit*.23f || y>Unit*.72f || sp.x<Unit*.18f || sp.x>Screen.width-Unit*.23f) continue;
+            var rect=new Rect(sp.x-.121f*u,y+.051f*u,.242f*u,.044f*u);
+            Fill(rect,Navy);
+            Label(rect,"REPAIR  "+Mathf.CeilToInt(ahead)+" m",.026f,TextAnchor.MiddleCenter,RepairMint);
+        }
+    }
+
+    void DrawRecovery(HoverShip ship)
+    {
+        float age=ship.RecoveryElapsed;
+        bool falling=age<HoverShip.FallSeconds;
+        var ink=falling ? new Color(1,.55f,.24f) : RepairMint;
+        Label(Box(.1f,.165f,.8f,.112f),falling?"HULL LOST":"REDEPLOYING",.075f*Fit,TextAnchor.MiddleCenter,ink,true);
+        var timer=Box(.362f,.787f,.276f,.087f);
+        Fill(timer,Navy);
+        float left=HoverShip.RecoveryDuration-age;
+        Label(timer,"BACK IN  "+Mathf.Max(0,left).ToString("0.0")+" s",.038f,TextAnchor.MiddleCenter,Color.white,true);
+        timer.y=timer.yMax;
+        timer.height=Unit*.008f;
+        timer.width*=Mathf.Clamp01(age/HoverShip.RecoveryDuration);
+        Fill(timer,ink);
+    }
+
     void DrawRace()
     {
         var ship=game.ship;
@@ -461,6 +517,7 @@ public partial class RaceHUD : MonoBehaviour
         var left=TextAnchor.MiddleLeft;
         var right=TextAnchor.MiddleRight;
         var middle=TextAnchor.MiddleCenter;
+        if (ship.Recovering) { DrawRecovery(ship); return; }
         if(ship.HitFlash>0)
         {
             var c=new Color(1,.07f,.025f,.58f*ship.HitFlash);
@@ -508,10 +565,11 @@ public partial class RaceHUD : MonoBehaviour
         string points=me.Score.ToString("N0")+" PTS";
         if(me.Score>0) points+="  ("+GameBootstrap.Ordinal(game.ScoreRanking().IndexOf(me)+1)+")";
         Label(new Rect(l+.184f*u,.077f*u,.57f*u,.056f*u),points,.04f*hudFit,left,Color.white,true);
+        DrawHull(ship,cam);
         if(game.lapFlash>0 && game.lastLap>0 && !me.finished)
         {
             string split=Mathf.Approximately(game.lastLap,game.bestLap)?"BEST LAP  ":"LAST LAP  ";
-            Label(new Rect(l,.14f*u,u*.55f,.05f*u),split+LapTime(game.lastLap),.032f,left,Lemon,true);
+            Label(new Rect(l,.202f*u,u*.55f,.05f*u),split+LapTime(game.lastLap),.032f,left,Lemon,true);
         }
         float r=w-.058f*u;
         Label(new Rect(r-.475f*u,.018f*u,.379f*u,.093f*u),ship.KmH.ToString("0"),.084f,right,Color.white,true);

@@ -6,7 +6,7 @@ using static AeroMesh;
 // 中心線（なめらかな曲線）に沿って「飛べる空間」が続く。位置は
 //   s = スタートから何m進んだか, x = 中心から左右のずれ, y = 中心から上下のずれ
 // で表す。飛べる空間の断面は楕円で、チューブ区間では円（筒の中）、開けた区間では横長になる。
-public class Track : MonoBehaviour
+public partial class Track : MonoBehaviour
 {
 
     // 飛べる範囲（楕円の半径）
@@ -105,6 +105,7 @@ public class Track : MonoBehaviour
         foreach (var t in Route.tunnels)
             tubes.Add(t.y > 1 ? t : t * Length); // 最初の筒だけ従来の開始位置・長さ（m）を保持
         BuildMeshes();
+        BuildRepairs();
     }
 
     // ---------------- コースの形の計算 ----------------

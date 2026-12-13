@@ -75,6 +75,33 @@ public class ChaseCamera : MonoBehaviour
         cam.fieldOfView = Mathf.Lerp(initialFov, 46f, blend);
     }
 
+    // コースを見通せる側から、落ちる機体と上から補充される機体を追う。
+    void RecoveryView(Vector3 center, Vector3 f, Vector3 r, Vector3 up)
+    {
+        camYaw=camPitch=boostAmt=0;
+        riding=false;
+        guide?.Draw(ship.Progress,false);
+        float age=ship.RecoveryElapsed;
+        bool falling=age<HoverShip.FallSeconds;
+        float blend=falling ? Mathf.SmoothStep(0,1,age/.6f) :
+            1-Mathf.SmoothStep(0,1,(age-HoverShip.FallSeconds)/HoverShip.ArrivalSeconds);
+        float wide=Mathf.InverseLerp(16f/9,4f/3,cam.aspect);
+        float dist=8.34f+3.05f*wide;
+        Vector3 chase=center-f*dist+up*(2.78f+.59f*wide);
+        Vector3 side=center-f*17+r*8+up*(falling?13:-8);
+        var pos=Vector3.Lerp(chase,side,blend);
+        if (ship.track.InTube(ship.Progress,22))
+        {
+            ship.track.Frame(ship.Progress-Vector3.Dot(center-pos,f),out var b,out var forward,out _,out _);
+            var along=Vector3.Project(pos-b,forward);
+            pos=b+along+Vector3.ClampMagnitude(pos-b-along,Track.TubeR-1);
+        }
+        var normal=Quaternion.LookRotation(center+f*32+up*.1f-pos,up);
+        var close=Quaternion.LookRotation(center-pos,up);
+        transform.SetPositionAndRotation(pos,Quaternion.Slerp(normal,close,blend));
+        cam.fieldOfView=Mathf.Lerp(67,49,blend);
+    }
+
     Vector3 initialOffset;
     Quaternion initialPose;
     float initialFov;
@@ -104,6 +131,12 @@ public class ChaseCamera : MonoBehaviour
                 guide?.Draw(ship.Progress,false);
             }
             Flyby(center,ship.ShipUp,f);
+            return;
+        }
+
+        if (ship.Recovering)
+        {
+            RecoveryView(center,f,r,u);
             return;
         }
 

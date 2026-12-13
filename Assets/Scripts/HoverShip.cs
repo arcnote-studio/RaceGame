@@ -11,7 +11,7 @@ using UnityEngine;
 // ・ブレーキは押している間かならず減速する。ブースト中は加速を優先し、離してブレーキに切り替えるとすぐに減速する。
 // ・ブレーキ＋左右いっぱいでドリフト（速く曲がれる）。
 // ・筒内では底面を内壁に固定し、左右操縦で周方向へ。出口では姿勢を水平に戻す。
-public class HoverShip : MonoBehaviour
+public partial class HoverShip : MonoBehaviour
 {
     [Header("速度 (m/s)  ※ 1 m/s = 3.6 km/h")]
     public float maxSpeed = 155f;       // 通常の最高速 ≒ 558 km/h
@@ -115,7 +115,7 @@ public class HoverShip : MonoBehaviour
         pitchRate = BasePitch * ha;
         Armor = s.armor / 100f;
         maxEnergy = s.capacity;
-        if (!controlEnabled) Energy = maxEnergy;
+        if (!controlEnabled) { Energy = maxEnergy; Hull = MaxHull; }
         model.Select(s);
         if (usePlayerInput && shield == null) shield = new LaunchShield(transform);
     }
@@ -131,11 +131,13 @@ public class HoverShip : MonoBehaviour
     // バリアで吸収した場合は、失速・振動・命中の通知を発生させない。
     public bool TakeHit(float damage)
     {
-        if (RocketActive) return false;
+        if (RocketActive || Recovering || damage <= 0 || Progress >= track.Length*GameBootstrap.Laps) return false;
         Speed = Mathf.Max(0f, Speed - HitSlow * damage / Armor);
         HitsTaken++;
         HitFlash = 1f;
         Impact = Mathf.Max(Impact, 0.25f);
+        Hull = Mathf.Max(0,Hull - Mathf.RoundToInt(damage*DamagePerPoint));
+        if (Hull <= 0) BeginRecovery();
         return true;
     }
 
@@ -215,7 +217,9 @@ public class HoverShip : MonoBehaviour
     void Update()
     {
         if (Time.timeScale == 0) return;
+        if (Recovering) { UpdateRecovery(); return; }
         float dt = Mathf.Min(Time.deltaTime, 0.05f);
+        RepairFlash = Mathf.Max(0, RepairFlash-Time.deltaTime);
 
         if (usePlayerInput)
         {
@@ -299,6 +303,7 @@ public class HoverShip : MonoBehaviour
             UpdateTransform();
             return;
         }
+        float from=Progress;
         float entry=track.RideWeight(Progress);
         Vector2 rc = RightOf(ControlRoll), uc = UpOf(ControlRoll);
         float kh = track.CurvatureH(Progress), kv = track.CurvatureV(Progress);
@@ -371,7 +376,9 @@ public class HoverShip : MonoBehaviour
                 RemoveOutward(n);
             }
         }
+        Vector2 previous = new Vector2(X,Y);
         X = pos.x; Y = pos.y;
+        CheckRepair(from,previous);
 
         float targetDrift = Drifting ? driftDir * 0.55f : 0f;
         DriftAngle = Mathf.Lerp(DriftAngle, targetDrift, 1f - Mathf.Exp(-(Drifting ? 6f : 4f) * dt));

@@ -8,6 +8,51 @@
 // ・素早いタップでも取りこぼさないよう、離した指は C# が一度読むまで残しておく。
 // ・マウスは 1000000 以上の番号で渡す（C# 側でタッチと区別する）。
 mergeInto(LibraryManager.library, {
+  // Unity が所有する Web Audio を共有。画面を離れてフレームが止まっても
+  // 「中断した」事実は次のフレームまで残す。リトライごとにリスナーを増やさない。
+  RG_AudioStatus__deps: ['$WEBAudio'],
+  RG_AudioStatus: function () {
+    var ctx = WEBAudio.audioContext;
+    if (!ctx) return 0;
+    var a = Module['raceAudio'];
+    if (!a) {
+      a = Module['raceAudio'] = { away: document.hidden, interrupted: false, active: ctx.state === 'running' };
+      function away() { a.away = true; a.interrupted = true; }
+      function back() { a.away = document.hidden; }
+      function visible() { if (document.hidden) away(); else back(); }
+      function state() {
+        if (ctx.state === 'running') a.active = true;
+        else if (a.active) a.interrupted = true;
+      }
+      // 再開はユーザーの入力イベント内でリクエストする。新しい音源は作らない。
+      function unlock() {
+        back();
+        if (!a.away && ctx.state !== 'running' && ctx.state !== 'closed')
+          ctx.resume().catch(function () {});
+      }
+      window.addEventListener('blur',away);
+      window.addEventListener('focus',back);
+      window.addEventListener('pagehide',away);
+      window.addEventListener('pageshow',back);
+      document.addEventListener('visibilitychange',visible);
+      ctx.addEventListener('statechange',state);
+      var inputs = ['pointerdown','touchend','keydown'];
+      inputs.forEach(function (key) { window.addEventListener(key,unlock,true); });
+      Module.deinitializers.push(function () {
+        window.removeEventListener('blur',away);
+        window.removeEventListener('focus',back);
+        window.removeEventListener('pagehide',away);
+        window.removeEventListener('pageshow',back);
+        document.removeEventListener('visibilitychange',visible);
+        ctx.removeEventListener('statechange',state);
+        inputs.forEach(function (key) { window.removeEventListener(key,unlock,true); });
+      });
+    }
+    var status = (a.away || document.hidden || ctx.state !== 'running' ? 1 : 0) | (a.interrupted ? 2 : 0);
+    a.interrupted = false;
+    return status;
+  },
+
   RG_InitTouch: function () {
     if (window.__rgTouch) return;
     var st = { touches: {}, byIdent: {}, serial: 0, enter: false };
@@ -80,6 +125,7 @@ mergeInto(LibraryManager.library, {
     window.addEventListener('pointercancel', mouseUp, opt);
     function clear() { st.touches = {}; st.byIdent = {}; st.enter = false; }
     window.addEventListener('blur', clear);
+    window.addEventListener('pagehide', clear);
     document.addEventListener('visibilitychange', function () { if (document.hidden) clear(); });
     // Enter キー。日本語入力がオンだと Unity に Enter が届かないことがあるため、キーの位置（code）で受け取る
     window.addEventListener('keydown', function (e) {

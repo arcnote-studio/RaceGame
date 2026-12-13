@@ -47,6 +47,11 @@ public sealed class Airframe
         jets.SetPropertyBlock(paint);
     }
 
+    public void SetEngines(bool enabled)
+    {
+        if (jets.enabled != enabled) jets.enabled = enabled;
+    }
+
     public void Drive(float speed, bool boost, bool brake)
     {
         float length = brake ? .36f : 1.42f + speed * 2.08f + (boost ? 1.78f : 0f);

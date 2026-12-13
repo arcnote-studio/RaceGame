@@ -33,6 +33,7 @@ public partial class RaceHUD
 
     void Open(Page target)
     {
+        if (page == Page.Audio) game.Sound.StopSample();
         page = target;
         cursor = 0;
         details = false;
@@ -110,7 +111,8 @@ public partial class RaceHUD
             if (back || Hit(BackRect) || enter) { Open(Page.Home); return; }
             for (int i=0;i<SoundFx.Channels.Length;i++)
                 for (int k=0;k<=4;k++)
-                    if (Hit(VolumeRect(i,k))) { game.Sound.SetLevel(i,k); game.Sound.Click(); return; }
+                    if (Hit(VolumeRect(i,k))) { game.Sound.SetLevel(i,k); return; }
+            if (Hit(RestoreAudioRect)) game.Sound.RestoreAudio();
             return;
         }
         if (game.Paused)
@@ -389,12 +391,12 @@ public partial class RaceHUD
     static readonly string[] Topics = { "FLY", "TUBES", "BOOST", "BRAKE", "FIRE", "SCORE" };
     static readonly string[] Keys = { "WASD", "A / D", "SPACE", "SHIFT", "J", "POINTS" };
     static readonly string[] Tips = {
-        "Drag on the left. Follow the cyan arrow through the gates.",
+        "Drag on the left. Follow the blue arches and arrows.",
         "Steer along the wall. The camera levels out at the exit.",
         "Tap on GO for a shielded start. Hold to spend energy.",
         "Slow down and steer hard to drift through a turn.",
-        "Hold to fire. Let the gun cool down when the gauge runs low.",
-        "Lead at gates, hit targets and finish early. Most points wins."
+        "Hold to fire. Green gates repair your hull. Zero costs 4 s.",
+        "Lead at checkpoints, hit targets and finish early."
     };
 
     void DrawGuide()
@@ -414,6 +416,8 @@ public partial class RaceHUD
         }
     }
 
+    Rect RestoreAudioRect => Box(.63f,.835f,.266f,.11f);
+
     void DrawAudio()
     {
         Fill(Box(0,0,1,1),Panel);
@@ -425,7 +429,8 @@ public partial class RaceHUD
             for(int k=0;k<=4;k++)
                 Button(VolumeRect(i,k),k==0?"OFF":(25*k)+"%",game.Sound.Level(i)==k,.032f);
         }
-        Text(Box(.097f,.845f,.794f,.074f),"Settings are saved on this device.",.035f,Frost);
+        Button(RestoreAudioRect,"RESTORE AUDIO",false,.034f);
+        Text(Box(.097f,.84f,.514f,.091f),game.Sound.SampleMessage,.03f,Frost);
     }
 
     void DrawPause()
@@ -442,7 +447,8 @@ public partial class RaceHUD
             return;
         }
         Text(head,"PAUSED",.075f,Color.white,true,TextAnchor.MiddleCenter);
-        Text(sub,game.Plan.Name+"    /    "+game.track.Route.name,.039f,Frost,true,TextAnchor.MiddleCenter);
+        Text(sub,game.Interrupted || game.Sound.Blocked ? "Tap RESUME to restore sound and flight" :
+            game.Plan.Name+"    /    "+game.track.Route.name,.038f,Frost,true,TextAnchor.MiddleCenter);
         Button(PauseItem(0),"RESUME",true);
         Button(PauseItem(1),"AUDIO");
         Button(PauseItem(2),"RESTART RACE");

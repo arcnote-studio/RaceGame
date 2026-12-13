@@ -1,0 +1,76 @@
+using UnityEngine;
+using static AeroMesh;
+
+public partial class Track
+{
+    public const float RepairRadius = 20;
+    public readonly struct Repair
+    {
+        public readonly float s;
+        public readonly Vector2 offset;
+        public readonly Vector3 world;
+        public Repair(Track track,float fraction,float x,float y)
+        {
+            s = track.Length * fraction;
+            offset = new Vector2(x,y);
+            world = track.Point(s,x,y);
+        }
+    }
+    public Repair[] Repairs { get; private set; }
+
+    void BuildRepairs()
+    {
+        // 筒を出てからコース取りを変えられる区間に置く。最終ゲートはフィニッシュの約500～700m手前。
+        Repairs = new[] {
+            new Repair(this,CourseId==2?.234f:.28f,-25,11),
+            new Repair(this,CourseId==2?.478f:.60f,31,-14),
+            new Repair(this,.934f,-8,-5)
+        };
+        foreach (var gate in Repairs)
+        {
+            Frame(gate.s,out _,out var f,out _,out var u);
+            var hoop = new AeroMesh { origin=gate.world, rotation=Quaternion.LookRotation(f,u) };
+            var mint=new Color32(48,255,135,255);
+            var dark=new Color32(7,62,65,180);
+            float r = RepairRadius;
+            hoop.Loft(dark,56,R(1,r),R(-1,r),R(-1,r+2.25f),R(1,r+2.25f),R(1,r));
+            hoop.Loft(mint,56,R(.85f,r-.1f),R(-1.22f,r-.1f),R(-1.22f,r+1.22f));
+            for(int k=0;k<8;k++)
+            {
+                float a=k*45;
+                hoop.Arc(Ivory,7,a-18,a+18,R(-1.12f,r+1.32f),R(-1.12f,r+2.2f),R(-.5f,r+2.8f),R(1,r+2.6f));
+                hoop.Arc(mint,3,a-3,a+3,R(-1.23f,r+1),R(-1.23f,r+3.7f),R(1,r+3.7f));
+            }
+            // 立体の発光十字をゲート上部に載せ、中央の通過空間を空ける。
+            hoop.origin+=u*(r+9);
+            hoop.Loft(dark,12,R(-.8f,0),R(-.8f,8.25f),R(.9f,8.25f),R(.9f,0));
+            hoop.Loft(mint,24,R(-1,7.45f),R(-1,7.96f));
+            for(int i=0;i<2;i++)
+            {
+                hoop.rotation=Quaternion.LookRotation(f,u)*Quaternion.Euler(0,0,90*i);
+                float z=-1.63f-.02f*i;
+                var a=new Vector3(-5.58f,-1.7f,z); var b=new Vector3(5.58f,-1.7f,z);
+                var c=new Vector3(5.58f,1.7f,z); var d=new Vector3(-5.58f,1.7f,z);
+                hoop.Face(mint,a,b,c,d);
+                hoop.Face(mint,a,d,d+Vector3.forward,a+Vector3.forward);
+                hoop.Face(mint,b,c,c+Vector3.forward,b+Vector3.forward);
+            }
+            hoop.Attach("Repair gate",transform);
+        }
+    }
+
+    // 開口面をまたいだフレームだけ、前後の位置を補間する。通過権は機体同士で取り合わない。
+    public bool CrossedRepair(float from,float to,Vector2 previous,Vector2 current)
+    {
+        if (to<=from || Repairs==null || from<0) return false;
+        float lapStart = Mathf.Floor(from/Length)*Length;
+        foreach (var gate in Repairs)
+        {
+            float plane = lapStart + gate.s;
+            if (plane<=from || plane>to) continue;
+            Vector2 delta = Vector2.Lerp(previous,current,(plane-from)/(to-from))-gate.offset;
+            if (delta.sqrMagnitude <= RepairRadius*RepairRadius) return true;
+        }
+        return false;
+    }
+}

@@ -26,6 +26,85 @@ public class SoundFx : MonoBehaviour
     float AmbienceGain => .85f * level[3] / 4;
     public int Level(int channel) => level[channel];
 
+    // リスナー全体の Pause とブラウザ側の再開を二重に使わない。
+    // 長い音の位置はゲーム内の時計から復元し、短い効果音は持ち越さない。
+#if UNITY_WEBGL && !UNITY_EDITOR
+    [System.Runtime.InteropServices.DllImport("__Internal")] static extern int RG_AudioStatus();
+#endif
+    public bool Blocked { get; private set; }
+    bool loopsPlaying;
+    float musicEpoch, sampleUntil;
+    string message;
+    public string SampleMessage => Blocked ? "Tap RESTORE AUDIO to reconnect." :
+        Time.unscaledTime < sampleUntil ? message : "Tap a level to hear a sample. Levels are saved.";
+
+    public bool PollInterruption()
+    {
+#if UNITY_WEBGL && !UNITY_EDITOR
+        int state = RG_AudioStatus();
+        bool stopped = (state & 2) != 0;
+        Blocked = (state & 1) != 0;
+        if (stopped) game.Interrupt();
+        return stopped;
+#else
+        return false;
+#endif
+    }
+
+    public void Silence()
+    {
+        loopsPlaying = false;
+        engine.Stop(); wind.Stop(); boost.Stop(); skid.Stop();
+        music.Stop(); radio.Stop(); oneShot.Stop(); gunSrc.Stop();
+        StopSample();
+        duckUntil = 0;
+    }
+
+    void ResumeLoops()
+    {
+        if (loopsPlaying) return;
+        loopsPlaying = true;
+        engine.Play(); wind.Play(); boost.Play(); skid.Play();
+        if (music.clip == null) return;
+        float at = Mathf.Max(0,Time.time-musicEpoch);
+        if (!music.loop && at >= music.clip.length) return;
+        music.time = Mathf.Repeat(at,music.clip.length);
+        music.Play();
+    }
+
+    public void StopSample()
+    {
+        menu.Stop();
+        menu.clip = null;
+        sampleUntil = 0;
+    }
+
+    public void RestoreAudio()
+    {
+        Silence();
+        int channel = System.Array.FindIndex(level, value => value > 0);
+        if (channel >= 0) Sample(channel);
+        else
+        {
+            sampleUntil = Time.unscaledTime+3;
+            message = "All channels are off. Choose a level.";
+        }
+    }
+
+    void Sample(int channel)
+    {
+        StopSample();
+        int value = level[channel];
+        message = Channels[channel] + (value == 0 ? "   OFF" : "   "+(25*value)+"%");
+        sampleUntil = Time.unscaledTime+1.8f;
+        if (value == 0 || Blocked) return;
+        menu.clip = channel==0 ? updraft : channel==1 ? signals[0] : channel==2 ? Shot : engine.clip;
+        menu.pitch = channel==3 ? 1.12f : 1;
+        menu.volume = channel==0 ? MusicGain*.54f : channel==1 ? VoiceGain :
+            channel==2 ? FxGain*.59f : AmbienceGain*.36f;
+        menu.Play();
+    }
+
     public void SetLevel(int channel, int steps)
     {
         level[channel] = Mathf.Clamp(steps, 0, 4);
@@ -35,23 +114,31 @@ public class SoundFx : MonoBehaviour
         radio.volume = VoiceGain;
         oneShot.volume = gunSrc.volume = FxGain;
         if (level[3] == 0) engine.volume = wind.volume = skid.volume = boost.volume = 0;
+        Sample(channel);
     }
 
     public void Click(bool accept = false)
     {
-        if (FxGain > 0) menu.PlayOneShot(accept ? confirm : select, FxGain * .32f);
+        StopSample();
+        if (Blocked || FxGain <= 0) return;
+        menu.pitch = 1;
+        menu.volume = FxGain*.32f;
+        menu.clip = accept ? confirm : select;
+        menu.Play();
     }
     static AudioClip Read(string cue) => Resources.Load<AudioClip>("RaceAudio/" + cue);
 
     void Call(AudioClip clip)
     {
+        if (VoiceGain <= 0) return;
         radio.clip = clip;
         radio.Play();
         duckUntil = Time.time + clip.length;
     }
     bool wasBoosting;
     AudioSource gunSrc;
-    AudioClip shotClip, targetHitClip, explodeClip, overheatClip, dryClip;
+    AudioClip snap, pulse, surge, targetHitClip, explodeClip, overheatClip, dryClip;
+    AudioClip Shot => game.cannon.weapon.damage < 1.2f ? snap : game.cannon.weapon.damage < 2 ? pulse : surge;
     int lastShots, lastTargetHits, lastDestroyed, lastOverheat, lastDry;
 
     public void Init(GameBootstrap g)
@@ -89,7 +176,9 @@ public class SoundFx : MonoBehaviour
         driftBoostClip = MakeWhoosh(0.35f, 0.6f);
         gunSrc = gameObject.AddComponent<AudioSource>();
         gunSrc.playOnAwake = false;
-        shotClip = MakeShot();
+        snap = MakeShot(0);
+        pulse = MakeShot(1);
+        surge = MakeShot(2);
         targetHitClip = MakeBeep(1800f, 0.05f);
         explodeClip = MakeExplosion();
         overheatClip = MakeAlarm();
@@ -99,7 +188,7 @@ public class SoundFx : MonoBehaviour
     }
 
     AudioClip shipHitClip, cpClip;
-    int lastShipHits, lastTaken, lastCp;
+    int lastShipHits, lastTaken, lastCp, lastRepairs, lastLosses, lastRestarts;
     bool finishPlayed;
 
     void UpdateWeapons()
@@ -111,8 +200,8 @@ public class SoundFx : MonoBehaviour
             if (gun.ShotsFired != lastShots)
             {
                 lastShots = gun.ShotsFired;
-                gunSrc.pitch = Random.Range(.97f, 1.03f) * Mathf.Lerp(1.12f, .71f, (gun.weapon.damage - .8f) / 2.2f);
-                gunSrc.PlayOneShot(shotClip, 0.35f);
+                gunSrc.pitch = 1 + .025f*Mathf.Sin(lastShots * 2.4f);
+                if (FxGain > 0) gunSrc.PlayOneShot(Shot, .59f);
             }
             if (gun.OverheatCount != lastOverheat) { lastOverheat = gun.OverheatCount; oneShot.PlayOneShot(overheatClip, 0.5f); }
             if (gun.DryFires != lastDry) { lastDry = gun.DryFires; oneShot.PlayOneShot(dryClip, 0.3f); }
@@ -137,23 +226,33 @@ public class SoundFx : MonoBehaviour
         }
     }
 
-    // 射撃音: 高い音から急に下がる「ピュン」
-    static AudioClip MakeShot()
+    // アーケード用の発射音。低いパルスに短い金属的な立ち上がりと空気の余韻を重ねる。
+    // 連射の速い機体ほど短くし、音程が長く滑る波形を使わない。
+    static AudioClip MakeShot(int weight)
     {
-        int n = (int)(Rate * 0.12f);
+        int n = (int)(Rate*(.113f+.047f*weight));
         var d = new float[n];
-        var rnd = new System.Random(13);
-        float ph = 0f;
-        for (int i = 0; i < n; i++)
+        var rnd = new System.Random(730+weight);
+        float low=0, mid=0, last=0;
+        float root = 158f-29f*weight;
+        const float tau = 2*Mathf.PI;
+        for (int i=0;i<n;i++)
         {
-            float t = i / (float)Rate;
-            float f = Mathf.Lerp(1800f, 300f, t / 0.12f);
-            ph += 2f * Mathf.PI * f / Rate;
-            float sq = Mathf.Sign(Mathf.Sin(ph)) * 0.35f + Mathf.Sin(ph) * 0.4f;
-            float noise = ((float)rnd.NextDouble() * 2f - 1f) * 0.25f * Mathf.Exp(-t * 60f);
-            d[i] = (sq + noise) * Mathf.Exp(-t * 28f);
+            float t=i/(float)Rate;
+            float noise=(float)rnd.NextDouble()*2-1;
+            low += (noise-low)*.081f;
+            mid += (noise-mid)*.52f;
+            float env=Mathf.Exp(-t*(42-8*weight));
+            float phase=tau*(root*t+1.68f*(1-Mathf.Exp(-121*t)));
+            float body=Mathf.Sin(phase)+.43f*Mathf.Sin(2*phase+.13f)+.19f*Mathf.Sin(3*phase);
+            float ring=Mathf.Sin(phase*3.41f+1.65f*Mathf.Sin(phase*1.97f)*Mathf.Exp(-t*96));
+            float strike=(noise-last)*Mathf.Exp(-210*t)+1.11f*(mid-low)*Mathf.Exp(-t*78);
+            float tail=(mid-low)*.45f*env+low*.65f*Mathf.Exp(-t*28);
+            float mix=body*.89f*env+ring*.57f*Mathf.Exp(-t*69)+strike*.87f+tail;
+            d[i]=Mathf.Clamp01(i/8f)*Mathf.Clamp01((n-i)/340f)*mix/(.83f+Mathf.Abs(mix));
+            last=noise;
         }
-        return Clip("Shot", d);
+        return Clip("Arc pulse "+weight,d);
     }
 
     // 爆発: 低いドーンと長めのノイズ
@@ -169,7 +268,8 @@ public class SoundFx : MonoBehaviour
             float x = (float)rnd.NextDouble() * 2f - 1f;
             y += (x - y) * Mathf.Lerp(0.5f, 0.03f, Mathf.Clamp01(t * 2f));
             float boom = Mathf.Sin(2f * Mathf.PI * (70f - t * 40f) * t) * Mathf.Exp(-t * 5f);
-            d[i] = (y * 2.2f * Mathf.Exp(-t * 3.5f) + boom * 0.8f);
+            float mix = y*1.54f*Mathf.Exp(-t*4.5f)+boom*.81f;
+            d[i] = .94f*mix/(1f+.70f*Mathf.Abs(mix));
         }
         return Clip("Explosion", d);
     }
@@ -195,7 +295,6 @@ public class SoundFx : MonoBehaviour
         a.loop = true;
         a.volume = vol;
         a.playOnAwake = false;
-        a.Play();
         return a;
     }
 
@@ -214,6 +313,7 @@ public class SoundFx : MonoBehaviour
             music.clip = updraft;
             music.loop = true;
             music.volume = 0;
+            musicEpoch = Time.time;
             music.Play();
         }
         if (game.player.finished)
@@ -224,6 +324,7 @@ public class SoundFx : MonoBehaviour
             music.Stop();
             music.loop = false;
             music.clip = afterglow;
+            musicEpoch = Time.time;
             music.volume = MusicGain * .48f;
             music.Play();
         }
@@ -237,7 +338,10 @@ public class SoundFx : MonoBehaviour
 
     void Update()
     {
-        if (game == null || game.ship == null || game.Paused) return;
+        if (game == null || game.ship == null || game.ChangingScene || Blocked) return;
+        if (sampleUntil > 0 && Time.unscaledTime >= sampleUntil) StopSample();
+        if (game.Paused || game.phase == GameBootstrap.Phase.Select) return;
+        ResumeLoops();
         var ship = game.ship;
         float dt = Time.deltaTime;
         float sn = Mathf.Clamp01(ship.Speed / ship.maxSpeed);
@@ -245,12 +349,13 @@ public class SoundFx : MonoBehaviour
 
         Announce();
         bool speaking = Time.time < duckUntil;
-        float bed = AmbienceGain * (finishPlayed ? .17f : speaking ? .43f : 1);
+        float bed = AmbienceGain * .78f * (finishPlayed ? .17f : speaking ? .43f : 1);
         radio.volume = VoiceGain;
         float mix = finishPlayed ? 1 : .54f;
         music.volume = Mathf.MoveTowards(music.volume, MusicGain * mix * (speaking ? .48f : 1), dt*1.3f);
         oneShot.volume = gunSrc.volume = FxGain * (finishPlayed ? .08f : speaking ? .56f : 1);
 
+        if (ship.Recovering) bed *= .11f;
         // エンジン: 待機中も小さく鳴り、速いほど高く・大きく
         engine.pitch = Mathf.Lerp(engine.pitch, 0.55f + sn * 0.85f + boostN * 0.35f, 1f - Mathf.Exp(-6f * dt));
         engine.volume = bed * (0.18f + sn * 0.17f);
@@ -263,6 +368,24 @@ public class SoundFx : MonoBehaviour
         skid.pitch = 0.8f + sn * 0.4f;
 
         if (finishPlayed) return;
+        if (ship.Losses != lastLosses)
+        {
+            lastLosses = ship.Losses;
+            lastTaken = ship.HitsTaken;
+            gunSrc.Stop();
+            oneShot.PlayOneShot(explodeClip,.81f);
+        }
+        if (ship.Recovering) { wasBoosting=false; return; }
+        if (ship.Restarts != lastRestarts)
+        {
+            lastRestarts=ship.Restarts;
+            oneShot.PlayOneShot(boostStartClip,.52f);
+        }
+        if (ship.Repairs != lastRepairs)
+        {
+            lastRepairs=ship.Repairs;
+            oneShot.PlayOneShot(lapClip,.35f);
+        }
         if (ship.Boosting && !wasBoosting) oneShot.PlayOneShot(boostStartClip, 0.6f);
         wasBoosting = ship.Boosting;
 
@@ -284,6 +407,11 @@ public class SoundFx : MonoBehaviour
 
     static AudioClip Clip(string name, float[] data)
     {
+        // Web Audio の加算時にも余裕を残す。小さい波形の音量は上げない。
+        float peak=0;
+        foreach (var v in data) peak=Mathf.Max(peak,Mathf.Abs(v));
+        if (peak>.91f)
+            for (int i=0;i<data.Length;i++) data[i] *= .91f/peak;
         var c = AudioClip.Create(name, data.Length, 1, Rate, false);
         c.SetData(data, 0);
         return RaceArt.Own(c);

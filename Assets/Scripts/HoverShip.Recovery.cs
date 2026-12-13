@@ -1,0 +1,103 @@
+using UnityEngine;
+
+// 機体が落下してもレース参加者は交換しない。得点・周回と進行距離はそのまま。
+public partial class HoverShip
+{
+    public const float FallSeconds = 2f, ArrivalSeconds = 2f;
+    public const float RecoveryDuration = FallSeconds + ArrivalSeconds;
+    public const float RepairFraction = .20f;
+    const float DamagePerPoint = 7f;
+    public float MaxHull => spec != null ? spec.armor : 100;
+    public float Hull { get; private set; } = 100;
+    public bool Recovering { get; private set; }
+    public float RecoveryElapsed => Recovering ? Mathf.Max(Time.time-downAt,0) : 0;
+    public float RepairFlash { get; private set; }
+    public int Repairs { get; private set; }
+    public int Losses { get; private set; }
+    public int Restarts { get; private set; }
+    public float Restored { get; private set; }
+    public TargetField Effects { private get; set; }
+
+    float downAt, returnY;
+    int nextBurst;
+    Vector3 lostPosition;
+    Quaternion lostRotation;
+
+    void CheckRepair(float from, Vector2 pos)
+    {
+        if (Hull >= MaxHull || !track.CrossedRepair(from, Progress, pos, new Vector2(X,Y))) return;
+        Restored = Mathf.Min(MaxHull-Hull, Mathf.Round(MaxHull*RepairFraction));
+        Hull += Restored;
+        Repairs++;
+        RepairFlash = 1.15f;
+    }
+
+    void BeginRecovery()
+    {
+        downAt = Time.time;
+        Recovering = true;
+        Losses++;
+        nextBurst = 0;
+        lostPosition = transform.position;
+        lostRotation = transform.rotation;
+        // 筒の中なら底面、吸着区間ならそこから自然に底面へ達する高さ。
+        returnY = -track.RideWeight(Progress)*(Track.TubeR-rideGap);
+        input = default;
+        Speed = slip = Yaw = Pitch = ControlRoll = entryAngle = 0;
+        DriftAngle = SteerVisual = pitchVisual = driftTime = boostTapLeft = 0;
+        CurveYawRate = CurvePitchRate = 0;
+        queuedBoost = Drifting = Braking = Boosting = OnWall = false;
+        HitFlash = Impact = RepairFlash = 0;
+        model.SetEngines(false);
+        UpdateRecovery();
+    }
+
+    void UpdateRecovery()
+    {
+        float age = RecoveryElapsed;
+        if (age >= RecoveryDuration)
+        {
+            // 再加速分が追加のロスにならないよう、通常飛行の速度で引き渡す。
+            Recovering = false;
+            Restarts++;
+            model.SetEngines(true);
+            Hull = MaxHull;
+            Speed = maxSpeed * speedMul;
+            OnWall = track.InTube(Progress);
+            X = 0; Y = returnY;
+            regenWait = 0;
+            UpdateTransform();
+            return;
+        }
+
+        track.Frame(Progress,out var center,out var f,out var right,out var up);
+        var pose = Quaternion.LookRotation(f,up);
+        MoveDir = f;
+        ShipUp = up;
+        bool tube = track.InTube(Progress,12);
+        if (age < FallSeconds)
+        {
+            float t = age / FallSeconds;
+            // 筒の底面では一度弾かれてから落ちる。天井にいた場合も落下方向は下。
+            float lift = tube ? 22f : 5f;
+            float fall = tube ? Mathf.Max(3f, Vector3.Dot(lostPosition-center,up)+Track.TubeR-4f) : 85;
+            Vector3 p = lostPosition + up*(lift*4*t*(1-t) - fall*t*t) + right*(2*t);
+            if (tube) p = center + Vector3.ClampMagnitude(p-center,Track.TubeR-2.6f);
+            transform.SetPositionAndRotation(p, lostRotation * Quaternion.Euler(70*t,28*t,-330*t*t));
+            if (age >= nextBurst*.26f && nextBurst<8)
+            {
+                Vector3 flare = p + transform.right*((nextBurst%2==0?1:-1)*1.45f);
+                Effects?.Explode(flare, up*(-12*t), nextBurst==0 ? 28 : 10, nextBurst==0 ? 1.45f : .84f);
+                nextBurst++;
+            }
+            return;
+        }
+        model.SetEngines(true);
+        float arrival=(age-FallSeconds)/ArrivalSeconds;
+        float high=tube?Track.TubeR-6:73;
+        float height = Mathf.SmoothStep(high,returnY,arrival);
+        transform.SetPositionAndRotation(center+up*height,pose*Quaternion.Euler(9*(1-arrival),0,0));
+        model.Drive(arrival,false,false);
+        X=0; Y=returnY;
+    }
+}

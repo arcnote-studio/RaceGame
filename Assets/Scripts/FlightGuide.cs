@@ -1,14 +1,18 @@
 using System.Collections.Generic;
 using UnityEngine;
+using static AeroMesh;
 
 // 誘導灯に合わせて空中標識を配置する。全周分を一度だけ組み、前方の標識だけを点灯する。
 public sealed class FlightGuide
 {
     readonly MeshRenderer renderer;
     readonly Material material;
+    readonly List<(float s, MeshRenderer pair)> arches = new();
+    readonly Track course;
 
     public FlightGuide(Track track)
     {
+        course = track;
         var mesh = RaceArt.Own(new Mesh { name = "Course signals" });
         var vertices = new List<Vector3>();
         var uv = new List<Vector2>();
@@ -30,6 +34,47 @@ public sealed class FlightGuide
             for (int k = 0; k < 4; k++) stations.Add(new Vector2(s, turn ? 1 : 0));
             indices.Add(j); indices.Add(j+1); indices.Add(j+2);
             indices.Add(j); indices.Add(j+2); indices.Add(j+3);
+        }
+
+        // 進路の上端と下端を同じ断面に置き、縦のカーブも奥行きで読めるようにする。
+        // 壁や得点ゲートではないので、どこを通過しても当たり判定はない。
+        const float spacing = 164;
+        float lastPitch = float.NegativeInfinity;
+        for (float s=spacing*.86f; s<track.Length-72; s+=spacing)
+        {
+            if (track.InTube(s,82)) continue;
+            float cp=track.Length/GameBootstrap.CpPerLap;
+            if (Mathf.Abs(s-Mathf.Round(s/cp)*cp)<58) continue;
+            track.Frame(s,out var p,out var f,out var right,out var up);
+            var bounds=track.Bounds2D(s);
+            float w=bounds.x*.87f, h=bounds.y*.86f;
+            var pair=new AeroMesh { origin=p, rotation=Quaternion.LookRotation(f,up) };
+            for(int side=-1;side<=1;side+=2)
+            {
+                float mid=side*90;
+                float span=49;
+                pair.Arc(Navy,28,mid-span,mid+span,S(1.5f,w,h),S(-1.4f,w,h),
+                    S(-1.4f,w+3.9f,h+3.9f),S(1.5f,w+3.9f,h+3.9f));
+                pair.Arc(Aqua,28,mid-span+.6f,mid+span-.6f,S(1,w-.15f,h-.15f),
+                    S(-1.52f,w-.15f,h-.15f),S(-1.52f,w+1.41f,h+1.41f));
+                for(int i=-2;i<=2;i++)
+                {
+                    float a=mid+i*21;
+                    pair.Arc(Ivory,6,a-7,a+7,S(-1.5f,w+2.36f,h+2.36f),S(-1.5f,w+3.84f,h+3.84f),S(1,w+4,h+4));
+                    pair.Arc(i==0?White:Aqua,2,a-1.2f,a+1.2f,S(-1.6f,w+2,h+2),S(-1.6f,w+5,h+5));
+                }
+            }
+            arches.Add((s,pair.Attach("Altitude markers",track.transform)));
+
+            track.Frame(s-65,out _,out var before,out _,out _);
+            track.Frame(s+145,out _,out var after,out _,out _);
+            float pitch=Vector3.Dot(after-before,up);
+            if (Mathf.Abs(pitch)<.048f || s-lastPitch<260) continue;
+            lastPitch=s;
+            float sign=Mathf.Sign(pitch);
+            float size=Mathf.Min(14,h*.20f);
+            Vector3 spot=p-up*sign*(h-size-5);
+            Sign(s,spot,up*size,-right*(size*.42f),true,pitch<0);
         }
 
         float lastTurnSign = float.NegativeInfinity;
@@ -74,6 +119,13 @@ public sealed class FlightGuide
 
     public void Draw(float progress, bool visible)
     {
+        // 近くの数組だけ描く。反対側のコースにあるアーチが進路に重ならない。
+        foreach (var arc in arches)
+        {
+            float ahead=course.Wrap(arc.s-progress);
+            bool show=visible && (ahead<720 || ahead>course.Length-18);
+            if (arc.pair.enabled!=show) arc.pair.enabled=show;
+        }
         renderer.enabled = visible;
         if (visible) material.SetFloat("_Progress", progress);
     }
