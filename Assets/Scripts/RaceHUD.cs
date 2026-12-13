@@ -520,7 +520,18 @@ public partial class RaceHUD : MonoBehaviour
         foreach(var gate in gates)
         {
             float ahead=game.track.Wrap(gate.s-ship.Progress);
-            if (ahead<58 || ahead>430) continue;
+            if (ahead<45 || ahead>720) continue;
+            // 壁の反対側は画角の外に隠れる。操縦軸での最短方向を案内する。
+            if(ship.OnWall && game.track.InTube(gate.s))
+            {
+                float turn=Mathf.DeltaAngle(ship.ControlRoll*Mathf.Rad2Deg,gate.RollDegrees);
+                string cue=Mathf.Abs(turn)<23 ? "BOOST" : turn>0 ? "ROLL RIGHT" : "ROLL LEFT";
+                var strip=new Rect((Screen.width-.39f*u)*.5f,.218f*u,.39f*u,.05f*u);
+                Fill(strip,Navy);
+                Label(strip,cue+"  "+Mathf.CeilToInt(ahead)+" m",.027f,TextAnchor.MiddleCenter,color,true);
+                continue;
+            }
+            if (ahead>430) continue;
             var sp=cam.WorldToScreenPoint(gate.world);
             if (sp.z<25) continue;
             float y=Screen.height-sp.y;

@@ -113,8 +113,9 @@ public partial class RaceHUD
             for (int i=0;i<SoundFx.Channels.Length;i++)
                 for (int k=0;k<=4;k++)
                     if (Hit(VolumeRect(i,k))) { game.Sound.SetLevel(i,k); return; }
-            if (Hit(LockTestRect)) game.Sound.PreviewLock();
-            else if (Hit(RestoreAudioRect)) game.Sound.RestoreAudio();
+            for(int i=0;i<SoundFx.Samples.Length;i++)
+                if(Hit(SampleRect(i))) { game.Sound.PreviewEffect(i); return; }
+            if (Hit(RestoreAudioRect)) game.Sound.RestoreAudio();
             return;
         }
         if (game.Paused)
@@ -442,14 +443,15 @@ public partial class RaceHUD
         }
     }
 
-    Rect LockTestRect => Box(.575f,.042f,.228f,.101f);
+    Rect SampleRect(int i) => Box(.256f+.136f*i,.042f,i==3?.146f:.125f,.101f);
     Rect RestoreAudioRect => Box(.63f,.835f,.266f,.11f);
 
     void DrawAudio()
     {
         Fill(Box(0,0,1,1),Panel);
         Text(Box(.067f,.04f,.47f,.1f),"AUDIO",.066f,Color.white,true);
-        Button(LockTestRect,"LOCK TEST",false,.032f);
+        for(int i=0;i<SoundFx.Samples.Length;i++)
+            Button(SampleRect(i),SoundFx.Samples[i],false,.028f);
         Button(BackRect,"BACK");
         for(int i=0;i<SoundFx.Channels.Length;i++)
         {

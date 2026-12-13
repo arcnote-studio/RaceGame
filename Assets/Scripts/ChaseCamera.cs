@@ -143,14 +143,16 @@ public class ChaseCamera : MonoBehaviour
         float follow=1-Mathf.Exp(-7*dt);
         camYaw=Mathf.Lerp(camYaw,ship.Yaw*(ship.OnWall?.28f:.66f),follow);
         camPitch=Mathf.Lerp(camPitch,ship.Pitch,follow);
-        boostAmt=Mathf.Lerp(boostAmt,ship.Boosting?1:0,1-Mathf.Exp(-4*dt));
+        boostAmt=Mathf.Lerp(boostAmt,ship.Boosting?1:0,1-Mathf.Exp(-(ship.Boosting?7:4)*dt));
+        // 点火の一拍だけカメラが機体に置いていかれ、その後通常の加速視点へ追いつく。
+        float surge=ship.ThrustPulse;
         float sn=Mathf.Clamp01(ship.Speed/ship.maxSpeed);
         Vector3 up=ship.ShipUp;
         Vector3 dir=ship.DirFromAngles(ship.Progress,camYaw,camPitch*.64f);
         // 4:3 に近いほど機体と左右の操作ボタンの間が狭くなる。照準を保ちつつ後ろへ引く。
         float narrow=Mathf.InverseLerp(16f/9,4f/3,cam.aspect);
-        float distance=8.24f+.1f*sn+boostAmt*.78f+3.05f*narrow;
-        Vector3 pos=center-dir*distance+up*(2.78f+.34f*boostAmt+.59f*narrow);
+        float distance=8.24f+.1f*sn+boostAmt*.78f+3.05f*narrow+surge*1.74f;
+        Vector3 pos=center-dir*distance+up*(2.78f+.34f*boostAmt+.59f*narrow+.48f*surge);
         Vector3 look=center+dir*32+up*.10f;
 
         float shake=boostAmt*.04f+ship.Impact*.36f;
@@ -165,7 +167,7 @@ public class ChaseCamera : MonoBehaviour
             pos=b+along+Vector3.ClampMagnitude(span-along,Track.TubeR-.56f);
         }
         transform.SetPositionAndRotation(pos,Quaternion.LookRotation(look-pos,up));
-        cam.fieldOfView=60+sn*7+boostAmt*10;
+        cam.fieldOfView=60+sn*7+boostAmt*10+surge*9.5f;
         guide ??= new FlightGuide(track);
         guide.Draw(ship.Progress,true);
     }

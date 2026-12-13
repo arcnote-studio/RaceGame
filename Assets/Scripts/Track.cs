@@ -106,20 +106,27 @@ public partial class Track : MonoBehaviour
     public static readonly Course[] Courses =
     {
         new("SKYLINE", "Wide turns above the clouds", ControlPoints,
-            new[]{.033f,.218f,.356f,.637f,.919f}, new Vector2(450f,1050f) * HScale, new Vector2(.42f,.52f), new Vector2(.76f,.84f)),
+            new[]{.033f,.218f,.259f,.356f,.637f,.708f,.919f}, new Vector2(450f,1050f) * HScale, new Vector2(.42f,.52f), new Vector2(.76f,.84f)),
         new("SUNSPIRE", "Steep climbs and long dives", Sunspire,
-            new[]{.045f,.244f,.452f,.678f,.922f}, new Vector2(.114f,.184f), new Vector2(.316f,.396f), new Vector2(.734f,.855f)),
+            new[]{.045f,.079f,.244f,.452f,.558f,.678f,.922f}, new Vector2(.114f,.184f), new Vector2(.316f,.396f), new Vector2(.734f,.855f)),
         new("POLAR ARC", "Switchbacks and four tubes", PolarArc,
-            new[]{.042f,.239f,.473f,.698f,.936f}, new Vector2(.093f,.177f), new Vector2(.315f,.405f),
+            new[]{.042f,.239f,.473f,.51f,.698f,.936f,.969f}, new Vector2(.093f,.177f), new Vector2(.315f,.405f),
             new Vector2(.55f,.643f), new Vector2(.767f,.878f)),
         new("NEON BAY", "Skybridges and neon towers", NeonBay,
-            new[]{.044f,.251f,.414f,.578f,.855f}, new Vector2(.159f,.217f), new Vector2(.659f,.724f)),
-        new("JADE RIFT", "River gorge and mountain tunnels", JadeRift,
-            new[]{.041f,.235f,.432f,.625f,.918f}, new Vector2(.113f,.185f), new Vector2(.336f,.399f),
+            new[]{.044f,.106f,.251f,.414f,.578f,.777f,.855f}, new Vector2(.159f,.217f), new Vector2(.659f,.724f)),
+        new("JADE RIFT", "Dive through a waterfall", JadeRift,
+            new[]{.041f,.235f,.293f,.432f,.625f,.695f,.918f}, new Vector2(.113f,.185f), new Vector2(.336f,.399f),
             new Vector2(.778f,.845f))
     };
     public int CourseId { get; private set; }
     public Course Route => Courses[CourseId];
+    // 峡谷の一番手前の坑口。水の幕は風景で、飛行範囲を狭めない。
+    public float FallStation => tubes[0].x-40f;
+    public float DistancePastFalls(float s)
+    {
+        if(CourseId!=JadeRiftId) return float.NegativeInfinity;
+        return Wrap(s)-FallStation;
+    }
 
     public void Build(int course = 0)
     {

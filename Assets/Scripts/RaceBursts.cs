@@ -94,6 +94,53 @@ public sealed class RaceBursts : MonoBehaviour
         }
     }
 
+    // 光の筋は周辺から後ろへ抜ける。照準とその周囲は空けておく。
+    void Thrust(HoverShip ship)
+    {
+        float amount=ship.ThrustPulse;
+        if(amount<=.001f) return;
+        float t=ship.LaunchAge;
+        Color tint=ship.GateActive ? Gold : Ice;
+        for(int i=0;i<44;i++)
+        {
+            float a=i*2.39996f;
+            float k=Mathf.Repeat(i*.618f+t*(2.1f+.3f*Mathf.Cos(i)),1);
+            float x=Mathf.Cos(a),y=Mathf.Sin(a);
+            var offset=view.right*(x*1.58f)+view.up*y;
+            float radius=2.8f+k*2;
+            var p=view.position+view.forward*(8-4*k)+offset*radius;
+            float intensity=amount*Mathf.Sin(Mathf.PI*k);
+            Ray(p+view.forward*(2+3*k),p,.115f,i%4==0?Color.white:tint,.63f*intensity);
+        }
+        // 噴射で広がる一瞬の凝結雲。機体後端からカメラへ抜けるときに消える。
+        if(t>=.32f) return;
+        float r=1.48f+t*21;
+        Vector3 c=ship.transform.position-ship.MoveDir*(2.6f+10*t);
+        Vector3 prev=c+view.right*r;
+        for(int j=1;j<=40;j++)
+        {
+            float a=j*(Mathf.PI*2/40);
+            Vector3 next=c+(view.right*Mathf.Cos(a)+view.up*(.71f*Mathf.Sin(a)))*r;
+            Ray(prev,next,.22f+t*.9f,tint,.61f*amount*(1-t/.32f),1);
+            prev=next;
+        }
+    }
+
+    // 水の幕をくぐった後は、細かいしぶきが画面の外へ流れる。
+    void Spray(float distance)
+    {
+        if(distance< -8 || distance>88) return;
+        float wet=Mathf.SmoothStep(0,1,(distance+8)/16)*(1-Mathf.SmoothStep(0,1,distance/88));
+        for(int i=0;i<42;i++)
+        {
+            float a=i*2.39996f;
+            float reach=.36f+.64f*Mathf.Repeat(i*.431f,1)+.006f*distance;
+            var axis=view.right*Mathf.Cos(a)*1.45f+view.up*Mathf.Sin(a);
+            var p=view.position+view.forward*3+axis*(2.1f*reach);
+            Ray(p-axis*.3f+view.up*.08f,p,.032f,new Color(.57f,.88f,1),wet*.62f);
+        }
+    }
+
     // ゲートの色を引き継ぐ流れ星。機体と照準がある中央は空ける。
     void Passage(HoverShip ship)
     {
@@ -182,6 +229,8 @@ public sealed class RaceBursts : MonoBehaviour
         {
             foreach (var item in strikes) if (item.end>Time.time) Impact(item);
             Passage(game.ship);
+            Thrust(game.ship);
+            Spray(game.track.DistancePastFalls(game.ship.Progress));
         }
         display.enabled=points.Count>0;
         if (!display.enabled) return;

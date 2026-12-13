@@ -117,20 +117,78 @@ def shot(name, seed):
     write("Shot"+name, dry + .25*later(room,.011), level)
 
 
-def boost(gate):
-    t = clock(.677 if gate else .485)
-    k = 317 if gate else 391
+def restart():
+    t = clock(.485)
+    k = 391
     rush = .40*band(t,k,190,1630)*env(t,.057,.15)
     rush += .32*band(t,k+1,910,6500)*env(t,.027,.134)
     p = TAU*(72*t + 67*t*t)
     thrust = np.sin(p)*env(t,.007,.093)
-    whine = TAU*(246*t + (920 if gate else 460)*t*t)
+    whine = TAU*(246*t + 460*t*t)
     rotor = (np.sin(whine+.35*band(t,k+3,64,740))+.45*np.sin(whine*1.51))*env(t,.046,.164)
+    write("Ignition", rush + .52*thrust + .54*rotor, .81)
+
+
+def turbine(gate):
+    """Fast intake, pressure pulse, rising compressor and fading thrust."""
+    t = clock(.963 if gate else .782)
+    k = 2210 if gate else 2310
+    # The gate answers with an upward harmonic sweep before the engine kicks.
+    tone = np.zeros_like(t)
     if gate:
-        # Two glassy partials ride up over the rush, with a short second flare.
-        crest = np.sin(TAU*740*t)+.66*np.sin(TAU*1110*t)
-        rush += .67*crest*env(t,.003,.102) + .8*later((np.sin(TAU*1109*t)+.51*np.sin(TAU*1663*t))*env(t,.004,.127),.085)
-    write("Gate" if gate else "Ignition", rush + .52*thrust + .54*rotor, .81)
+        for i, f in enumerate([523.25, 784, 1046.5, 1568]):
+            phase = TAU*f*(t-.0019*(1-np.exp(-t/.016)))
+            bell = np.sin(phase) + .27*np.sin(phase*2.008)
+            tone += later(.43*bell*env(t,.002,.108+.017*i),.042*i)
+        tone += .36*later(tone,.167)
+    whump = TAU*(63*t + 2.42*(1-np.exp(-t/.017)))
+    thump = (np.sin(whump)+.52*np.sin(2.04*whump)+.24*np.sin(3.15*whump))*env(t,.0025,.099)
+    # Correlated air turbulence shifts through three overlapping frequency bands.
+    flutter = 1+.19*band(t,k,7,48)
+    high = band(t,k+1,900,6700)*env(t,.017,.107)
+    mid = band(t,k+2,240,1660)*env(t,.066,.177)
+    low = band(t,k+3,82,650)*env(t,.085,.23)
+    thrust = flutter*(.34*high+.57*mid+.60*low)+.41*thump
+    freq = 113+590*(1-np.exp(-t/.26))
+    phase = TAU*np.cumsum(freq*(1+.009*band(t,k+4,14,96)))/RATE
+    rasp = np.sin(phase)+.5*np.sin(1.021*phase)+.35*np.sin(1.974*phase)
+    thrust += (.78 if not gate else .61)*rasp*env(t,.063,.225)
+    thrust *= 1-np.clip((t-.53)/.25,0,1)
+    intake = .26*band(t,k+5,1800,9200)*env(t,.006,.061)
+    dry = intake+later(thrust,.083 if gate else .009)+tone
+    write("Gate" if gate else "Afterburn",dry+.25*later(dry,.033),.84)
+
+
+def detonation():
+    """Hull breakup. A short transient, expanding air, lower secondary hits, then grit."""
+    t = clock(1.43)
+    def pressure(seed):
+        p = TAU*(48*t+2.6*(1-np.exp(-t/.038))+.72*(1-np.exp(-t/.006)))
+        p += .24*band(t,seed,15,140)
+        boom = (np.sin(p)+.61*np.sin(p*2.21)+.39*np.sin(p*3.7))*env(t,.004,.14)
+        bark = band(t,seed+1,206,1660)*env(t,.002,.065)
+        rumble = band(t,seed+2,48,339)*env(t,.022,.248)
+        return .64*boom+.86*bark+.85*rumble
+    shock = band(t,92,1050,9200)*env(t,.0012,.023)
+    mass = pressure(93)+.71*later(pressure(99),.094)+.43*later(pressure(105),.208)
+    dust = band(t,112,190,820)*env(t,.075,.302)*(1+.18*band(t,113,4,38))
+    grit = np.zeros_like(t)
+    rng = np.random.default_rng(329)
+    for j in range(19):
+        noise = band(t,1100+j,1340,7710)
+        note = np.sin(TAU*rng.uniform(1260,4650)*t+.63*noise)
+        chip = (.57*noise+.29*note)*env(t,.0005,rng.uniform(.004,.023))
+        grit += later(chip,rng.uniform(.04,.59))
+    # Let the preceding impact ring for a few milliseconds.
+    write("Blast", later(.65*shock+mass+.48*dust+.39*grit,.032),.85)
+
+
+def spray():
+    t=clock(.644)
+    spray=band(t,177,1430,8260)*env(t,.018,.082)
+    rush=band(t,178,155,1800)*env(t,.031,.11)
+    foam=band(t,179,2820,10600)*env(t,.109,.14)
+    write("Spray",.61*rush+.55*spray+.36*foam,.69)
 
 
 def lock_on():
@@ -172,7 +230,10 @@ def impacts():
 if __name__ == "__main__":
     for i, voice in enumerate(VOICES):
         shot(voice, 2744+20*i)
-    boost(False)
-    boost(True)
+    restart()
+    turbine(False)
+    turbine(True)
+    detonation()
+    spray()
     lock_on()
     cues()

@@ -1,7 +1,7 @@
 using System.Collections.Generic;
 using UnityEngine;
 
-// 撃つ対象（空中に浮かぶ中立ターゲット）。壊すと50点。先頭の周回時に全機共有で復活。
+// 撃つ対象（空中に浮かぶ中立ターゲット）。壊すと200点。先頭の周回時に全機共有で復活。
 public class AirTarget
 {
     public Transform tf;
@@ -18,7 +18,6 @@ public class AirTarget
 public class TargetField : MonoBehaviour
 {
     public const float HitRadius = 4.5f;
-    public const int Count = 10;          // 1周に置く数
     public const int Points = 200;
     public const float MaxHp = 3f;
     int activeLap=1;
@@ -65,7 +64,7 @@ public class TargetField : MonoBehaviour
         mesh.bounds=new Bounds(Vector3.zero,Vector3.one*26);
         var mat = RaceArt.Own(new Material(Resources.Load<Shader>("TargetBeacon")));
         mat.mainTexture=RaceArt.Icons;
-        for (int i=0;i<Count;i++)
+        for (int i=0;i<stations.Length*2;i++)
         {
             int pair=i/2, side=i%2==0?-1:1;
             float sPos=stations[pair]*track.Length;

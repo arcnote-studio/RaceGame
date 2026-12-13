@@ -69,6 +69,18 @@ public partial class HoverShip : MonoBehaviour
     public float Energy { get; private set; }
     bool manualBoost;
     public bool Boosting => manualBoost || RocketActive || GateActive;
+    // 実際に点火した時だけ、カメラ・噴射・風圧を同じタイミングで動かす。
+    float launchTime=-1;
+    public float LaunchAge => Time.time-launchTime;
+    public float ThrustPulse
+    {
+        get
+        {
+            float t=LaunchAge;
+            if(t>=.52f || Recovering) return 0;
+            return Mathf.SmoothStep(0,1,t/.088f)*(1-Mathf.SmoothStep(0,1,(t-.088f)/.432f));
+        }
+    }
     public bool BoostOverheated { get; private set; }
     public const float GateDuration = 1.25f;
     float gateEnd = -1f;
@@ -129,6 +141,7 @@ public partial class HoverShip : MonoBehaviour
     public void StartRocket()
     {
         manualBoost = false;
+        launchTime=Time.time;
         rocketEnd = Time.time + RocketDuration;
         Speed = Mathf.Max(Speed, boostMaxSpeed * .43f);
         boostTapLeft = 0;
@@ -255,6 +268,7 @@ public partial class HoverShip : MonoBehaviour
             !track.CrossedBoost(from, Progress, previous, new Vector2(X,Y))) return;
         // 連続通過でも最高速は1回分。ブレーキで加速を解除できる。
         GatePasses++;
+        launchTime=Time.time;
         gateEnd = Time.time + GateDuration;
         manualBoost = queuedBoost = false;
         boostTapLeft = 0;
@@ -303,7 +317,9 @@ public partial class HoverShip : MonoBehaviour
         float steer = controlEnabled ? Mathf.Clamp(input.steer, -1f, 1f) : 0f;
         float lift = controlEnabled ? Mathf.Clamp(input.lift, -1f, 1f) : 0f;
         bool brake = controlEnabled && input.brake;
+        bool wasActive=manualBoost;
         UpdateBoost(dt);
+        if (manualBoost && !wasActive) launchTime=Time.time;
         if (Boosting) brake = false; // ブーストはブレーキより優先
 
         // --- ドリフト（ブレーキ＋左右いっぱい） ---
@@ -483,7 +499,7 @@ public partial class HoverShip : MonoBehaviour
         ShipUp = shipUp;
         transform.rotation = Quaternion.LookRotation(bodyDir, shipUp) * Quaternion.Euler(OnWall ? 0 : -pitchVisual * 6f, 0f, roll);
 
-        model.Drive(Speed/maxSpeed, Boosting, Braking || Drifting);
+        model.Drive(Speed/maxSpeed, Boosting, Braking || Drifting,ThrustPulse);
         if (shield != null) shield.Draw(RocketRemaining);
     }
 }

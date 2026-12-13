@@ -96,8 +96,9 @@ public partial class MainCannon
         w.recipient=new Contact(lockedRacer,lockedBeacon);
         w.end=HasLock?LockPos:muzzle+w.forward*assistRange;
         float distance=Vector3.Distance(w.start,w.end);
-        // SWARM と LANCE の軌跡、煙、着弾を同じ時刻で進める。速度を従来の80%に。
-        w.duration=(.24f+distance/980f)/.8f;
+        // SWARM と LANCE の軌跡、煙、着弾を同じ時刻で進める。前回の速度からさらに8%減速。
+        const float speedScale=.8f*.92f;
+        w.duration=(.24f+distance/980f)/speedScale;
         w.span=Mathf.Clamp(6+distance*(weapon==WeaponSpec.Long?.19f:.27f),8,56);
         w.spin=side?1:-1;
         w.count=weapon==WeaponSpec.Long?2:3;

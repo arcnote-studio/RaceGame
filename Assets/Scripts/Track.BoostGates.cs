@@ -9,30 +9,31 @@ public partial class Track
     public bool CrossedBoost(float from,float to,Vector2 previous,Vector2 current)
         => Crossed(BoostGates, BoostRadius, from, to, previous, current);
 
+    // 空中の3か所に加え、全ての筒に1か所。入口から天井まで回る時間を取る。
     void BuildBoostGates()
     {
-        // 最初の筒で底面の加速を体験し、最後の筒で壁・天井のラインを選べる。
-        Gate InTunnel(Vector2 tube,float degrees)
+        var (firstOpen, secondOpen, lastOpen, angles) = CourseId switch
         {
-            float a = degrees * Mathf.Deg2Rad;
-            Vector2 bottom = new Vector2(Mathf.Sin(a),-Mathf.Cos(a)) * (TubeR-.54f);
-            return new Gate(this, Mathf.Lerp(tube.x,tube.y,.58f), bottom);
+            0 => (.313f, .561f, .882f, new[]{0, 90, -90}),
+            1 => (.511f, .646f, .89f, new[]{-90, 180, 90}),
+            NeonBayId => (.323f, .531f, .901f, new[]{90, -90}),
+            JadeRiftId => (.218f, .463f, .886f, new[]{90, 180, -90}),
+            _ => (.275f, .442f, .901f, new[]{180, -90, 0, 90})
+        };
+        BoostGates = new Gate[tubes.Count+3];
+        for(int i=0;i<tubes.Count;i++)
+        {
+            var tube=tubes[i];
+            float a=angles[i]*Mathf.Deg2Rad;
+            var offset=new Vector2(Mathf.Sin(a),-Mathf.Cos(a))*(TubeR-.54f);
+            float s=Mathf.Lerp(tube.x,tube.y,angles[i]==180?.78f:.69f);
+            // 短い筒でも入口直後のロールに余裕を残す。
+            s=Mathf.Min(tube.y-122f,Mathf.Max(tube.x+525f,s));
+            BoostGates[i]=new Gate(this,s,offset);
         }
-        var (firstOpen, secondOpen, roll, lastOpen) = CourseId switch
-        {
-            0 => (.313f, .561f, 78, .882f),
-            1 => (.511f, .646f, -104, .89f),
-            Track.NeonBayId => (.323f, .531f, 90, .901f),
-            Track.JadeRiftId => (.218f, .463f, -135, .886f),
-            _ => (.275f, .442f, 180, .901f)
-        };
-        BoostGates = new[] {
-            InTunnel(tubes[0],0),
-            new Gate(this,firstOpen,28,12),
-            new Gate(this,secondOpen,-34,-18),
-            InTunnel(tubes[tubes.Count-1],roll),
-            new Gate(this,lastOpen,4,-24)
-        };
+        BoostGates[tubes.Count]=new Gate(this,firstOpen,28,12);
+        BoostGates[tubes.Count+1]=new Gate(this,secondOpen,-34,-18);
+        BoostGates[tubes.Count+2]=new Gate(this,lastOpen,4,-24);
         foreach (var gate in BoostGates) BuildBoostGate(gate);
     }
 
@@ -40,7 +41,7 @@ public partial class Track
     {
         bool wall = InTube(gate.s);
         Frame(gate.s,out _,out var f,out _,out var up);
-        float roll = wall ? Mathf.Atan2(gate.offset.x,-gate.offset.y) : 0;
+        float roll = wall ? gate.RollDegrees*Mathf.Deg2Rad : 0;
         var mesh = new AeroMesh {
             origin=gate.world,
             rotation=Quaternion.LookRotation(f,up)*Quaternion.AngleAxis(roll*Mathf.Rad2Deg,Vector3.forward)

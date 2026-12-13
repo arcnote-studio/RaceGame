@@ -55,7 +55,7 @@ public class SoundFx : MonoBehaviour
     {
         loopsPlaying = false;
         engine.Stop(); wind.Stop(); boost.Stop(); skid.Stop();
-        music.Stop(); radio.Stop(); oneShot.Stop(); gunSrc.Stop(); contact.Stop(); lockTone.Stop();
+        music.Stop(); radio.Stop(); oneShot.Stop(); thrust.Stop(); gunSrc.Stop(); contact.Stop(); lockTone.Stop();
         lockUntil=0;
         hitDuckUntil=0;
         impactMix=0;
@@ -83,15 +83,17 @@ public class SoundFx : MonoBehaviour
         sampleUntil = 0;
     }
 
-    public void PreviewLock()
+    public static readonly string[] Samples = { "BOOST", "GATE", "BLAST", "LOCK TEST" };
+
+    public void PreviewEffect(int id)
     {
         StopSample();
         sampleUntil=Time.unscaledTime+1.8f;
-        message=FxGain>0 ? "LOCK   /   NOVA-B  +  BOLT-A" : "EFFECTS   OFF";
+        message=FxGain==0 ? "EFFECTS   OFF" : id==3 ? "LOCK   /   NOVA-B  +  BOLT-A" : Samples[id];
         if (FxGain<=0 || Blocked) return;
-        menu.clip=lockTone.clip;
+        menu.clip=id switch { 0=>burnClip, 1=>gateClip, 2=>explodeClip, _=>lockTone.clip };
         menu.pitch=1;
-        menu.volume=LockVolume;
+        menu.volume=id switch { 0=>FxGain*.84f, 1=>FxGain*.94f, 2=>FxGain, _=>LockVolume };
         menu.Play();
     }
 
@@ -128,7 +130,7 @@ public class SoundFx : MonoBehaviour
         PlayerPrefs.Save();
         if (level[0] == 0) music.volume = 0;
         radio.volume = VoiceGain;
-        contact.volume = oneShot.volume = gunSrc.volume = FxGain;
+        contact.volume = oneShot.volume = gunSrc.volume = thrust.volume = FxGain;
         lockTone.volume = LockVolume;
         if (level[3] == 0) engine.volume = wind.volume = skid.volume = boost.volume = 0;
         Sample(channel);
@@ -153,7 +155,9 @@ public class SoundFx : MonoBehaviour
         duckUntil = Time.time + clip.length;
     }
     bool wasBoosting, wasHot;
-    int lastGate;
+    int lastGate, lastWaterLap;
+    AudioSource thrust;
+    AudioClip burnClip, sprayClip;
     AudioSource gunSrc, contact, lockTone;
     float lockUntil;
     float LockVolume => FxGain*.84f;
@@ -200,13 +204,17 @@ public class SoundFx : MonoBehaviour
         lapClip = MakeChime();
         boostStartClip = Read("Ignition");
         gateClip = Read("Gate");
+        burnClip = Read("Afterburn");
+        sprayClip = Read("Spray");
+        thrust = gameObject.AddComponent<AudioSource>();
+        thrust.playOnAwake=false;
         readyClip = Read("Ready");
         driftBoostClip = MakeWhoosh(0.35f, 0.6f);
         gunSrc = gameObject.AddComponent<AudioSource>();
         gunSrc.playOnAwake = false;
         shots = System.Array.ConvertAll(ShipSpec.All, spec => Read("Shot" + spec.Weapon.sound));
         targetHitClip = Read("Tag");
-        explodeClip = MakeExplosion();
+        explodeClip = Read("Blast");
         overheatClip = Read("Vent");
         dryClip = MakeBeep(220f, 0.06f);
         shipHitClip = Read("Contact");
@@ -303,27 +311,12 @@ public class SoundFx : MonoBehaviour
         }
     }
 
-    // 爆発: 低いドーンと長めのノイズ
-    static AudioClip MakeExplosion()
+    // 加速を連打した時も噴射の頭を重ねない。加速中のゲート通過はゲート音を優先。
+    void Ignite(bool gate)
     {
-        int n = (int)(Rate * 1.0f);
-        var d = new float[n];
-        var rnd = new System.Random(17);
-        float y = 0f;
-        for (int i = 0; i < n; i++)
-        {
-            float t = i / (float)Rate;
-            float x = (float)rnd.NextDouble() * 2f - 1f;
-            y += (x - y) * Mathf.Lerp(0.5f, 0.03f, Mathf.Clamp01(t * 2f));
-            float boom = Mathf.Sin(2f * Mathf.PI * (70f - t * 40f) * t) * Mathf.Exp(-t * 5f);
-            // 小型スピーカーでも聞き取れる中域を、最初の命中音のすぐ後に重ねる。
-            float body = Mathf.Sin(2f*Mathf.PI*(241f-121f*t)*t)*Mathf.Exp(-t*7f);
-            float crack = (x-y)*Mathf.Exp(-t*9.5f);
-            float mix = y*1.8f*Mathf.Exp(-t*3.8f)+boom*.84f+body*.54f+crack*.35f;
-            float attack = Mathf.SmoothStep(.07f,1,Mathf.InverseLerp(.023f,.079f,t));
-            d[i] = attack*.82f*(float)System.Math.Tanh(1.88f*mix);
-        }
-        return Clip("Explosion", d);
+        if(FxGain<=0) return;
+        thrust.clip=gate ? gateClip : burnClip;
+        thrust.Play();
     }
 
     AudioSource Loop(AudioClip clip, float vol)
@@ -359,6 +352,7 @@ public class SoundFx : MonoBehaviour
             if (finishPlayed) return;
             finishPlayed = true;
             lockTone.Stop();
+            thrust.Stop();
             lockUntil=0;
             Call(finish);
             music.Stop();
@@ -393,6 +387,8 @@ public class SoundFx : MonoBehaviour
         // 三連音が響く間だけ背景と発射音に余裕を作り、最後の音の後で戻す。
         float cue=Mathf.Clamp01((lockUntil-Time.time)*24);
         lockTone.volume=RaceLockVolume;
+        float strength=thrust.clip==gateClip ? .94f : .84f;
+        thrust.volume=FxGain*strength*(1-impactMix*.54f)*(1-cue*.44f)*(speaking?.51f:1);
         float bed = (1-cue*.33f) * (1-impactMix*.57f) * AmbienceGain * .78f * (finishPlayed ? .17f : speaking ? .43f : 1);
         radio.volume = VoiceGain*Mathf.Lerp(1,SharedHeadroom,cue);
         float mix = finishPlayed ? 1 : .54f*(1-.48f*impactMix)*(1-.30f*cue);
@@ -419,6 +415,7 @@ public class SoundFx : MonoBehaviour
             lastLosses = ship.Losses;
             lastTaken = ship.HitsTaken;
             gunSrc.Stop();
+            thrust.Stop();
             EmphasizeImpact(true);
             PlayBlast(1f);
         }
@@ -436,9 +433,15 @@ public class SoundFx : MonoBehaviour
         if (ship.GatePasses != lastGate)
         {
             lastGate = ship.GatePasses;
-            oneShot.PlayOneShot(gateClip, .73f);
+            Ignite(true);
         }
-        else if (ship.Boosting && !wasBoosting) oneShot.PlayOneShot(boostStartClip, .61f);
+        else if (ship.Boosting && !wasBoosting) Ignite(false);
+        float spray=game.track.DistancePastFalls(ship.Progress);
+        if(spray>=0 && spray<48 && lastWaterLap!=game.lap)
+        {
+            lastWaterLap=game.lap;
+            oneShot.PlayOneShot(sprayClip,.8f);
+        }
         if (ship.BoostOverheated != wasHot)
         {
             wasHot = ship.BoostOverheated;

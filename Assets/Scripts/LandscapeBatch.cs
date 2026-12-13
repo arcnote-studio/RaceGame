@@ -5,7 +5,7 @@ using UnityEngine;
 sealed class LandscapeBatch : MeshBuilder
 {
     public const float Sea = -85f;
-    public const byte Metal = 0, Windows = 50, Sign = 100, Rock = 150, Water = 200, Falls = 250;
+    public const byte Metal = 0, Windows = 50, Sign = 100, Rock = 150, Water = 200, Foliage = 250;
     readonly List<Color32> colors = new List<Color32>();
     readonly Material material;
     readonly Transform parent;
@@ -15,6 +15,8 @@ sealed class LandscapeBatch : MeshBuilder
         this.parent=parent;
         material=RaceArt.Own(new Material(Resources.Load<Shader>("Landscape")));
         material.SetFloat("_Route",track.CourseId);
+        if(track.CourseId==Track.JadeRiftId)
+            material.SetTexture("_Gneiss",Resources.Load<Texture2D>("JadeGneiss"));
         Bounds bounds=track.GetBounds();
         Vector3 c=bounds.center;
         float w=bounds.extents.x+2400, d=bounds.extents.z+2400;
@@ -28,8 +30,8 @@ sealed class LandscapeBatch : MeshBuilder
     {
         AddQuad(a,b,c,d,Vector3.Cross(b-a,d-a).normalized);
         for (int i=0;i<4;i++) colors.Add(color);
-        if (color.a!=Windows && color.a!=Falls) return;
-        // 単位はm。異なる幅の壁でも窓の間隔と滝の速さを保つ。
+        if (color.a!=Windows) return;
+        // 単位はm。異なる幅の壁でも窓の間隔を保つ。
         int v=uvs.Count-4;
         float w=Vector3.Distance(a,d), h=Vector3.Distance(a,b);
         uvs[v+1]=new Vector2(0,h);

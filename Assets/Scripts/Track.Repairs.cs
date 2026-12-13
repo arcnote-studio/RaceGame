@@ -9,6 +9,7 @@ public partial class Track
         public readonly float s;
         public readonly Vector2 offset;
         public readonly Vector3 world;
+        public float RollDegrees => Mathf.Atan2(offset.x,-offset.y)*Mathf.Rad2Deg;
         public Gate(Track track,float fraction,float x,float y)
             : this(track, track.Length * fraction, new Vector2(x,y)) { }
 

@@ -1,6 +1,10 @@
 Shader "RaceGame/Landscape"
 {
-    Properties { _Route ("Route", Float) = 3 }
+    Properties
+    {
+        _Route ("Route", Float) = 3
+        _Gneiss ("Mountain rock", 2D) = "white" {}
+    }
     SubShader
     {
         Tags {"RenderType"="Opaque" "RenderPipeline"="UniversalPipeline"}
@@ -12,6 +16,8 @@ Shader "RaceGame/Landscape"
             #pragma fragment frag
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             #include "RouteLight.hlsl"
+            TEXTURE2D(_Gneiss);
+            SAMPLER(sampler_Gneiss);
             CBUFFER_START(UnityPerMaterial)
                 float _Route;
             CBUFFER_END
@@ -60,21 +66,32 @@ Shader "RaceGame/Landscape"
                 half3 wall=panel*(.52+band*.52+lit*.38)+neon*lit*bright*.61;
                 return lerp(wall,panel+neon*.021,smoothstep(480,1350,d));
             }
-            half3 stone(float3 w,half3 albedo,half3 n)
+            half3 stone(float3 w, half3 n)
             {
-                float2 slope=w.xz*.027;
-                float layer=w.y*.206+1.4*sin(slope.x+.33*slope.y)+1.92*sin(slope.y);
-                half strata=.91+.083*sin(layer)+.054*sin(layer*2.63);
-                half3 col=albedo*strata;
-                half ledges=smoothstep(.33,.79,abs(n.y)+.19*sin(layer*.25))*(1-smoothstep(316,550,w.y));
-                col*=lerp(half3(1.12,.92,.83),half3(.55,1.21,.82),ledges);
-                half snow=smoothstep(581,757,w.y+43*sin(slope.x)+45*sin(slope.y)+abs(n.y)*99);
-                col=lerp(col,half3(.86,.94,1),snow);
-                half lit=saturate(dot(n,normalize(half3(-.53,.52,.67))));
-                half3 skylight=half3(.32,.51,.71)*(.76+.44*n.y);
-                col*=skylight+half3(1.19,1.04,.74)*lit;
-                col*=.76+.24*smoothstep(-85,182,w.y);
-                return col;
+                // ワールド座標から三方向に同じ岩肌を投影。岩壁と棚の継ぎ目も連続する。
+                float3 p=w/139;
+                float fault=sin(p.z*.91+p.x*.48)+sin(p.x*1.27+p.y*.46);
+                p.y+=.107*fault;
+                p.xz+=.069*float2(sin(p.y*1.91+p.z),cos(p.y*1.62+p.x));
+                half3 blend=n*n;
+                blend*=blend;
+                blend/=max(.001,dot(blend,half3(1,1,1)));
+                half3 cliff=SAMPLE_TEXTURE2D(_Gneiss,sampler_Gneiss,p.zy).rgb*blend.x
+                          +SAMPLE_TEXTURE2D(_Gneiss,sampler_Gneiss,p.xz).rgb*blend.y
+                          +SAMPLE_TEXTURE2D(_Gneiss,sampler_Gneiss,p.xy).rgb*blend.z;
+                // 斜面の緑、雪線、濡れた裾。細かい割れ目に合わせて地層の境界を崩す。
+                half detail=SAMPLE_TEXTURE2D(_Gneiss,sampler_Gneiss,float2(p.x-p.z*.74,p.y+p.z*.45)*3.31).g;
+                half veins=saturate((cliff.g-.13)*2.1+(detail-.22)*.92);
+                half moss=smoothstep(.38,.75,abs(n.y)+.35*veins+.09*fault)*(1-smoothstep(275,525,w.y));
+                half3 base=cliff*half3(1.09,1.13,1.18)*(.65+detail*1.28);
+                half3 cover=lerp(half3(.024,.098,.059),half3(.22,.44,.104),veins);
+                base=lerp(base,cover,moss*.94);
+                half snow=smoothstep(640,727,w.y+52*fault+101*abs(n.y)+78*veins);
+                base=lerp(base,half3(.75,.88,1)*(.81+.46*detail),snow);
+                half sun=saturate(dot(n,normalize(half3(-.53,.52,.67)))*.85+.15);
+                half3 light=half3(.32,.51,.74)*(.78+.33*n.y)+half3(1.53,1.35,1.01)*sun;
+                half occlusion=lerp(.57,1.0,smoothstep(-80,161,w.y));
+                return base*light*occlusion;
             }
             float ripple(float2 uv)
             {
@@ -100,13 +117,6 @@ Shader "RaceGame/Landscape"
                 half glint=smoothstep(.79,.987,wave*.54+swell*.46);
                 return color+glint*half3(.48,.77,.87)*.62;
             }
-            half3 falls(float2 uv, float y)
-            {
-                float stream=uv.y+_Time.y*85;
-                half flow=.37+.13*sin(uv.x*1.62+stream*.037)+.23*sin(uv.x*.32+sin(stream*.13))
-                          +.18*sin(stream*.42+uv.x*.53);
-                return lerp(half3(.065,.42,.64),half3(.94,1,1),saturate(flow+1-smoothstep(-85,-6,y)));
-            }
             half4 frag(Varyings i):SV_Target
             {
                 float3 toEye=_WorldSpaceCameraPos.xyz-i.world;
@@ -119,10 +129,11 @@ Shader "RaceGame/Landscape"
                 if(i.color.a<.1) col=albedo*(.41+.64*saturate(n.y*.65+n.z*.29+n.x*.33));
                 else if(i.color.a<.3) col=glass(i.uv,i.world,albedo,n,v,d);
                 else if(i.color.a<.5) col=albedo*1.49;
-                else if(i.color.a<.7) col=stone(i.world,albedo,n);
+                else if(i.color.a<.7) col=stone(i.world,n);
                 else if(i.color.a<.9) col=river(i.world,v);
-                else col=falls(i.uv,i.world.y);
-                float haze=smoothstep(150,2010,d);
+                else col=albedo*(.71+.82*saturate(dot(n,half3(-.53,.52,.67))));
+                // 峡谷では手前の岩の陰影を残し、対岸の稜線から青い霞に溶かす。
+                float haze=_Route>3.5 ? smoothstep(295,2160,d) : smoothstep(150,2010,d);
                 half3 sky=Horizon(_Route);
                 half3 atmosphere=lerp(_Route<3.5?half3(.17,.12,.42):half3(.22,.52,.72),sky,haze);
                 return half4(lerp(col,atmosphere,haze),1);

@@ -62,6 +62,36 @@ public class AIPilot : MonoBehaviour
     float boostTimer, boostCooldown = 2f;
     float burst, fireWait = 1f;
 
+    // 峡谷では各機が周ごとに違うゲートを狙う。全員が一点に集まるのを避け、
+    // 取る時にも内側と外側に少し間を空ける。使う操作は通常の旋回だけ。
+    bool ApproachGate(ref float tx,ref float ty,out float wallAngle)
+    {
+        wallAngle=0;
+        var track=ship.track;
+        if(track.CourseId!=Track.JadeRiftId || ship.spec==null || ship.Progress<0) return false;
+        int lap=(int)(ship.Progress/track.Length);
+        if(lap>=GameBootstrap.Laps) return false;
+        float s=ship.Progress-lap*track.Length;
+        for(int i=0;i<track.BoostGates.Length;i++)
+        {
+            var gate=track.BoostGates[i];
+            float ahead=gate.s-s;
+            if(ahead<=0 || ahead>660f || ship.OnWall!=track.InTube(gate.s)) continue;
+            int lane=((int)ship.spec.hull+2*lap+i*5)%8;
+            if(lane>=(ship.OnWall?3:2)) continue;
+            if(ship.OnWall)
+            {
+                wallAngle=gate.RollDegrees+(lane-1)*12;
+                return true;
+            }
+            if(track.RideWeight(ship.Progress)>0) continue;
+            float aim=Mathf.SmoothStep(0,1,(660-ahead)/175);
+            tx=Mathf.Lerp(tx,gate.offset.x+10*(lane-.5f),aim);
+            ty=Mathf.Lerp(ty,gate.offset.y,aim);
+            break;
+        }
+        return false;
+    }
 
     void Update()
     {
@@ -83,6 +113,8 @@ public class AIPilot : MonoBehaviour
         float spread = Mathf.Lerp(0.5f, 0.45f, tube); // チューブでは中央寄りを飛ぶ
         float tx = laneX * bd.x * spread, ty = laneY * bd.y * spread;
 
+        bool approachWall=ApproachGate(ref tx,ref ty,out float gateAngle);
+
         // --- 通り道に向かう速さを、スティックの量に直す ---
         Vector2 err = new Vector2(tx - ship.X, ty - ship.Y);
         Vector2 rc = ship.ControlRight, uc = ship.ControlUp;
@@ -96,8 +128,9 @@ public class AIPilot : MonoBehaviour
         if (ship.OnWall)
         {
             // 筒の中では追い越しのため進路を周方向に分散する。
-            float targetAngle = laneX * 270f;
-            ship.input.steer = Mathf.Clamp(Mathf.DeltaAngle(ship.ControlRoll*Mathf.Rad2Deg,targetAngle)*.012f,-.68f,.68f);
+            float targetAngle = approachWall ? gateAngle : laneX * 270f;
+            float limit=approachWall ? .94f : .68f;
+            ship.input.steer = Mathf.Clamp(Mathf.DeltaAngle(ship.ControlRoll*Mathf.Rad2Deg,targetAngle)*.012f,-limit,limit);
             ship.input.lift=0;
         }
         ship.input.brake = false;
