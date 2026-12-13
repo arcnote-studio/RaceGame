@@ -190,11 +190,7 @@ public class SoundFx : MonoBehaviour
         music = gameObject.AddComponent<AudioSource>();
         music.playOnAwake = radio.playOnAwake = false;
         afterglow = Read("Afterglow");
-        raceMusic = Read(g.track.CourseId switch {
-            Track.HelixId or Track.CaveId => "Apogee",
-            Track.TidalId or Track.AbyssId => "Surfline",
-            _ => "Updraft"
-        });
+        raceMusic = Read(g.track.Route.music);
         radio.volume = VoiceGain;
         music.volume = MusicGain;
         engine = Loop(AirLoop(Air.Cruise), 0f);

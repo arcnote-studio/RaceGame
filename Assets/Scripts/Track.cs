@@ -148,14 +148,15 @@ public partial class Track : MonoBehaviour
 
     public sealed class Course
     {
-        public readonly string name, description;
+        public readonly string name, description, music;
         public readonly Vector3[] path;
         public readonly float[] stations;
         public readonly Vector2[] tunnels;
-        public Course(string name, string description, Vector3[] path, float[] targets, params Vector2[] tunnels)
+        public Course(string name, string description, string music, Vector3[] path, float[] targets, params Vector2[] tunnels)
         {
             this.name = name;
             this.description = description;
+            this.music = music;
             this.path = path;
             stations = targets;
             this.tunnels = tunnels;
@@ -163,27 +164,27 @@ public partial class Track : MonoBehaviour
     }
     public static readonly Course[] Courses =
     {
-        new("SKYLINE", "Straight triple boost", ControlPoints,
+        new("SKYLINE", "Straight triple boost", "Updraft", ControlPoints,
             new[]{.033f,.263f,.331f,.369f,.637f,.708f,.919f}, new Vector2(450f,1050f) * HScale, new Vector2(.42f,.52f), new Vector2(.76f,.84f)),
-        new("SUNSPIRE", "Twin peaks and uphill gates", Sunspire,
+        new("SUNSPIRE", "Twin peaks and uphill gates", "Daybreak", Sunspire,
             new[]{.045f,.079f,.244f,.452f,.558f,.678f,.922f}, new Vector2(.114f,.184f), new Vector2(.316f,.396f), new Vector2(.734f,.855f)),
-        new("POLAR ARC", "Rapid S-turns and four rolls", PolarArc,
+        new("POLAR ARC", "Rapid S-turns and four rolls", "Iceblink", PolarArc,
             new[]{.042f,.239f,.473f,.51f,.698f,.936f,.969f}, new Vector2(.093f,.177f), new Vector2(.315f,.405f),
             new Vector2(.55f,.643f), new Vector2(.767f,.878f)),
-        new("NEON BAY", "Tight turns under bridges", NeonBay,
+        new("NEON BAY", "Tight turns under bridges", "NightShift", NeonBay,
             new[]{.044f,.106f,.251f,.414f,.578f,.777f,.855f}, new Vector2(.159f,.217f), new Vector2(.659f,.724f)),
-        new("JADE RIFT", "Dive through the falls", JadeRift,
+        new("JADE RIFT", "Dive through the falls", "Cascade", JadeRift,
             new[]{.041f,.235f,.293f,.432f,.625f,.695f,.918f}, new Vector2(.113f,.185f), new Vector2(.336f,.399f),
             new Vector2(.778f,.845f)),
-        new("HELIX", "Spiral up twice, then dive", MakeHelix(),
+        new("HELIX", "Spiral up twice, then dive", "Apogee", MakeHelix(),
             new[]{.036f,.119f,.307f,.39f,.553f,.716f,.901f}, new Vector2(.204f,.257f),
             new Vector2(.417f,.465f),new Vector2(.782f,.848f)),
-        new("TIDAL RUN", "Low slalom and double boost", Tidal,
+        new("TIDAL RUN", "Low slalom and double boost", "Surfline", Tidal,
             new[]{.032f,.073f,.226f,.352f,.515f,.663f,.864f},new Vector2(.109f,.192f),new Vector2(.715f,.809f)),
-        new("ECHO CAVE", "Limestone bends and a hidden lake", EchoCave,
+        new("ECHO CAVE", "Limestone bends and a hidden lake", "Geode", EchoCave,
             new[]{.095f,.249f,.329f,.41f,.641f,.711f,.884f},new Vector2(.146f,.214f),
             new Vector2(.486f,.562f),new Vector2(.756f,.827f)),
-        new("ABYSS", "Glass gallery and magnetic tubes", Abyss,
+        new("ABYSS", "Glass gallery and magnetic tubes", "Undertow", Abyss,
             new[]{.098f,.249f,.345f,.422f,.543f,.627f,.884f},new Vector2(.145f,.211f),new Vector2(.665f,.744f))
     };
     public int CourseId { get; private set; }

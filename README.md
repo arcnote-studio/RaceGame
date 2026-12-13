@@ -100,9 +100,27 @@ SINGLE RACE と CUSTOM CUP では次の9コースを選べます。飛べる幅�
 
 自機が2周目に入ると「Second lap!」、最終周で「Final lap!」、ゴールで「Race complete!」と声が入ります。ゴール直後は機体の両側に花火が上がり、チェッカーとともに着順とゴールボーナスが出ます。カメラが自機を追いながら回り込み、約5.5秒で得点順位の表示に変わります。1秒経過後は RESULTS または Enter で先に進めます。後続が飛行中の LIVE RESULTS は暫定順位です。全員の着順が決まるか、自機のゴールから20秒で確定します。
 
-レース曲は HELIX と ECHO CAVE が「Apogee」（164 BPM）、TIDAL RUN と ABYSS が「Surfline」（132 BPM）、既存の5コースが「Updraft」（150 BPM）です。3曲とも `python Tools/RaceAudio.py --race --stages` で生成できます。外部サンプルは使っていません。選択と決定の効果音は `SoundFx.cs` で合成します。8機種の装備別の射撃音、ロック音、命中音、爆発音、ブースト開始、加速ゲート、滝のしぶき、オーバーヒート、回復の音は `python Tools/FlightEffects.py` で生成します。外部音源を使わず、48 kHz・16 bitのモノラルで収録しています。AUDIO の EFFECTS で選択中の機体の射撃音を試聴できます。
+## コースごとのレース曲
 
-英語の音声7点とゴール曲「Afterglow」は `Assets/Resources/RaceAudio/` に収録しました。音声は [Kokoro-82M](https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX) の [af_heart](https://huggingface.co/hexgrad/Kokoro-82M/blob/main/VOICES.md) でローカル合成しました。楽曲の譜面と音源合成、発音、生成手順は `Tools/RaceAudio.py` にあります。再生時はUnityの音源だけを使います。
+発進と同時に選択したコースの専用曲が始まります。全9曲とも40小節で、主旋律、応答するフレーズ、間奏、ハーモニーを加えた主旋律、次のループにつなぐフレーズで構成しています。
+
+| コース | 曲名 | BPM | 聴きどころ |
+| --- | --- | ---: | --- |
+| SKYLINE | Updraft | 154 | 4つ打ちに合わせて高く跳ねるシンセの主旋律 |
+| SUNSPIRE | Daybreak | 160 | 二つの峰に向かって音域を広げるブラス |
+| POLAR ARC | Iceblink | 174 | 細かいブレイクビーツと歯切れのよい高音 |
+| NEON BAY | NightShift | 144 | 裏拍で掛け合うリードとエレクトリックピアノ |
+| JADE RIFT | Cascade | 166 | 音程を曲げるギターと笛の掛け合い |
+| HELIX | Apogee | 170 | 3音ずつ上昇した後に一気に下降するフレーズ |
+| TIDAL RUN | Surfline | 148 | スティールパン風の旋律と軽快な打楽器 |
+| ECHO CAVE | Geode | 158 | 短く鳴らした結晶音に左右から返る残響 |
+| ABYSS | Undertow | 162 | 細かいドラムの上を長く漂う旋律 |
+
+曲の割り当ては `Track.Courses` の `music`、譜面は `Tools/RaceScore.py`、楽器の合成とミックスは `Tools/FlightMusic.py` で管理します。Python 3.12 と NumPy 2.3.5 を使い、プロジェクト直下で `python Tools/RaceAudio.py --race --stages` を実行すると9曲を再生成できます。`--race` は SKYLINE、`--stages` は残り8コースが対象です。外部音源を使わず、24 kHz・16 bit ステレオで書き出しています。
+
+選択と決定の効果音は `SoundFx.cs` で合成します。8機種の装備別の射撃音、ロック音、命中音、爆発音、ブースト開始、加速ゲート、滝のしぶき、オーバーヒート、回復の音は `python Tools/FlightEffects.py` で生成します。外部音源を使わず、48 kHz・16 bitのモノラルで収録しています。AUDIO の EFFECTS で選択中の機体の射撃音を試聴できます。
+
+英語の音声7点とゴール曲「Afterglow」は `Assets/Resources/RaceAudio/` に収録しました。音声は [Kokoro-82M](https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX) の [af_heart](https://huggingface.co/hexgrad/Kokoro-82M/blob/main/VOICES.md) でローカル合成しました。ゴール曲の譜面と音源合成、発音、生成手順は `Tools/RaceAudio.py` にあります。再生時はUnityの音源だけを使います。
 
 ## グラフィックの構成
 
