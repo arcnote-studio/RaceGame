@@ -446,8 +446,12 @@ public partial class MainCannon : MonoBehaviour
         HasLock=lockedRacer!=null || lockedBeacon!=null;
         if (oldRacer!=lockedRacer || oldBeacon!=lockedBeacon) lockStart=Time.time;
         if (!owner.isPlayer || !weapon.Missile) return;
-        if (Time.time-lastContact>.36f) pinged=null;
-        if (lockedRacer==null) return;
+        // 同じ相手を追い続ける間は1回だけ。短い見失いは無視し、外れてからの再捕捉で再度鳴らす。
+        if (lockedRacer==null)
+        {
+            if (Time.time-lastContact>.12f) pinged=null;
+            return;
+        }
         lastContact=Time.time;
         if (pinged==lockedRacer || Time.time<nextPing) return;
         pinged=lockedRacer;

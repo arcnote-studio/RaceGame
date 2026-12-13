@@ -55,7 +55,8 @@ public class SoundFx : MonoBehaviour
     {
         loopsPlaying = false;
         engine.Stop(); wind.Stop(); boost.Stop(); skid.Stop();
-        music.Stop(); radio.Stop(); oneShot.Stop(); gunSrc.Stop(); contact.Stop();
+        music.Stop(); radio.Stop(); oneShot.Stop(); gunSrc.Stop(); contact.Stop(); lockTone.Stop();
+        lockUntil=0;
         hitDuckUntil=0;
         impactMix=0;
         blastUntil=0;
@@ -80,6 +81,18 @@ public class SoundFx : MonoBehaviour
         menu.Stop();
         menu.clip = null;
         sampleUntil = 0;
+    }
+
+    public void PreviewLock()
+    {
+        StopSample();
+        sampleUntil=Time.unscaledTime+1.8f;
+        message=FxGain>0 ? "LOCK   /   NOVA-B  +  BOLT-A" : "EFFECTS   OFF";
+        if (FxGain<=0 || Blocked) return;
+        menu.clip=lockTone.clip;
+        menu.pitch=1;
+        menu.volume=LockVolume;
+        menu.Play();
     }
 
     public void RestoreAudio()
@@ -116,6 +129,7 @@ public class SoundFx : MonoBehaviour
         if (level[0] == 0) music.volume = 0;
         radio.volume = VoiceGain;
         contact.volume = oneShot.volume = gunSrc.volume = FxGain;
+        lockTone.volume = LockVolume;
         if (level[3] == 0) engine.volume = wind.volume = skid.volume = boost.volume = 0;
         Sample(channel);
     }
@@ -140,7 +154,12 @@ public class SoundFx : MonoBehaviour
     }
     bool wasBoosting, wasHot;
     int lastGate;
-    AudioSource gunSrc, contact;
+    AudioSource gunSrc, contact, lockTone;
+    float lockUntil;
+    float LockVolume => FxGain*.84f;
+    // GO と三連音が重なる瞬間は両方に同じ余裕を持たせ、音の強弱の比を保つ。
+    const float SharedHeadroom=.76f;
+    float RaceLockVolume => LockVolume*(1-.33f*impactMix)*(Time.time<duckUntil ? SharedHeadroom : 1);
     float hitDuckUntil, blastUntil, impactMix;
     int hitFrame=-1, blastFrame=-1;
     AudioClip[] shots;
@@ -195,19 +214,27 @@ public class SoundFx : MonoBehaviour
         contact = gameObject.AddComponent<AudioSource>();
         contact.playOnAwake = false;
         contact.volume = FxGain;
-        lockClip = Read("LockOn");
+        // 命中・爆発の音量とは独立してロックの三連音を鳴らす。
+        lockTone = gameObject.AddComponent<AudioSource>();
+        lockTone.playOnAwake=false;
+        lockTone.clip=Read("LockOn");
+        lockTone.volume=LockVolume;
         game.cannon.RivalLocked += PlayLock;
         game.cannon.Confirmed += PlayImpact;
     }
 
-    AudioClip shipHitClip, cpClip, lockClip;
+    AudioClip shipHitClip, cpClip;
     int lastTaken, lastCp, lastRepairs, lastLosses, lastRestarts;
     bool finishPlayed;
 
     void PlayLock()
     {
         if (Blocked || game.Paused || game.ChangingScene || game.phase != GameBootstrap.Phase.Race || FxGain<=0) return;
-        contact.PlayOneShot(lockClip, .64f);
+        lockUntil=Time.time+lockTone.clip.length;
+        lockTone.volume=RaceLockVolume;
+        if (Time.time<duckUntil) radio.volume=VoiceGain*SharedHeadroom;
+        lockTone.Play();
+        gunSrc.volume=Mathf.Min(gunSrc.volume,FxGain*.56f);
     }
 
     // 短い間だけ発射音、走行音とBGMを引き、徐々に戻す。ユーザー設定と声のレベルは保つ。
@@ -331,6 +358,8 @@ public class SoundFx : MonoBehaviour
         {
             if (finishPlayed) return;
             finishPlayed = true;
+            lockTone.Stop();
+            lockUntil=0;
             Call(finish);
             music.Stop();
             music.loop = false;
@@ -361,12 +390,15 @@ public class SoundFx : MonoBehaviour
         Announce();
         bool speaking = Time.time < duckUntil;
         if (Time.time>=hitDuckUntil) impactMix=Mathf.MoveTowards(impactMix,0,dt*6.5f);
-        float bed = (1-impactMix*.57f) * AmbienceGain * .78f * (finishPlayed ? .17f : speaking ? .43f : 1);
-        radio.volume = VoiceGain;
-        float mix = finishPlayed ? 1 : .54f*(1-.48f*impactMix);
+        // 三連音が響く間だけ背景と発射音に余裕を作り、最後の音の後で戻す。
+        float cue=Mathf.Clamp01((lockUntil-Time.time)*24);
+        lockTone.volume=RaceLockVolume;
+        float bed = (1-cue*.33f) * (1-impactMix*.57f) * AmbienceGain * .78f * (finishPlayed ? .17f : speaking ? .43f : 1);
+        radio.volume = VoiceGain*Mathf.Lerp(1,SharedHeadroom,cue);
+        float mix = finishPlayed ? 1 : .54f*(1-.48f*impactMix)*(1-.30f*cue);
         music.volume = Mathf.MoveTowards(music.volume, MusicGain * mix * (speaking ? .48f : 1), dt*1.3f);
         oneShot.volume = FxGain * (finishPlayed ? .08f : speaking ? .56f : 1);
-        gunSrc.volume = oneShot.volume * (1-impactMix*.76f);
+        gunSrc.volume = oneShot.volume * (1-impactMix*.76f) * (1-cue*.44f);
         contact.volume = FxGain * (finishPlayed ? .08f : speaking ? .68f : 1);
 
         if (ship.Recovering) bed *= .11f;

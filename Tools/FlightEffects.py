@@ -134,15 +134,17 @@ def boost(gate):
 
 
 def lock_on():
-    """Two crisp, rising notes. The gap and short release separate them from the gun."""
-    t = clock(.168)
+    """One rising three-pip cue, baked as a single clip for consistent timing."""
+    t = clock(.25)
+
     def pip(hz, length):
-        p = TAU * (hz*t + .42*(1 - np.exp(-300*t)))
-        tone = .74*np.sin(p) + .16*np.sin(2*p) + .065*np.sin(3*p)
-        gate = (1-np.exp(-t/.0016))*np.exp(-(t/length)**4)
-        return gate*(tone + .031*band(t,972,950,3200)*np.exp(-t/.007))
-    pair = .89*pip(1480,.039) + later(pip(1975,.048),.067)
-    write("LockOn", pair+.12*later(pair,.015), .76)
+        phase = TAU * (hz*t + .15*(1 - np.exp(-320*t)))
+        tone = .91*np.sin(phase) + .17*np.sin(2*phase) + .055*np.sin(3*phase)
+        gate = (1-np.exp(-t/.0018))*np.exp(-(t/length)**6)
+        return gate*tone
+
+    cue = pip(1568,.045) + later(pip(1760,.045),.079) + later(pip(2093,.055),.158)
+    write("LockOn", cue+.07*later(cue,.009), .84)
 
 
 def cues():

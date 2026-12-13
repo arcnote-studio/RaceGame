@@ -10,7 +10,7 @@ public class Racer
     public bool isPlayer;
 
     public int cp;              // 通過したチェックポイントの数（1周4つ×3周=12でゴール）
-    public const int KnockoutPoints = 600;
+    public const int KnockoutPoints = 500;
     public int cpScore, finishBonus;
     public int targetsDestroyed { get; private set; }
     public int Knockouts { get; private set; }
