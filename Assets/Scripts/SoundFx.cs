@@ -233,7 +233,7 @@ public class SoundFx : MonoBehaviour
     }
 
     AudioClip shipHitClip, cpClip;
-    int lastTaken, lastCp, lastRepairs, lastLosses, lastRestarts;
+    int lastTaken, lastCp, lastCharges, lastRepairs, lastLosses, lastRestarts;
     bool finishPlayed;
 
     void PlayLock()
@@ -432,6 +432,11 @@ public class SoundFx : MonoBehaviour
         {
             lastRepairs=ship.Repairs;
             oneShot.PlayOneShot(lapClip,.35f);
+        }
+        if (ship.Charges != lastCharges)
+        {
+            lastCharges=ship.Charges;
+            if (!wasHot || ship.BoostOverheated) oneShot.PlayOneShot(readyClip,.56f);
         }
         if (ship.GatePasses != lastGate)
         {

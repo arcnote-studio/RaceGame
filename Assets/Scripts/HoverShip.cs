@@ -172,7 +172,12 @@ public partial class HoverShip : MonoBehaviour
             var p = -ControlUp*(Track.TubeR-rideGap);
             X=p.x; Y=p.y;
         }
-        else { X += dx; Y += dy; }
+        else
+        {
+            float min=track.Divider(Progress);
+            X=min>0 ? Mathf.Sign(X)*Mathf.Max(min,Mathf.Sign(X)*(X+dx)) : X+dx;
+            Y+=dy;
+        }
         Speed *= speedScale;
     }
 
@@ -271,6 +276,11 @@ public partial class HoverShip : MonoBehaviour
         if(index<0) return;
         GateStreak=GateActive && lastGateIndex+1==index && track.BoostGates[index].step>1 ? GateStreak+1:1;
         lastGateIndex=index;
+        IgniteGate();
+    }
+
+    void IgniteGate()
+    {
         // 連続通過でも最高速は1回分。ブレーキで加速を解除できる。
         GatePasses++;
         launchTime=Time.time;
@@ -455,6 +465,7 @@ public partial class HoverShip : MonoBehaviour
             }
         }
         X = pos.x; Y = pos.y;
+        PassFeature(from,previous);
         CheckGate(from,previous);
         CheckRepair(from,previous);
 

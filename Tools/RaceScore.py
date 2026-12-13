@@ -279,4 +279,62 @@ F#m7   A5:6 G5 F#5:3 E5:1 C#5 E5
 Gmaj7  B5:6 A5 G5:4 F#5 D5
 F#7    E5:4 C#5:4 A#4:4 -:4
 """),
+    # HIGHRISE. Answer the offbeat brass call with a rising glassy phrase.
+    Theme("Crosswind", 152, "city", "horn", "prism", """
+Dbmaj7  - F5 F5:3 Eb5:1 C5:4 Ab4 C5
+Eb      Bb4 Eb5 - Eb5 G5:4 F5 Eb5
+Fm7     C5:3 Ab4:1 C5 F5 - Ab5 G5 F5
+Ab      Eb5:6 C5:4 - Ab4 Bb4
+Dbmaj7  - F5 F5:3 Eb5:1 C5:4 Ab4 C5
+Eb      Bb4 Eb5 - Eb5 G5:4 Ab5 G5
+Bbm7    F5:3 Db5:1 F5 Bb5 - Ab5 F5 Db5
+C7      E5:6 G5 C5:4 -:4
+
+Abmaj7  Eb5:4 C5 Ab4 Bb4 C5:4 G4
+Bbm7    F4 Bb4 Db5:4 F5:6 Eb5
+Cm7     G5:4 Eb5 C5 D5 Eb5:4 Bb4
+Dbmaj7  Ab4 C5 Db5:4 Ab5:6 -
+Bbm7    Bb4 Db5:4 C5 F5 Db5:4 C5
+Eb9     Bb4 Eb5:4 Db5 G5 F5:4 Eb5
+Abmaj7  C5:4 Eb5 G5 - Ab5 G5 Eb5
+C7      E5:4 C5:4 Bb4:4 G4:4
+
+Fm7     Ab4 C5 F5:6 C5:4 Ab4
+Eb      G4 Bb4 Eb5:6 Bb4:4 G4
+Dbmaj7  F4 Ab4 Db5:6 C5:4 Ab4
+Cm7     G4 C5 Eb5:4 G5:4 - Eb5
+Bbm7    F5:3 Db5:1 Bb4:4 - F5 Eb5 Db5
+Cm7     G5:3 Eb5:1 C5:4 - G5 F5 Eb5
+Dbmaj7  Ab5:6 G5 F5:4 Eb5 Db5
+C7      C5 E5 G5:4 C5:4 -:4
+"""),
+    # FOUNDRY. Hammering unisons, then long high notes over a rolling bass.
+    Theme("Redline", 172, "rock", "guitar", "pulse", """
+Em      E4 E4 B4:3 A4:1 G4 E4 D5:4
+Cmaj7   C5:3 B4:1 G4:4 E4 G4 B4 C5
+D       D5:4 A4 D5 F#5:3 E5:1 D5 A4
+B7      B4:6 D#5:4 - F#4 B4
+Em      E4 E4 B4:3 A4:1 G4 E4 G5:4
+Cmaj7   E5:3 D5:1 C5:4 G4 B4 C5 E5
+Am7     A5:4 E5 A5 G5:3 E5:1 C5 A4
+B7      F#5:6 D#5 B4:4 -:4
+
+C       G5:6 E5 C5:4 D5 E5
+D       F#5:6 D5 A4:4 B4 D5
+Em7     E5:4 B4 E5 G5:4 F#5 E5
+Bm7     D5:8 B4:4 - F#4
+C       G4 C5 G5:6 E5 D5 C5
+D       A4 D5 A5:6 F#5 E5 D5
+Am7     E5:4 C5 E5 G5:4 A5:4
+B7      F#5:4 D#5:4 B4:4 -:4
+
+Em      E5:3 -:1 E5 B4 E5:3 -:1 E5 G5
+F       F5:3 -:1 F5 C5 A4:4 C5 F5
+Em      E5:3 -:1 E5 B4 E5:3 -:1 E5 D5
+D       A4 D5 F#5:4 A5:4 F#5 D5
+Cmaj7   C5:4 E5 C5 G4 B4 C5:4
+Am7     A4:4 C5 E5 G5 E5 A5:4
+F#7     F#5:4 C#5 F#5 E5:4 C#5 A#4
+B7      B4 D#5 F#5:4 B4:4 -:4
+"""),
 )

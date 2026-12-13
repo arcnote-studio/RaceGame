@@ -6,7 +6,11 @@
     <title>RaceGame - Hover Race Prototype</title>
     <link rel="shortcut icon" href="TemplateData/favicon.ico">
     <link rel="stylesheet" href="TemplateData/style.css">
-      <style>html,body{margin:0;overflow:hidden;overscroll-behavior:none;} #unity-canvas{touch-action:none;}</style>
+      <style>
+      html,body{margin:0;overflow:hidden;overscroll-behavior:none;}
+      #unity-canvas{touch-action:none;display:block;}
+      #unity-container.unity-mobile{inset:0;width:100%;height:100%;width:100dvw;height:100dvh;}
+    </style>
   </head>
   <body>
     <div id="unity-container" class="unity-desktop">
@@ -53,12 +57,12 @@
       }
 
       var buildUrl = "Build";
-      var loaderUrl = buildUrl + "/docs.loader.js?v=5c0c66f7d596478c84685d97c8053601";
+      var loaderUrl = buildUrl + "/docs.loader.js?v=8ec3f394d7684c72ab332f2c331eec07";
       var config = {
         arguments: [],
-        dataUrl: buildUrl + "/docs.data.unityweb?v=5c0c66f7d596478c84685d97c8053601",
-        frameworkUrl: buildUrl + "/docs.framework.js.unityweb?v=5c0c66f7d596478c84685d97c8053601",
-        codeUrl: buildUrl + "/docs.wasm.unityweb?v=5c0c66f7d596478c84685d97c8053601",
+        dataUrl: buildUrl + "/docs.data.unityweb?v=8ec3f394d7684c72ab332f2c331eec07",
+        frameworkUrl: buildUrl + "/docs.framework.js.unityweb?v=8ec3f394d7684c72ab332f2c331eec07",
+        codeUrl: buildUrl + "/docs.wasm.unityweb?v=8ec3f394d7684c72ab332f2c331eec07",
         streamingAssetsUrl: "StreamingAssets",
         companyName: "ArcNote",
         productName: "RaceGame",
@@ -88,12 +92,12 @@
       // JS_FileSystem_Sync() behavior, but in future Unity version, this will be
       // expected to change.
 
-      if (/iPhone|iPad|iPod|Android/i.test(navigator.userAgent)) {
+      if (/iPhone|iPad|iPod|Android/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) {
         // Mobile device style: fill the whole browser client area with the game canvas:
 
         var meta = document.createElement('meta');
         meta.name = 'viewport';
-        meta.content = 'width=device-width, height=device-height, initial-scale=1.0, user-scalable=no, shrink-to-fit=yes';
+        meta.content = 'width=device-width, initial-scale=1.0, user-scalable=no';
         document.getElementsByTagName('head')[0].appendChild(meta);
         document.querySelector("#unity-container").className = "unity-mobile";
         canvas.className = "unity-mobile";

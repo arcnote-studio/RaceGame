@@ -1,6 +1,8 @@
 // 空と塔の根元を同じ色調で描く。元の雲海は全ルートで共用。
 half3 Horizon(float route)
 {
+    if(route>9.5) return half3(.115,.074,.107);
+    if(route>8.5) return half3(.50,.777,.96);
     if(route>7.5) return half3(.008,.252,.397);
     if(route>6.5) return half3(.043,.065,.149);
     if(route>5.5) return half3(.57,.904,.98);
@@ -59,6 +61,14 @@ half3 RouteSky(half3 source, float3 ray, float route)
 {
     if (route < 0.5) return source;
     half light = dot(source,half3(.26,.57,.17));
+    if(route>9.5) return lerp(Horizon(route),half3(.066,.088,.147)+.23*source,smoothstep(.01,.7,ray.y));
+    if(route>8.5)
+    {
+        float sun=saturate(dot(ray,normalize(float3(-.4,.41,.74))));
+        half3 air=lerp(Horizon(route),half3(.019,.32,.68),smoothstep(-.18,.65,ray.y));
+        air=lerp(air,half3(.98,.965,.91),smoothstep(.4,.9,light)*smoothstep(.02,.3,ray.y));
+        return air+half3(1,.88,.62)*(.45*pow(sun,24)+.86*pow(sun,247)+3*smoothstep(.998,.999,sun));
+    }
     if(route>7.5)
     {
         // 海面の明るい窓と、遠方へ拡散する光の柱。

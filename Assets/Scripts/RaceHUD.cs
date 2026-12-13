@@ -42,8 +42,10 @@ public partial class RaceHUD : MonoBehaviour
 
 #if UNITY_WEBGL && !UNITY_EDITOR
     [System.Runtime.InteropServices.DllImport("__Internal")] static extern void RG_InitTouch();
-    [System.Runtime.InteropServices.DllImport("__Internal")] static extern int RG_GetTouches(float[] buf, int max);
+    [System.Runtime.InteropServices.DllImport("__Internal")] static extern int RG_GetTouches(float[] buf, int max, int width, int height);
     [System.Runtime.InteropServices.DllImport("__Internal")] static extern int RG_TakeEnter();
+#else
+    int inputWidth, inputHeight;
 #endif
     const int MaxTouches = 10;
     const int TouchStride = 6; // TouchInput.jslib と共通
@@ -60,28 +62,33 @@ public partial class RaceHUD : MonoBehaviour
 
     }
 
+    void ResetPointers()
+    {
+        menuHeld = false;
+        stickId = menuPointer = -1;
+        touchStick = keyStick = Vector2.zero;
+        fingerButton.Clear();
+        seenFingers.Clear();
+        menuTaps.Clear();
+        ShipInput.LeftBoostButton = true;
+    }
+
     void Update()
     {
-        if (game.Sound.PollInterruption())
-        {
-            menuHeld = false;
-            stickId = menuPointer = -1;
-            touchStick = keyStick = Vector2.zero;
-            fingerButton.Clear();
-            menuTaps.Clear();
-        }
+        ShipInput.LeftBoostButton = false;
+        if (game.Sound.PollInterruption()) ResetPointers();
         float dt = Time.unscaledDeltaTime;
         fps = Mathf.Lerp(fps, 1f / Mathf.Max(dt, 0.001f), 0.05f);
 
         touchBoost = touchBrake = touchFire = firePressed = false;
         ShipInput.BoostPressed = Input.GetKeyDown(KeyCode.Space);
-        ShipInput.LeftBoostButton = false;
         bool stickSeen = false;
         menuHeld = false;
 
 #if UNITY_WEBGL && !UNITY_EDITOR
         // ブラウザから直接読んだタッチ（複数の指を確実に扱うため）
-        int n = RG_GetTouches(touchBuf, MaxTouches);
+        int n = RG_GetTouches(touchBuf, MaxTouches, Screen.width, Screen.height);
+        if (n < 0) { ResetPointers(); n = ~n; }
         for (int i = 0; i < n; i++)
         {
             int j = i * TouchStride;
@@ -99,6 +106,12 @@ public partial class RaceHUD : MonoBehaviour
             }
         }
 #else
+        if (inputWidth != Screen.width || inputHeight != Screen.height)
+        {
+            ResetPointers();
+            inputWidth = Screen.width;
+            inputHeight = Screen.height;
+        }
         for (int i = 0; i < Input.touchCount; i++)
         {
             var t = Input.GetTouch(i);
@@ -311,12 +324,17 @@ public partial class RaceHUD : MonoBehaviour
         GUI.color=c; GUI.DrawTexture(r,white); GUI.color=old;
     }
 
-    void Label(Rect r,string message,float size,TextAnchor align,Color color,bool italic=false)
+    void Label(Rect r,string message,float size,TextAnchor align,Color color,bool italic=false,bool fitWidth=false)
     {
         if(style==null) style=new GUIStyle(GUI.skin.label) { padding=new RectOffset(),wordWrap=false,clipping=TextClipping.Overflow };
         style.fontSize=Mathf.Max(8,Mathf.RoundToInt(Unit*size));
         style.alignment=align;
         style.fontStyle=italic ? FontStyle.BoldAndItalic : FontStyle.Bold;
+        if(fitWidth)
+        {
+            float width=style.CalcSize(new GUIContent(message)).x;
+            if(width>r.width) style.fontSize=Mathf.Max(1,Mathf.FloorToInt(style.fontSize*r.width/width));
+        }
         float d=Mathf.Max(1,Unit*size*.048f);
         var shade=r;
         style.normal.textColor=new Color(.003f,.033f,.08f,color.a*.88f);
@@ -469,6 +487,17 @@ public partial class RaceHUD : MonoBehaviour
         float attach=t.RideWeight(s);
         float look=Mathf.Lerp(t.GuideDistance(s,ship.Speed),120f,attach);
         Vector2 offset=t.InTube(s+look,1f) ? new Vector2(ship.X,ship.Y)*(.77f*attach) : Vector2.zero;
+        if(t.NearFeature(s,515,t.CourseId==Track.HighriseId?96:0,out var feature,out float d))
+        {
+            // タワー中央には誘導しない。工場では到達時に開いている高さを予告。
+            look=Mathf.Clamp(d,95,look);
+            if(t.CourseId==Track.HighriseId)
+            {
+                float side=Mathf.Abs(ship.X)>5 ? Mathf.Sign(ship.X) : feature.RushSide;
+                offset.x=side*62*Mathf.SmoothStep(0,1,(515-d)/195);
+            }
+            else offset.y=feature.TargetY(ship,d)*Mathf.SmoothStep(0,1,(515-d)/128);
+        }
         var sp=cam.WorldToScreenPoint(t.Point(s+look,offset.x,offset.y));
         var pt=new Vector2(sp.x,h-sp.y);
         var center=new Vector2(w*.5f,h*.48f);
@@ -492,6 +521,37 @@ public partial class RaceHUD : MonoBehaviour
         float size=edge?h*.087f:straight?h*.047f:h*.061f;
         Icon(6,pt,size,straight?.87f:1,angle);
         return new Rect(pt.x-.59f*size,pt.y-.59f*size,1.18f*size,1.18f*size);
+    }
+
+    void DrawFeature(HoverShip ship)
+    {
+        var track=game.track;
+        if(track.Features.Length==0 || game.player.finished || game.Signal>=0) return;
+        float u=Unit;
+        var plate=new Rect(Screen.width*.5f-.266f*u,.21f*u,.532f*u,.065f*u);
+        var center=TextAnchor.MiddleCenter;
+        if(track.NearFeature(ship.Progress,590,0,out var entry,out float d))
+        {
+            Fill(plate,Navy);
+            if(track.CourseId==Track.HighriseId)
+            {
+                for(int side=-1;side<=1;side+=2)
+                {
+                    bool rush=entry.RushSide==side;
+                    var cell=new Rect(plate.center.x+u*(side*.165f-.10f),plate.y,u*.20f,plate.height);
+                    Label(cell,rush?"RUSH":"CHARGE",.034f,center,rush?Lemon:Frost,true);
+                }
+                Label(plate,Mathf.CeilToInt(d)+" m",.027f,center,Color.white);
+            }
+            else Label(plate,"HEAT VENT    "+Mathf.CeilToInt(d)+" m",.034f,center,Frost,true);
+        }
+        else if(Time.time<ship.PassageUntil && ship.LastPassage!=HoverShip.Passage.None)
+        {
+            Fill(plate,Navy);
+            bool hot=ship.LastPassage==HoverShip.Passage.Heat;
+            Label(plate,hot?"HEAT   /   -22% SPEED":ship.LastPassage==HoverShip.Passage.Clean?"CLEAR":"CHARGED",
+                .037f,center,hot?new Color(1,.46f,.19f):Frost,true);
+        }
     }
 
     static readonly Color RepairMint=new(.39f,1,.66f);
@@ -807,6 +867,7 @@ public partial class RaceHUD : MonoBehaviour
         if(me.Score>0) points+="  ("+GameBootstrap.Ordinal(game.ScoreRanking().IndexOf(me)+1)+")";
         Label(new Rect(l+.184f*u,.077f*u,.57f*u,.056f*u),points,.04f*hudFit,left,Color.white,true);
         DrawHull(ship,cam);
+        DrawFeature(ship);
         if(game.lapFlash>0 && game.lastLap>0 && !me.finished)
         {
             string split=Mathf.Approximately(game.lastLap,game.bestLap)?"BEST LAP  ":"LAST LAP  ";

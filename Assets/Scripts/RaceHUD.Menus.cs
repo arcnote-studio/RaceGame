@@ -10,7 +10,7 @@ public partial class RaceHUD
     int cursor, course, set;
     bool details, confirmExit;
     readonly List<int> order = new List<int>(RacePlan.MaxRounds);
-    static readonly Color[] RouteColor = { new(.32f,.95f,1), new(1,.64f,.27f), new(.77f,.65f,1), new(1,.46f,.71f), new(.32f,1,.73f), new(1,.72f,.27f), new(.31f,.87f,1), new(.88f,.63f,1), new(.23f,1,.82f) };
+    static readonly Color[] RouteColor = { new(.32f,.95f,1), new(1,.64f,.27f), new(.77f,.65f,1), new(1,.46f,.71f), new(.32f,1,.73f), new(1,.72f,.27f), new(.31f,.87f,1), new(.88f,.63f,1), new(.23f,1,.82f), new(.5f,.85f,1), new(1,.49f,.23f) };
     static readonly Color Panel = new(.016f,.071f,.153f,.94f), Highlight = new(.027f,.435f,.612f,.99f);
     static readonly string[] Modes = { "SINGLE RACE", "GRAND PRIX", "CUSTOM CUP" };
     static readonly string[] Summaries = { "Pick a course and beat your record", "Race a set on Easy or Hard", "Choose 2 to 5 races in any order" };
@@ -22,9 +22,9 @@ public partial class RaceHUD
     Rect ModeRect(int i) => Box(.524f,.185f+i*.201f,.437f,.172f);
     Rect CourseRect(int i)
     {
-        if(page!=Page.Custom) return Box(.524f,.159f+i*.091f,.437f,.084f);
+        bool custom=page==Page.Custom;
         bool last=i==Track.Courses.Length-1 && i%2==0;
-        return Box(.524f+.222f*(i%2),.164f+i/2*.127f,last?.437f:.215f,.116f);
+        return Box(.524f+.222f*(i%2),.157f+i/2*(custom?.107f:.136f),last?.437f:.215f,custom?.099f:.126f);
     }
     Rect SetRect(int i) => Box(.524f,.19f+i*.314f,.437f,.284f);
     Rect ExtraRect(int i) => Box(.524f+.227f*i,.816f,.210f,.12f);
@@ -182,7 +182,7 @@ public partial class RaceHUD
         }
         int count = page == Page.Home ? Modes.Length :
             page == Page.Sets ? RacePlan.Sets.Length : Track.Courses.Length;
-        cursor = (cursor + dx + dy*(page==Page.Custom?2:1) + count) % count;
+        cursor = (cursor + dx + dy*(page==Page.Custom || page==Page.Single?2:1) + count) % count;
         if (enter || (space && page != Page.Custom)) { Choose(cursor); return; }
         for (int i=0;i<count;i++)
             if (Hit(page == Page.Sets ? SetRect(i) : page == Page.Home ? ModeRect(i) : CourseRect(i))) { Choose(i); return; }
@@ -242,10 +242,13 @@ public partial class RaceHUD
                     (i+1).ToString("00")+"   /   "+route.tunnels.Length+" TUBES",.025f,color);
                 continue;
             }
-            Text(new Rect(r.x+r.width*.038f,r.y,r.width*.094f,r.height),(i+1).ToString("00"),.031f,color,true);
-            Text(new Rect(r.x+r.width*.138f,r.y,r.width*.54f,r.height*.56f),route.name,.035f,Color.white,true);
-            Text(new Rect(r.x+r.width*.66f,r.y,r.width*.29f,r.height*.56f),route.tunnels.Length+" TUBES",.024f,color,false,TextAnchor.MiddleRight);
-            Text(new Rect(r.x+r.width*.138f,r.y+r.height*.5f,r.width*.85f,r.height*.46f),route.description,.026f,Frost);
+            // 番号・コース名・筒の本数を別の枠に収める。4:3や小さい端末でも隣のカードにはみ出さない。
+            Rect Top(float x,float w) => new Rect(r.x+r.width*x,r.y,r.width*w,r.height*.57f);
+            Label(Top(.05f,.106f),(i+1).ToString("00"),.025f*Fit,TextAnchor.MiddleLeft,color,true,true);
+            Label(Top(.174f,.53f),route.name,.031f*Fit,TextAnchor.MiddleLeft,Color.white,true,true);
+            Label(Top(.721f,.237f),route.tunnels.Length+" TUBES",.019f*Fit,TextAnchor.MiddleRight,color,false,true);
+            Label(new Rect(r.x+r.width*.05f,r.y+r.height*.48f,r.width*.91f,r.height*.44f),
+                route.description,.024f*Fit,TextAnchor.MiddleLeft,Frost,false,true);
         }
     }
 
@@ -302,13 +305,13 @@ public partial class RaceHUD
         if (single)
         {
             CourseList(true);
-            Fill(Box(.028f,.514f,.432f,.453f),Panel);
-            Text(Box(.04f,.520f,.116f,.045f),"RECORDS",.027f,Frost,true);
+            Fill(Box(.028f,.467f,.432f,.5f),Panel);
+            Text(Box(.04f,.469f,.116f,.045f),"RECORDS",.027f,Frost,true);
             for (int col=0;col<3;col++)
-                Text(Box(.156f+.098f*col,.520f,.092f,.045f),col==0?"TIME":col==1?"LAP":"PTS",.026f,Frost,false,TextAnchor.MiddleRight);
+                Text(Box(.156f+.098f*col,.469f,.092f,.045f),col==0?"TIME":col==1?"LAP":"PTS",.026f,Frost,false,TextAnchor.MiddleRight);
             for (int i=0;i<Track.Courses.Length;i++)
             {
-                float y=.566f+i*.0435f;
+                float y=.51f+i*.041f;
                 Text(Box(.04f,y,.116f,.043f),Track.Courses[i].name,.025f,RouteColor[i]);
                 float time=RaceRecords.Time(i),lap=RaceRecords.Lap(i);
                 int pts=RaceRecords.Score(i);

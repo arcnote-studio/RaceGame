@@ -58,11 +58,32 @@ mergeInto(LibraryManager.library, {
     var st = { touches: {}, byIdent: {}, serial: 0, enter: false };
     window.__rgTouch = st;
     var canvas = document.querySelector('#unity-canvas') || Module.canvas;
-    function pos(cx, cy) {
+    // 画面回転中は CSS の表示領域と Unity の描画バッファが別々のフレームで変わる。
+    // 以前の領域の押下と新しい領域の解放を組み合わせない。回転後の最初の押下は残す。
+    var rect, angle;
+    function layout() {
       var r = canvas.getBoundingClientRect();
-      return { x: (cx - r.left) / r.width, y: 1 - (cy - r.top) / r.height };
+      var next = window.screen && window.screen.orientation ? window.screen.orientation.angle : window.orientation;
+      if (rect && (angle !== next || rect.left !== r.left || rect.top !== r.top ||
+                   rect.width !== r.width || rect.height !== r.height)) {
+        clear();
+        st.resized = true;
+      }
+      rect = r;
+      st.landscape = r.width > r.height;
+      angle = next;
+      return r.width > 0 && r.height > 0;
     }
+    function pos(cx, cy) {
+      return { x: (cx - rect.left) / rect.width, y: 1 - (cy - rect.top) / rect.height };
+    }
+    layout();
+    st.layout = layout;
+    window.addEventListener('resize', layout);
+    window.addEventListener('orientationchange', layout);
+    if (window.visualViewport) window.visualViewport.addEventListener('resize', layout);
     function release(ident, cx, cy, cancel) {
+      if (!cancel && !layout()) return;
       var key = st.byIdent[ident];
       if (key === undefined) return;
       delete st.byIdent[ident];
@@ -74,6 +95,7 @@ mergeInto(LibraryManager.library, {
       t.dead = true;
     }
     function start(ident, cx, cy, base) {
+      if (!layout()) return;
       release(ident, cx, cy, true); // 古い指を確定せずに破棄
       var key = base + (++st.serial);
       st.byIdent[ident] = key;
@@ -81,6 +103,7 @@ mergeInto(LibraryManager.library, {
       st.touches[key] = { x: p.x, y: p.y, startX: p.x, startY: p.y, seen: false, dead: false };
     }
     function move(ident, cx, cy) {
+      if (st.byIdent[ident] === undefined || !layout()) return;
       var key = st.byIdent[ident];
       if (key === undefined) return;
       var t = st.touches[key];
@@ -144,9 +167,21 @@ mergeInto(LibraryManager.library, {
 
   // 1フレーム内で終わったタップでも押下と解放の両座標を渡す。
   // [番号, 押下X, 押下Y, 現在X, 現在Y, 状態ビット (1=押下、2=解放)]
-  RG_GetTouches: function (buf, max) {
+  RG_GetTouches: function (buf, max, screenW, screenH) {
     var st = window.__rgTouch;
     if (!st) return 0;
+    // 初回だけ件数のビット反転で C# に旧レイアウトのキャンセルを通知する。
+    // 画面の縦横がまだ入れ替わっていない1フレームは、新しいタップの読み出しを待つ。
+    var pending = st.resized;
+    if (!pending) for (var id in st.touches) { pending = true; break; }
+    if (pending) {
+      var valid = st.layout();
+      if (!valid || (screenW && screenH && (screenW > screenH) !== st.landscape)) {
+        var reset = st.resized;
+        st.resized = false;
+        return reset ? -1 : 0;
+      }
+    }
     var n = 0;
     var base = buf >> 2;
     for (var key in st.touches) {
@@ -164,6 +199,8 @@ mergeInto(LibraryManager.library, {
     }
     // 離れた指は、一度読んだら消す
     for (var k2 in st.touches) if (st.touches[k2].dead && st.touches[k2].seen) delete st.touches[k2];
-    return n;
+    if (!st.resized) return n;
+    st.resized = false;
+    return ~n;
   }
 });

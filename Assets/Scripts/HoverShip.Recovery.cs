@@ -18,7 +18,7 @@ public partial class HoverShip
     public float Restored { get; private set; }
     public TargetField Effects { private get; set; }
 
-    float downAt, returnY;
+    float downAt, returnX, returnY;
     int nextBurst;
     Vector3 lostPosition;
     Quaternion lostRotation;
@@ -41,6 +41,7 @@ public partial class HoverShip
         lostPosition = transform.position;
         lostRotation = transform.rotation;
         // 筒の中なら底面、吸着区間ならそこから自然に底面へ達する高さ。
+        returnX = Mathf.Sign(X)*track.Divider(Progress);
         returnY = -track.RideWeight(Progress)*(Track.TubeR-rideGap);
         input = default;
         Speed = slip = Yaw = Pitch = ControlRoll = entryAngle = 0;
@@ -66,7 +67,7 @@ public partial class HoverShip
             Hull = MaxHull;
             Speed = maxSpeed * speedMul;
             OnWall = track.InTube(Progress);
-            X = 0; Y = returnY;
+            X = returnX; Y = returnY;
             regenWait = 0;
             UpdateTransform();
             return;
@@ -98,8 +99,8 @@ public partial class HoverShip
         float arrival=(age-FallSeconds)/ArrivalSeconds;
         float high=tube?Track.TubeR-6:73;
         float height = Mathf.SmoothStep(high,returnY,arrival);
-        transform.SetPositionAndRotation(center+up*height,pose*Quaternion.Euler(9*(1-arrival),0,0));
+        transform.SetPositionAndRotation(center+right*returnX+up*height,pose*Quaternion.Euler(9*(1-arrival),0,0));
         model.Drive(arrival,false,false);
-        X=0; Y=returnY;
+        X=returnX; Y=returnY;
     }
 }

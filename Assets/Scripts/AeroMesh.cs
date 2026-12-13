@@ -38,6 +38,8 @@ public static class RaceArt
             Track.TidalId => new Vector4(.04f,1.21f,1.5f,1),
             Track.CaveId => new Vector4(.78f,.37f,1.64f,1),
             Track.AbyssId => new Vector4(1.64f,.35f,.073f,1),
+            Track.HighriseId => new Vector4(.06f,1.24f,1.8f,1),
+            Track.FoundryId => new Vector4(1.7f,.19f,.025f,1),
             _ => new Vector4(.61f,.36f,1.6f,1)
         });
         Plume = Own(new Material(Resources.Load<Shader>("Jet")));

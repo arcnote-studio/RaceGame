@@ -146,6 +146,31 @@ public partial class Track : MonoBehaviour
         new(-1518,311,-902), new(-1100,162,-1154), new(-679,53,-967), new(-268,60,-939)
     };
 
+    public const int HighriseId=9, FoundryId=10;
+
+    // オフィス街はタワーの横で左右に分岐。連続する街区を縫って高架へ出る。
+    static readonly Vector3[] Highrise =
+    {
+        new(0,225,-510), new(0,198,50), new(107,182,468), new(508,225,625),
+        new(690,351,1000), new(610,402,1420), new(835,290,1770),
+        new(1300,195,1810), new(1620,155,1500), new(1660,152,1010),
+        new(2002,236,720), new(2407,282,631), new(2598,190,215),
+        new(2370,156,-200), new(1920,211,-290), new(1580,385,-536),
+        new(1491,445,-976), new(1140,357,-1260), new(690,218,-1180), new(254,240,-1101)
+    };
+
+    // 溶鉱炉を大きく回り込み、二度の切り返しと最終の長い冷却通路を通る。
+    static readonly Vector3[] Foundry =
+    {
+        new(0,196,-540), new(0,147,20), new(-298,160,370), new(-760,262,441),
+        new(-1001,364,850), new(-801,305,1260), new(-343,156,1386),
+        new(-40,132,1768), new(438,213,1850), new(786,304,1510),
+        new(777,195,1075), new(515,141,719), new(611,172,285),
+        new(1037,265,153), new(1454,313,295), new(1881,283,116),
+        new(1990,155,-352), new(1630,134,-697), new(1144,204,-719),
+        new(726,277,-995), new(260,247,-962)
+    };
+
     public sealed class Course
     {
         public readonly string name, description, music;
@@ -166,12 +191,12 @@ public partial class Track : MonoBehaviour
     {
         new("SKYLINE", "Straight triple boost", "Updraft", ControlPoints,
             new[]{.033f,.263f,.331f,.369f,.637f,.708f,.919f}, new Vector2(450f,1050f) * HScale, new Vector2(.42f,.52f), new Vector2(.76f,.84f)),
-        new("SUNSPIRE", "Twin peaks and uphill gates", "Daybreak", Sunspire,
+        new("SUNSPIRE", "Twin peaks, uphill gates", "Daybreak", Sunspire,
             new[]{.045f,.079f,.244f,.452f,.558f,.678f,.922f}, new Vector2(.114f,.184f), new Vector2(.316f,.396f), new Vector2(.734f,.855f)),
-        new("POLAR ARC", "Rapid S-turns and four rolls", "Iceblink", PolarArc,
+        new("POLAR ARC", "S-turns and four rolls", "Iceblink", PolarArc,
             new[]{.042f,.239f,.473f,.51f,.698f,.936f,.969f}, new Vector2(.093f,.177f), new Vector2(.315f,.405f),
             new Vector2(.55f,.643f), new Vector2(.767f,.878f)),
-        new("NEON BAY", "Tight turns under bridges", "NightShift", NeonBay,
+        new("NEON BAY", "Tight turns, low bridges", "NightShift", NeonBay,
             new[]{.044f,.106f,.251f,.414f,.578f,.777f,.855f}, new Vector2(.159f,.217f), new Vector2(.659f,.724f)),
         new("JADE RIFT", "Dive through the falls", "Cascade", JadeRift,
             new[]{.041f,.235f,.293f,.432f,.625f,.695f,.918f}, new Vector2(.113f,.185f), new Vector2(.336f,.399f),
@@ -179,13 +204,18 @@ public partial class Track : MonoBehaviour
         new("HELIX", "Spiral up twice, then dive", "Apogee", MakeHelix(),
             new[]{.036f,.119f,.307f,.39f,.553f,.716f,.901f}, new Vector2(.204f,.257f),
             new Vector2(.417f,.465f),new Vector2(.782f,.848f)),
-        new("TIDAL RUN", "Low slalom and double boost", "Surfline", Tidal,
+        new("TIDAL RUN", "Slalom and twin boosts", "Surfline", Tidal,
             new[]{.032f,.073f,.226f,.352f,.515f,.663f,.864f},new Vector2(.109f,.192f),new Vector2(.715f,.809f)),
-        new("ECHO CAVE", "Limestone bends and a hidden lake", "Geode", EchoCave,
+        new("ECHO CAVE", "Caverns and a hidden lake", "Geode", EchoCave,
             new[]{.095f,.249f,.329f,.41f,.641f,.711f,.884f},new Vector2(.146f,.214f),
             new Vector2(.486f,.562f),new Vector2(.756f,.827f)),
-        new("ABYSS", "Glass gallery and magnetic tubes", "Undertow", Abyss,
-            new[]{.098f,.249f,.345f,.422f,.543f,.627f,.884f},new Vector2(.145f,.211f),new Vector2(.665f,.744f))
+        new("ABYSS", "Glass and magnetic tubes", "Undertow", Abyss,
+            new[]{.098f,.249f,.345f,.422f,.543f,.627f,.884f},new Vector2(.145f,.211f),new Vector2(.665f,.744f)),
+        new("HIGHRISE", "Split for rush or charge", "Crosswind", Highrise,
+            new[]{.031f,.111f,.246f,.337f,.456f,.67f,.861f},new Vector2(.147f,.222f),new Vector2(.488f,.553f)),
+        new("FOUNDRY", "Dodge moving heat vents", "Redline", Foundry,
+            new[]{.029f,.105f,.237f,.313f,.452f,.673f,.89f},new Vector2(.133f,.202f),
+            new Vector2(.477f,.543f),new Vector2(.78f,.85f))
     };
     public int CourseId { get; private set; }
     public Course Route => Courses[CourseId];
@@ -208,6 +238,7 @@ public partial class Track : MonoBehaviour
         tubes.Clear();
         foreach (var t in Route.tunnels)
             tubes.Add(t.y > 1 ? t : t * Length); // 最初の筒だけ従来の開始位置・長さ（m）を保持
+        BuildFeatures();
         BuildMeshes();
         BuildRepairs();
         BuildBoostGates();
@@ -387,6 +418,11 @@ public partial class Track : MonoBehaviour
             case AbyssId:
                 width=131-28*Section(a,.425f,.584f);
                 height=101+21*Section(a,.245f,.357f); break;
+            case HighriseId:
+                width=106-27*Mathf.Max(Section(a,.23f,.36f),Section(a,.58f,.74f));
+                height=104; break;
+            case FoundryId:
+                width=109; height=91; break;
         }
         return new Vector2(Mathf.Lerp(width,TubeR,t),Mathf.Lerp(height,TubeR,t));
     }

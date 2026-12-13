@@ -115,6 +115,7 @@ public class AIPilot : MonoBehaviour
         float tx = laneX * bd.x * spread, ty = laneY * bd.y * spread;
 
         bool approachWall=ApproachGate(ref tx,ref ty,out float gateAngle);
+        track.PilotFeature(ship,ref tx,ref ty);
 
         // --- 通り道に向かう速さを、スティックの量に直す ---
         Vector2 err = new Vector2(tx - ship.X, ty - ship.Y);

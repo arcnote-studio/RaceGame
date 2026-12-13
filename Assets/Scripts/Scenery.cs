@@ -6,6 +6,11 @@ public static class Scenery
 {
     public static void Build(Track track, Transform parent)
     {
+        if (track.CourseId == Track.HighriseId || track.CourseId == Track.FoundryId)
+        {
+            WorksScenery.Build(track,parent);
+            return;
+        }
         if (track.CourseId == Track.NeonBayId) { NeonCity.Build(track,parent); return; }
         if (track.CourseId == Track.JadeRiftId) { MountainValley.Build(track,parent); return; }
         if (track.CourseId == Track.HelixId) { OrbitalLift.Build(track,parent); return; }

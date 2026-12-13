@@ -18,6 +18,7 @@ public partial class Track
             NeonBayId => new[]{90,-90}, JadeRiftId => new[]{90,180,-90},
             HelixId => new[]{-90,180,90}, TidalId => new[]{90,180},
             CaveId => new[]{90,-90,180}, AbyssId => new[]{180,90},
+            HighriseId => new[]{-90,90}, FoundryId => new[]{180,-90,90},
             _ => new[]{180,-90,0,90}
         };
         var gates=new System.Collections.Generic.List<Gate>(tubes.Count+6);
@@ -69,6 +70,12 @@ public partial class Track
             case AbyssId:
                 Series(.035f,219,new(0,-5),new(0,-6),new(-6,-5));
                 Single(.454f,-32,22); Series(.82f,230,new(27,8),new(11,-5)); break;
+            case HighriseId:
+                Single(.112f,-24,12); Series(.31f,219,new(-22,4),new(-6,8));
+                Single(.707f,18,-18); Single(.892f,-18,-11); break;
+            case FoundryId:
+                Series(.232f,218,new(18,4),new(14,0),new(10,-4));
+                Single(.645f,-38,0); Single(.9f,15,-7); break;
         }
         BoostGates=gates.ToArray();
         foreach (var gate in BoostGates) BuildBoostGate(gate);

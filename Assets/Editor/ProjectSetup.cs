@@ -191,9 +191,17 @@ public static class ProjectSetup
         }
         // 高解像度スマホで重くなりすぎないよう、描画解像度に上限をつける
         html = html.Replace("// config.devicePixelRatio = 1;", "config.devicePixelRatio = Math.min(window.devicePixelRatio || 1, 1.5);");
-        // タッチ操作でページがスクロール・拡大されないようにする
-        if (!html.Contains("touch-action"))
-            html = html.Replace("</head>", "    <style>html,body{margin:0;overflow:hidden;overscroll-behavior:none;} #unity-canvas{touch-action:none;}</style>\n  </head>");
+        // 回転前の device-height を固定せず、ブラウザの表示領域に追従する。デスクトップ版iPadにも適用。
+        html = html.Replace("width=device-width, height=device-height,", "width=device-width,")
+            .Replace("user-scalable=no, shrink-to-fit=yes", "user-scalable=no")
+            .Replace("/iPhone|iPad|iPod|Android/i.test(navigator.userAgent)",
+                "/iPhone|iPad|iPod|Android/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)");
+        html = html.Replace("</head>", @"    <style>
+      html,body{margin:0;overflow:hidden;overscroll-behavior:none;}
+      #unity-canvas{touch-action:none;display:block;}
+      #unity-container.unity-mobile{inset:0;width:100%;height:100%;width:100dvw;height:100dvh;}
+    </style>
+  </head>");
         html = html.Replace("<title>Unity Web Player | RaceGame</title>", "<title>RaceGame - Hover Race Prototype</title>");
         File.WriteAllText(path, html);
     }

@@ -10,6 +10,12 @@ sealed class LandscapeBatch : MeshBuilder
     readonly Material material;
     readonly Transform parent;
 
+    public LandscapeBatch(Material material,Transform parent)
+    {
+        this.parent=parent;
+        this.material=material;
+    }
+
     public LandscapeBatch(Track track,Transform parent)
     {
         this.parent=parent;

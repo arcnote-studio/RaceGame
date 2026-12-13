@@ -1,0 +1,126 @@
+using UnityEngine;
+
+// 仕掛けの位置・表示・通過判定・CPUの誘導に同じコース座標を使う。
+public partial class Track
+{
+    public readonly struct Feature
+    {
+        public readonly float s;
+        public readonly int index;
+        public Feature(float s,int index) { this.s=s; this.index=index; }
+        public int RushSide => index%2==0 ? -1 : 1;
+        public const float HalfGap=32f;
+        public float Gap(float time) => 44f*Mathf.Sin(.88f*time+index*2.43f);
+        public float TargetY(HoverShip ship,float distance)
+            => Gap(Time.time+Mathf.Max(0,distance)/Mathf.Max(80,ship.Speed));
+    }
+
+    public Feature[] Features { get; private set; } = System.Array.Empty<Feature>();
+
+    void BuildFeatures()
+    {
+        float[] stations=CourseId switch {
+            HighriseId => new[]{.065f,.398f,.79f},
+            FoundryId => new[]{.068f,.349f,.411f,.705f,.742f},
+            _ => System.Array.Empty<float>()
+        };
+        Features=new Feature[stations.Length];
+        for(int i=0;i<stations.Length;i++) Features[i]=new Feature(stations[i]*Length,i);
+    }
+
+    public bool NearFeature(float progress,float ahead,float behind,out Feature feature,out float distance)
+    {
+        if(Features.Length!=0)
+        {
+            float s=Wrap(progress);
+            foreach(var entry in Features)
+            {
+                distance=entry.s-s;
+                if(distance < -behind || distance > ahead) continue;
+                feature=entry;
+                return true;
+            }
+        }
+        feature=default;
+        distance=0;
+        return false;
+    }
+
+    // タワーの手前で中央の通れない幅を徐々に広げる。筒や外壁とは重ならない。
+    public float Divider(float progress)
+    {
+        if(CourseId!=HighriseId || !NearFeature(progress,176,140,out _,out float d)) return 0;
+        return 36*Mathf.SmoothStep(0,1,(d>0 ? (176-d)/100 : (140+d)/64));
+    }
+
+    public void PilotFeature(HoverShip ship,ref float x,ref float y)
+    {
+        if(!NearFeature(ship.Progress,525,0,out var entry,out float d)) return;
+        float weight=Mathf.SmoothStep(0,1,(525-d)/112);
+        int lane=ship.spec==null ? 0 : (int)ship.spec.hull;
+        if(CourseId==HighriseId)
+        {
+            float side=ship.Energy<ship.maxEnergy*(.38f+.06f*(lane%5)) ? -entry.RushSide : entry.RushSide;
+            if(d<230) side=Mathf.Sign(ship.X);
+            x=Mathf.Lerp(x,side*(50+5*(lane%6)),weight);
+        }
+        else y=Mathf.Lerp(y,entry.TargetY(ship,d)+(lane-3.5f)*2.4f,weight);
+    }
+}
+
+public partial class HoverShip
+{
+    public enum Passage { None, Charge, Clean, Heat }
+    public Passage LastPassage { get; private set; }
+    public float PassageUntil { get; private set; }
+    public int Charges { get; private set; }
+
+    void PassFeature(float from,Vector2 previous)
+    {
+        if(track.Features.Length==0) return;
+        float minimum=track.Divider(Progress);
+        if(minimum>0)
+        {
+            float side=track.Divider(from)>0 ? Mathf.Sign(previous.x) :
+                Mathf.Abs(X)>.1f ? Mathf.Sign(X) : Mathf.Sign(Yaw);
+            if(X*side<minimum)
+            {
+                X=minimum*side;
+                if(Yaw*side<0) Yaw=0;
+            }
+        }
+        if(!controlEnabled || from>=track.Length*GameBootstrap.Laps ||
+           !track.NearFeature(from,Progress-from,0,out var entry,out float d) || d<=0) return;
+
+        PassageUntil=Time.time+.84f;
+        if(track.CourseId==Track.HighriseId)
+        {
+            if(Mathf.Sign(X)==entry.RushSide)
+            {
+                LastPassage=Passage.None;
+                GateStreak=1;
+                lastGateIndex=-1;
+                IgniteGate();
+            }
+            else
+            {
+                Energy=Mathf.Min(maxEnergy,Energy+.4f*maxEnergy);
+                if(Energy>=maxEnergy) BoostOverheated=false;
+                Charges++;
+                LastPassage=Passage.Charge;
+            }
+            return;
+        }
+
+        // 低フレームレートでも面を通過した瞬間を判定。熱風に当たっても停止・耐久損傷はない。
+        float fraction=d/(Progress-from);
+        float height=Mathf.Lerp(previous.y,Y,fraction);
+        float center=entry.Gap(Time.time-Time.deltaTime*(1-fraction));
+        bool clear=Mathf.Abs(height-center)<=Track.Feature.HalfGap;
+        LastPassage=clear ? Passage.Clean : Passage.Heat;
+        if(clear) return;
+        Speed*=.78f;
+        Impact=Mathf.Max(Impact,.6f);
+        WallHits++;
+    }
+}
