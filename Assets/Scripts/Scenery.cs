@@ -10,6 +10,8 @@ public static class Scenery
         if (track.CourseId == Track.JadeRiftId) { MountainValley.Build(track,parent); return; }
         if (track.CourseId == Track.HelixId) { OrbitalLift.Build(track,parent); return; }
         if (track.CourseId == Track.TidalId) { WindFarm.Build(track,parent); return; }
+        if (track.CourseId == Track.CaveId) { EchoCave.Build(track,parent); return; }
+        if (track.CourseId == Track.AbyssId) { AbyssGallery.Build(track,parent); return; }
         var rnd=new System.Random(72 + 31 * track.CourseId);
         float Range(float a,float b) => Mathf.Lerp(a,b,(float)rnd.NextDouble());
         for(int j=0;j<24;j++)

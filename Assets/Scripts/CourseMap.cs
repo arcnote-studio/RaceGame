@@ -87,12 +87,15 @@ public partial class RaceHUD
         }
     }
 
+    bool Undersea => game.track.CourseId==Track.AbyssId;
+    float CaptionHeight => (Undersea?.067f:.036f)*Unit;
+
     Rect MapArea
     {
         get
         {
             var map=MapRect;
-            map.height+=.036f*Unit;
+            map.height+=CaptionHeight;
             return map;
         }
     }
@@ -107,8 +110,17 @@ public partial class RaceHUD
         var pt=courseMap.Position(ship.Progress,map,out float direction);
         Icon(6,pt,Mathf.Max(14,u*.043f),1,direction,outline:true);
         float height=game.track.Point(ship.Progress,ship.X,ship.Y).y;
-        var caption=new Rect(map.x,map.yMax,map.width,.036f*u);
+        var caption=new Rect(map.x,map.yMax,map.width,CaptionHeight);
         Fill(caption,Navy);
+        if(Undersea)
+        {
+            caption.height=.033f*u;
+            bool magnetic=ship.OnWall;
+            Label(caption,magnetic?"WALL RIDE":"FREE FLIGHT",.023f,TextAnchor.MiddleCenter,magnetic?Lemon:RepairMint);
+            caption.y+=.031f*u;
+            Label(caption,"DEPTH  "+Mathf.RoundToInt(560-height)+" m",.022f,TextAnchor.MiddleCenter,Frost);
+            return;
+        }
         Label(caption,"ALT  "+Mathf.RoundToInt(height)+" m",.024f,TextAnchor.MiddleCenter,Frost);
     }
 }

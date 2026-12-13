@@ -191,7 +191,9 @@ public class SoundFx : MonoBehaviour
         music.playOnAwake = radio.playOnAwake = false;
         afterglow = Read("Afterglow");
         raceMusic = Read(g.track.CourseId switch {
-            Track.HelixId => "Apogee", Track.TidalId => "Surfline", _ => "Updraft"
+            Track.HelixId or Track.CaveId => "Apogee",
+            Track.TidalId or Track.AbyssId => "Surfline",
+            _ => "Updraft"
         });
         radio.volume = VoiceGain;
         music.volume = MusicGain;

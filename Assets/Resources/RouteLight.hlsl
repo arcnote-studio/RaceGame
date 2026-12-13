@@ -1,6 +1,8 @@
 // 空と塔の根元を同じ色調で描く。元の雲海は全ルートで共用。
 half3 Horizon(float route)
 {
+    if(route>7.5) return half3(.008,.252,.397);
+    if(route>6.5) return half3(.043,.065,.149);
     if(route>5.5) return half3(.57,.904,.98);
     if(route>4.5) return half3(.285,.148,.37);
     return route<3.5 ? half3(.68,.27,.32) : half3(.62,.84,.95);
@@ -57,6 +59,22 @@ half3 RouteSky(half3 source, float3 ray, float route)
 {
     if (route < 0.5) return source;
     half light = dot(source,half3(.26,.57,.17));
+    if(route>7.5)
+    {
+        // 海面の明るい窓と、遠方へ拡散する光の柱。
+        float3 sun=normalize(float3(-.39,.67,.76));
+        float facing=saturate(dot(ray,sun));
+        float a=ray.x*2.6+ray.z*.85+.16*ray.y;
+        float t=_Time.y*.087;
+        float shaft=.51+.27*sin(a*17+t)+.17*cos(a*36+.49*sin(13*a)-t)+.056*sin(a*96+2*t);
+        half3 water=lerp(half3(.002,.037,.12),half3(.014,.39,.52),smoothstep(-.55,.31,ray.y));
+        water+=half3(.024,.35,.36)*(shaft*shaft)*(.3+.7*facing)*smoothstep(-.46,.41,ray.y);
+        float2 ripple=ray.xz/max(.16,ray.y+.19);
+        float waves=sin(9*ripple.x+sin(ripple.y*12)+t)+sin(38*ripple.y+1.4*sin(17*ripple.x)-t);
+        water+=half3(.26,.66,.64)*smoothstep(.26,.87,ray.y)*(.72+.16*waves);
+        return water+half3(.56,.84,.77)*(pow(facing,24)*.58+pow(facing,131)*.63);
+    }
+    if(route>6.5) return half3(.043,.065,.149);
     if(route>5.5)
     {
         float sun=saturate(dot(ray,normalize(float3(-.53,.52,.67))));

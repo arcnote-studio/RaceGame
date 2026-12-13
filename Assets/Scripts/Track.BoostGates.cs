@@ -6,42 +6,71 @@ public partial class Track
     public const float BoostRadius = 22f;
     public Gate[] BoostGates { get; private set; }
 
-    public bool CrossedBoost(float from,float to,Vector2 previous,Vector2 current)
+    public int CrossedBoostIndex(float from,float to,Vector2 previous,Vector2 current)
         => Crossed(BoostGates, BoostRadius, from, to, previous, current);
 
-    // 空中の3か所に加え、全ての筒に1か所。入口から天井まで回る時間を取る。
+    // 先頭は各磁気チューブの内壁。その後に、自由飛行のリングを進行順で格納する。
     void BuildBoostGates()
     {
-        var (firstOpen, secondOpen, lastOpen, angles) = CourseId switch
+        int[] angles=CourseId switch
         {
-            0 => (.313f, .561f, .882f, new[]{0, 90, -90}),
-            1 => (.511f, .646f, .89f, new[]{-90, 180, 90}),
-            NeonBayId => (.323f, .531f, .901f, new[]{90, -90}),
-            JadeRiftId => (.218f, .463f, .886f, new[]{90, 180, -90}),
-            HelixId => (.156f, .522f, .878f, new[]{-90, 180, 90}),
-            TidalId => (.247f, .432f, .901f, new[]{90, 180}),
-            _ => (.275f, .442f, .901f, new[]{180, -90, 0, 90})
+            0 => new[]{0, 90, -90}, 1 => new[]{-90, 180, 90},
+            NeonBayId => new[]{90,-90}, JadeRiftId => new[]{90,180,-90},
+            HelixId => new[]{-90,180,90}, TidalId => new[]{90,180},
+            CaveId => new[]{90,-90,180}, AbyssId => new[]{180,90},
+            _ => new[]{180,-90,0,90}
         };
-        BoostGates = new Gate[tubes.Count+3];
+        var gates=new System.Collections.Generic.List<Gate>(tubes.Count+6);
         for(int i=0;i<tubes.Count;i++)
         {
             var tube=tubes[i];
             float a=angles[i]*Mathf.Deg2Rad;
             var offset=new Vector2(Mathf.Sin(a),-Mathf.Cos(a))*(TubeR-.54f);
             float s=Mathf.Lerp(tube.x,tube.y,angles[i]==180?.78f:.69f);
-            // 短い筒でも入口直後のロールに余裕を残す。
             s=Mathf.Min(tube.y-122f,Mathf.Max(tube.x+525f,s));
-            BoostGates[i]=new Gate(this,s,offset);
+            gates.Add(new Gate(this,s,offset));
         }
-        // 高度を取りに行くコースと、切り返しの内側を狙うコースの違いを作る。
-        var (x,y) = CourseId switch {
-            1 => (12,52), 2 => (-64,15), NeonBayId => (55,8),
-            JadeRiftId => (30,-37), HelixId => (58,28), TidalId => (-43,-26),
-            _ => (18,6)
-        };
-        BoostGates[tubes.Count]=new Gate(this,firstOpen,x,y);
-        BoostGates[tubes.Count+1]=new Gate(this,secondOpen,-x,-y);
-        BoostGates[tubes.Count+2]=new Gate(this,lastOpen,4,-24);
+
+        // 最高速を上乗せせず約0.9秒間隔で加速をつなぐ。間隔はコース長に依存しない。
+        void Single(float at,float x,float y) => gates.Add(new Gate(this,at,x,y));
+        void Series(float at,float spacing,params Vector2[] line)
+        {
+            for(int i=0;i<line.Length;i++)
+                gates.Add(new Gate(this,at*Length+i*spacing,line[i],i+1,line.Length));
+        }
+        switch(CourseId)
+        {
+            case 0:
+                Series(.197f,216,new(0,-8),new(0,-6),new(0,-4));
+                Single(.561f,-18,-6); Single(.882f,4,-24); break;
+            case 1:
+                Single(.511f,12,19);
+                Series(.646f,227,new(-12,26),new(-8,41),new(-2,52));
+                Single(.89f,4,-24); break;
+            case 2:
+                Series(.262f,218,new(18,8),new(2,6),new(-13,4));
+                Single(.442f,52,-15); Single(.901f,4,-24); break;
+            case NeonBayId:
+                Series(.305f,228,new(38,8),new(20,6));
+                Single(.531f,-50,-8); Single(.901f,4,-24); break;
+            case JadeRiftId:
+                Single(.218f,30,-37); Series(.455f,215,new(-25,-11),new(-15,-29));
+                Single(.886f,4,-24); break;
+            case HelixId:
+                Single(.156f,58,28); Single(.522f,-58,-28);
+                Series(.673f,236,new(26,-2),new(24,-16),new(19,-28)); break;
+            case TidalId:
+                Series(.239f,213,new(-41,-24),new(-21,-26));
+                Single(.432f,43,26); Single(.901f,4,-24); break;
+            case CaveId:
+                Series(.039f,214,new(14,-4),new(21,0));
+                Series(.355f,224,new(-31,0),new(-22,9),new(-9,18));
+                Single(.878f,31,-18); break;
+            case AbyssId:
+                Series(.035f,219,new(0,-5),new(0,-6),new(-6,-5));
+                Single(.454f,-32,22); Series(.82f,230,new(27,8),new(11,-5)); break;
+        }
+        BoostGates=gates.ToArray();
         foreach (var gate in BoostGates) BuildBoostGate(gate);
     }
 

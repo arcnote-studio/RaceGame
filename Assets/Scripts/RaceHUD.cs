@@ -488,7 +488,7 @@ public partial class RaceHUD : MonoBehaviour
         else if(!edge && delta.magnitude<h*.093f) pt=aim+delta.normalized*(h*.093f);
         pt=FlightGuide.LimitCue(pt,w,h);
         var map=MapRect;
-        if(pt.x>map.x-h*.046f && pt.y<map.yMax+h*.082f) pt.y=map.yMax+h*.082f;
+        if(pt.x>map.x-h*.046f && pt.y<MapArea.yMax+h*.046f) pt.y=MapArea.yMax+h*.046f;
         float size=edge?h*.087f:straight?h*.047f:h*.061f;
         Icon(6,pt,size,straight?.87f:1,angle);
         return new Rect(pt.x-.59f*size,pt.y-.59f*size,1.18f*size,1.18f*size);
@@ -513,7 +513,7 @@ public partial class RaceHUD : MonoBehaviour
             Label(new Rect(0,.314f*u,Screen.width,.069f*u),"REPAIR  +"+ship.Restored.ToString("0"),.044f,TextAnchor.MiddleCenter,RepairMint,true);
         if (cam==null || ship.Recovering) return;
         if (ship.GateActive)
-            Label(new Rect(0,.314f*u,Screen.width,.069f*u),"GATE BOOST",.044f,TextAnchor.MiddleCenter,Lemon,true);
+            Label(new Rect(0,.314f*u,Screen.width,.069f*u),ship.GateStreak>1 ? ship.GateStreak+" GATES IN A ROW":"GATE BOOST",.044f,TextAnchor.MiddleCenter,Lemon,true);
         if (fraction<1) DrawGateMarker(ship,cam,game.track.Repairs,"REPAIR",RepairMint);
         DrawGateMarker(ship,cam,game.track.BoostGates,"BOOST",Lemon);
     }
@@ -533,17 +533,20 @@ public partial class RaceHUD : MonoBehaviour
                 var strip=new Rect((Screen.width-.39f*u)*.5f,.218f*u,.39f*u,.05f*u);
                 Fill(strip,Navy);
                 Label(strip,cue+"  "+Mathf.CeilToInt(ahead)+" m",.027f,TextAnchor.MiddleCenter,color,true);
-                continue;
+                return;
             }
             if (ahead>430) continue;
             var sp=cam.WorldToScreenPoint(gate.world);
             if (sp.z<25) continue;
             float y=Screen.height-sp.y;
             if (y<Unit*.23f || y>Unit*.72f || sp.x<Unit*.18f || sp.x>Screen.width-Unit*.23f) continue;
-            var rect=new Rect(sp.x-.121f*u,y+.051f*u,.242f*u,.044f*u);
+            float width=(gate.total>1?.312f:.242f)*u;
+            var rect=new Rect(sp.x-width*.5f,y+.051f*u,width,.044f*u);
             if(rect.Overlaps(MapArea)) continue;
             Fill(rect,Navy);
-            Label(rect,kind+"  "+Mathf.CeilToInt(ahead)+" m",.026f,TextAnchor.MiddleCenter,color);
+            string counter=gate.total>1?" "+gate.step+"/"+gate.total:"";
+            Label(rect,kind+counter+"  "+Mathf.CeilToInt(ahead)+" m",.026f,TextAnchor.MiddleCenter,color);
+            return;
         }
     }
 

@@ -9,12 +9,14 @@ public partial class Track
         public readonly float s;
         public readonly Vector2 offset;
         public readonly Vector3 world;
+        public readonly int step, total;
         public float RollDegrees => Mathf.Atan2(offset.x,-offset.y)*Mathf.Rad2Deg;
         public Gate(Track track,float fraction,float x,float y)
             : this(track, track.Length * fraction, new Vector2(x,y)) { }
 
-        public Gate(Track track,float distance,Vector2 location)
+        public Gate(Track track,float distance,Vector2 location,int step=1,int total=1)
         {
+            this.step=step; this.total=total;
             s = distance;
             offset = location;
             world = track.Point(s,offset.x,offset.y);
@@ -65,19 +67,20 @@ public partial class Track
 
     // 開口面をまたいだフレームだけ、前後の位置を補間する。通過権は機体同士で取り合わない。
     public bool CrossedRepair(float from,float to,Vector2 previous,Vector2 current)
-        => Crossed(Repairs, RepairRadius, from, to, previous, current);
+        => Crossed(Repairs, RepairRadius, from, to, previous, current)>=0;
 
-    bool Crossed(Gate[] gates,float radius,float from,float to,Vector2 previous,Vector2 current)
+    int Crossed(Gate[] gates,float radius,float from,float to,Vector2 previous,Vector2 current)
     {
-        if (to<=from || gates==null || from<0) return false;
+        if (to<=from || gates==null || from<0) return -1;
         float lapStart = Mathf.Floor(from/Length)*Length;
-        foreach (var gate in gates)
+        for(int i=0;i<gates.Length;i++)
         {
+            var gate=gates[i];
             float plane = lapStart + gate.s;
             if (plane<=from || plane>to) continue;
             Vector2 delta = Vector2.Lerp(previous,current,(plane-from)/(to-from))-gate.offset;
-            if (delta.sqrMagnitude <= radius*radius) return true;
+            if (delta.sqrMagnitude <= radius*radius) return i;
         }
-        return false;
+        return -1;
     }
 }

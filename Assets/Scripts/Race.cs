@@ -62,22 +62,23 @@ public class AIPilot : MonoBehaviour
     float boostTimer, boostCooldown = 2f;
     float burst, fireWait = 1f;
 
-    // 峡谷では各機が周ごとに違うゲートを狙う。全員が一点に集まるのを避け、
+    // 峡谷のゲートや連続リングを機体と周ごとに狙い分ける。全員が一点に集まるのを避け、
     // 取る時にも内側と外側に少し間を空ける。使う操作は通常の旋回だけ。
     bool ApproachGate(ref float tx,ref float ty,out float wallAngle)
     {
         wallAngle=0;
         var track=ship.track;
-        if(track.CourseId!=Track.JadeRiftId || ship.spec==null || ship.Progress<0) return false;
+        if(ship.spec==null || ship.Progress<0) return false;
         int lap=(int)(ship.Progress/track.Length);
         if(lap>=GameBootstrap.Laps) return false;
         float s=ship.Progress-lap*track.Length;
         for(int i=0;i<track.BoostGates.Length;i++)
         {
             var gate=track.BoostGates[i];
+            if(gate.total==1 && track.CourseId!=Track.JadeRiftId) continue;
             float ahead=gate.s-s;
             if(ahead<=0 || ahead>660f || ship.OnWall!=track.InTube(gate.s)) continue;
-            int lane=((int)ship.spec.hull+2*lap+i*5)%8;
+            int lane=((int)ship.spec.hull+2*lap+(i-gate.step+1)*5)%8;
             if(lane>=(ship.OnWall?3:2)) continue;
             if(ship.OnWall)
             {

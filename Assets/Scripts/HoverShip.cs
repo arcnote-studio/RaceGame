@@ -86,6 +86,8 @@ public partial class HoverShip : MonoBehaviour
     float gateEnd = -1f;
     public bool GateActive => Time.time < gateEnd;
     public int GatePasses { get; private set; }
+    public int GateStreak { get; private set; }
+    int lastGateIndex=-1;
     public const float RocketDuration = 1.5f;
     float rocketEnd = -1f;
     public float RocketRemaining => Mathf.Max(0, rocketEnd - Time.time);
@@ -264,8 +266,11 @@ public partial class HoverShip : MonoBehaviour
 
     void CheckGate(float from, Vector2 previous)
     {
-        if (!controlEnabled || from >= track.Length * GameBootstrap.Laps ||
-            !track.CrossedBoost(from, Progress, previous, new Vector2(X,Y))) return;
+        if (!controlEnabled || from >= track.Length * GameBootstrap.Laps) return;
+        int index=track.CrossedBoostIndex(from,Progress,previous,new Vector2(X,Y));
+        if(index<0) return;
+        GateStreak=GateActive && lastGateIndex+1==index && track.BoostGates[index].step>1 ? GateStreak+1:1;
+        lastGateIndex=index;
         // 連続通過でも最高速は1回分。ブレーキで加速を解除できる。
         GatePasses++;
         launchTime=Time.time;

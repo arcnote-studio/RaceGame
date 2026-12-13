@@ -53,16 +53,16 @@ public partial class Track : MonoBehaviour
     // サンスパイアは左へ大きく上昇し、長い直線を下る。ポーラーアークは左右の切り返しと連続する筒。
     static readonly Vector3[] Sunspire =
     {
-        new(0,75,-310), new(0,145,130), new(-110,441,520), new(-470,694,830),
-        new(-980,752,910), new(-1390,509,740), new(-1550,177,385), new(-1390,55,15),
-        new(-1030,58,-125), new(-880,87,-435), new(-1035,351,-850), new(-1000,572,-1250),
+        new(0,75,-310), new(0,115,130), new(-110,491,520), new(-470,784,830),
+        new(-980,752,910), new(-1390,463,740), new(-1550,112,385), new(-1390,55,15),
+        new(-1030,58,-125), new(-880,87,-435), new(-1035,351,-850), new(-1000,691,-1250),
         new(-640,465,-1510), new(-230,149,-1420), new(-40,76,-1090), new(0,65,-710)
     };
     static readonly Vector3[] PolarArc =
     {
-        new(0,94,-300), new(0,116,110), new(256,221,480), new(209,286,860),
-        new(-111,202,1190), new(-82,82,1560), new(318,50,1770), new(706,121,1620),
-        new(891,223,1240), new(1194,342,1064), new(1620,186,1238), new(1990,89,995),
+        new(0,94,-300), new(0,116,110), new(268,221,480), new(235,286,860),
+        new(-175,202,1190), new(-130,82,1560), new(318,50,1770), new(706,121,1620),
+        new(858,223,1250), new(1194,342,1007), new(1650,186,1238), new(1990,89,995),
         new(2040,84,610), new(1790,169,305), new(1420,267,195), new(1180,179,-70),
         new(1200,58,-510), new(949,70,-855), new(508,205,-960), new(141,180,-752)
     };
@@ -72,9 +72,9 @@ public partial class Track : MonoBehaviour
     // 港を横切り、高層街を縫って展望区まで上がり、再び水際へ降りる。
     static readonly Vector3[] NeonBay =
     {
-        new(0,116,-350), new(0,106,104), new(106,119,503), new(538,137,641),
+        new(0,116,-350), new(0,106,104), new(65,119,503), new(569,137,628),
         new(811,198,1038), new(1306,178,1108), new(1664,111,846), new(1623,103,418),
-        new(1275,122,92), new(1259,195,-293), new(1648,246,-680), new(1621,234,-1093),
+        new(1210,122,122), new(1209,195,-274), new(1662,246,-641), new(1621,234,-1093),
         new(1200,148,-1350), new(735,104,-1210), new(255,156,-1130), new(12,138,-812)
     };
 
@@ -82,10 +82,10 @@ public partial class Track : MonoBehaviour
     static readonly Vector3[] JadeRift =
     {
         new(0,154,-420), new(0,129,85), new(-150,199,545), new(-555,333,840),
-        new(-1070,474,861), new(-1480,224,567), new(-1520,79,118), new(-1270,75,-290),
+        new(-1070,514,861), new(-1480,158,567), new(-1520,31,118), new(-1270,39,-290),
         new(-1300,122,-704), new(-1660,203,-1010), new(-1810,453,-1460), new(-1640,291,-1900),
         new(-1150,94,-2100), new(-730,176,-1930), new(-355,529,-1945), new(20,472,-1700),
-        new(63,220,-1270), new(-28,153,-842)
+        new(63,159,-1270), new(-28,153,-842)
     };
 
     // 旋回軸は昇降塔。上段ほど内側に巻き、下の周と十分な高低差を取る。
@@ -117,9 +117,33 @@ public partial class Track : MonoBehaviour
         new(621,72,908), new(462,49,1312), new(109,74,1506), new(-234,167,1372),
         new(-436,348,1047), new(-826,389,932), new(-1231,212,1102),
         new(-1591,72,1018), new(-1786,41,673), new(-1668,64,287),
-        new(-1306,108,56), new(-1242,75,-303), new(-1459,50,-621),
+        new(-1256,108,56), new(-1193,57,-303), new(-1517,50,-621),
         new(-1460,105,-990), new(-1138,192,-1272), new(-692,168,-1191),
         new(-302,73,-1180), new(-55,63,-963)
+    };
+
+    public const int CaveId=7, AbyssId=8;
+
+    // 石柱の間を右、左と抜けて地下湖へ降り、奥の縦穴から再上昇する。
+    static readonly Vector3[] EchoCave =
+    {
+        new(0,182,-504), new(0,152,-112), new(192,114,267), new(136,165,666),
+        new(-241,237,921), new(-318,168,1314), new(45,71,1595), new(527,40,1510),
+        new(864,70,1174), new(1218,136,1247), new(1560,257,1105),
+        new(1596,435,675), new(1276,536,389), new(1198,428,16),
+        new(1509,213,-317), new(1466,111,-737), new(1046,92,-894),
+        new(695,151,-1229), new(246,235,-1181)
+    };
+
+    // 海底のガラス回廊は自由飛行。磁気チューブの判定は他コースと同じく tunnels の範囲だけ。
+    static readonly Vector3[] Abyss =
+    {
+        new(0,104,-520), new(0,95,-37), new(-201,118,392), new(-192,251,843),
+        new(215,299,1093), new(489,195,1452), new(375,67,1860),
+        new(-134,39,2081), new(-689,104,1951), new(-899,168,1530),
+        new(-1338,237,1467), new(-1719,193,1180), new(-1657,72,752),
+        new(-1346,59,431), new(-1318,118,1), new(-1638,249,-403),
+        new(-1518,311,-902), new(-1100,162,-1154), new(-679,53,-967), new(-268,60,-939)
     };
 
     public sealed class Course
@@ -139,23 +163,28 @@ public partial class Track : MonoBehaviour
     }
     public static readonly Course[] Courses =
     {
-        new("SKYLINE", "Wide bends and long straights", ControlPoints,
-            new[]{.033f,.218f,.259f,.356f,.637f,.708f,.919f}, new Vector2(450f,1050f) * HScale, new Vector2(.42f,.52f), new Vector2(.76f,.84f)),
-        new("SUNSPIRE", "Twin peaks and steep dives", Sunspire,
+        new("SKYLINE", "Straight triple boost", ControlPoints,
+            new[]{.033f,.263f,.331f,.369f,.637f,.708f,.919f}, new Vector2(450f,1050f) * HScale, new Vector2(.42f,.52f), new Vector2(.76f,.84f)),
+        new("SUNSPIRE", "Twin peaks and uphill gates", Sunspire,
             new[]{.045f,.079f,.244f,.452f,.558f,.678f,.922f}, new Vector2(.114f,.184f), new Vector2(.316f,.396f), new Vector2(.734f,.855f)),
-        new("POLAR ARC", "S-turns and four tube rolls", PolarArc,
+        new("POLAR ARC", "Rapid S-turns and four rolls", PolarArc,
             new[]{.042f,.239f,.473f,.51f,.698f,.936f,.969f}, new Vector2(.093f,.177f), new Vector2(.315f,.405f),
             new Vector2(.55f,.643f), new Vector2(.767f,.878f)),
-        new("NEON BAY", "Narrow city chicanes", NeonBay,
+        new("NEON BAY", "Tight turns under bridges", NeonBay,
             new[]{.044f,.106f,.251f,.414f,.578f,.777f,.855f}, new Vector2(.159f,.217f), new Vector2(.659f,.724f)),
-        new("JADE RIFT", "Waterfall and river dives", JadeRift,
+        new("JADE RIFT", "Dive through the falls", JadeRift,
             new[]{.041f,.235f,.293f,.432f,.625f,.695f,.918f}, new Vector2(.113f,.185f), new Vector2(.336f,.399f),
             new Vector2(.778f,.845f)),
         new("HELIX", "Spiral up twice, then dive", MakeHelix(),
             new[]{.036f,.119f,.307f,.39f,.553f,.716f,.901f}, new Vector2(.204f,.257f),
             new Vector2(.417f,.465f),new Vector2(.782f,.848f)),
-        new("TIDAL RUN", "Wave tops and coastal slalom", Tidal,
-            new[]{.032f,.073f,.226f,.352f,.515f,.663f,.864f},new Vector2(.109f,.192f),new Vector2(.715f,.809f))
+        new("TIDAL RUN", "Low slalom and double boost", Tidal,
+            new[]{.032f,.073f,.226f,.352f,.515f,.663f,.864f},new Vector2(.109f,.192f),new Vector2(.715f,.809f)),
+        new("ECHO CAVE", "Limestone bends and a hidden lake", EchoCave,
+            new[]{.095f,.249f,.329f,.41f,.641f,.711f,.884f},new Vector2(.146f,.214f),
+            new Vector2(.486f,.562f),new Vector2(.756f,.827f)),
+        new("ABYSS", "Glass gallery and magnetic tubes", Abyss,
+            new[]{.098f,.249f,.345f,.422f,.543f,.627f,.884f},new Vector2(.145f,.211f),new Vector2(.665f,.744f))
     };
     public int CourseId { get; private set; }
     public Course Route => Courses[CourseId];
@@ -338,16 +367,25 @@ public partial class Track : MonoBehaviour
         // 絞り込みは区間の前後で滑らかに戻す。誘導灯、機体とCPUは同じ断面を使う。
         switch(CourseId)
         {
-            case 1: width-=44*Section(a,.17f,.38f); break;
-            case 2: width-=58*Mathf.Max(Section(a,.17f,.33f),Section(a,.4f,.56f)); break;
+            case 1: width-=62*Section(a,.17f,.38f); height+=27*Section(a,.36f,.63f); break;
+            case 2: width-=72*Mathf.Max(Section(a,.17f,.33f),Section(a,.4f,.56f)); break;
             case NeonBayId:
                 width-=82*Mathf.Max(Section(a,.01f,.18f),Section(a,.36f,.68f));
                 height-=24*Section(a,.36f,.68f); break;
-            case JadeRiftId: width-=61*Section(a,.20f,.34f); break;
-            case HelixId: width-=54*Section(a,.07f,.53f); break;
+            case JadeRiftId:
+                width-=61*Section(a,.20f,.34f);
+                height-=29*Section(a,.246f,.343f); break;
+            case HelixId:
+                width-=Mathf.Lerp(46,79,Mathf.SmoothStep(0,1,(a-.14f)/.34f))*Section(a,.07f,.53f); break;
             case TidalId:
                 height-=34*Mathf.Max(Section(a,.01f,.27f),Section(a,.54f,.78f));
-                width-=58*Section(a,.52f,.77f); break;
+                width-=72*Section(a,.52f,.77f); break;
+            case CaveId:
+                width=118-38*Mathf.Max(Section(a,.062f,.208f),Section(a,.562f,.72f));
+                height=85-25*Section(a,.234f,.376f)+28*Section(a,.378f,.49f); break;
+            case AbyssId:
+                width=131-28*Section(a,.425f,.584f);
+                height=101+21*Section(a,.245f,.357f); break;
         }
         return new Vector2(Mathf.Lerp(width,TubeR,t),Mathf.Lerp(height,TubeR,t));
     }
@@ -357,7 +395,8 @@ public partial class Track : MonoBehaviour
 
     // 飛べる範囲の形。開けた区間はほぼ四角（角の丸い長方形）、チューブは円。
     // 返す値が大きいほど四角に近い（2なら楕円）
-    public float BoundsPower(float s) => Mathf.Lerp(8f, 2f, TubeAmount(s));
+    public float BoundsPower(float s) => CourseId==AbyssId ? 2f :
+        Mathf.Lerp(CourseId==CaveId?3.2f:8f,2f,TubeAmount(s));
 
     // 位置 (x, y) が範囲のどれくらい外か（1以下なら内側）
     public static float BoundsRatio(Vector2 p, Vector2 bd, float pw)
