@@ -13,11 +13,13 @@ public partial class Track : MonoBehaviour
     public const float OpenHalfW = 170f, OpenHalfH = 95f; // 開けた区間
     public const float TubeR = 49f;                      // チューブ区間（見た目の筒はこれより少し大きい）
     const float TubeVisualR = 49.5f;
-    const float Blend = 400f;                            // 区間の切り替わりの長さ
-    const float Funnel = 50f;                            // 入口の何m手前で筒の大きさになるか
+    const float Blend = 400f * Pace;                            // 区間の切り替わりの長さ
+    const float Funnel = 50f * Pace;                            // 入口の何m手前で筒の大きさになるか
 
     public float Length { get; private set; }
-    public const float HScale = 1.28f; // コースの形を水平方向に広げる倍率（1周およそ50秒に）
+    // 飛行速度と中心線の縮尺を合わせる。筒の半径、機体やゲートの寸法は変えない。
+    public const float Pace = 1.15f;
+    public const float HScale = 1.28f * Pace;
 
     public const float LightSpacing = 105f;
     const float Step = 1f;
@@ -83,7 +85,7 @@ public partial class Track : MonoBehaviour
     public static readonly Course[] Courses =
     {
         new("SKYLINE", "Wide turns above the clouds", ControlPoints,
-            new[]{.033f,.218f,.356f,.637f,.919f}, new Vector2(576f,1344f), new Vector2(.42f,.52f), new Vector2(.76f,.84f)),
+            new[]{.033f,.218f,.356f,.637f,.919f}, new Vector2(450f,1050f) * HScale, new Vector2(.42f,.52f), new Vector2(.76f,.84f)),
         new("SUNSPIRE", "Steep climbs and long dives", Sunspire,
             new[]{.045f,.244f,.452f,.678f,.922f}, new Vector2(.114f,.184f), new Vector2(.316f,.396f), new Vector2(.734f,.855f)),
         new("POLAR ARC", "Switchbacks and four tubes", PolarArc,
@@ -99,7 +101,7 @@ public partial class Track : MonoBehaviour
         var path = Route.path;
         var cp = new Vector3[path.Length];
         for (int i = 0; i < cp.Length; i++)
-            cp[i] = new Vector3(path[i].x * HScale, path[i].y, path[i].z * HScale);
+            cp[i] = new Vector3(path[i].x * HScale, path[i].y * Pace, path[i].z * HScale);
         BuildSamples(cp);
         tubes.Clear();
         foreach (var t in Route.tunnels)
@@ -250,7 +252,7 @@ public partial class Track : MonoBehaviour
     // 進路の矢印が指す距離。入口手前では必ず開口部へ誘導する。
     public float GuideDistance(float s, float speed)
     {
-        float look = Mathf.Clamp(speed * 1.55f, 165f, 315f);
+        float look = Mathf.Clamp(speed * 1.55f, 165f * Pace, 315f * Pace);
         foreach (var t in tubes) look = Mathf.Min(look, Wrap(t.x - s));
         return look;
     }
@@ -304,8 +306,8 @@ public partial class Track : MonoBehaviour
     {
         s=Wrap(s);
         foreach(var t in tubes)
-            if(s>=t.x-135f && s<t.y)
-                return Mathf.SmoothStep(0f,1f,Mathf.InverseLerp(t.x-135f,t.x,s));
+            if(s>=t.x-135f*Pace && s<t.y)
+                return Mathf.SmoothStep(0f,1f,Mathf.InverseLerp(t.x-135f*Pace,t.x,s));
         return 0;
     }
 

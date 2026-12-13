@@ -6,7 +6,6 @@ public class ChaseCamera : MonoBehaviour
     public GameBootstrap game;
     Camera cam;
     float camYaw,camPitch,boostAmt;
-    bool riding;
     float courseFar;
     FlightGuide guide;
     Mesh previewHull;
@@ -79,7 +78,6 @@ public class ChaseCamera : MonoBehaviour
     void RecoveryView(Vector3 center, Vector3 f, Vector3 r, Vector3 up)
     {
         camYaw=camPitch=boostAmt=0;
-        riding=false;
         guide?.Draw(ship.Progress,false);
         float age=ship.RecoveryElapsed;
         bool falling=age<HoverShip.FallSeconds;
@@ -140,17 +138,15 @@ public class ChaseCamera : MonoBehaviour
             return;
         }
 
-        // 壁面走行ではカメラの上も必ず筒の中心を向く。出口でロールを持ち越さない。
-        if(riding && !ship.OnWall) camYaw=camPitch=0;
+        // 出口では機体と同じロールをたどり、壁を離れた瞬間も視線の横振りを連続させる。
         if(cam.farClipPlane!=courseFar) cam.farClipPlane=courseFar;
-        riding=ship.OnWall;
         float follow=1-Mathf.Exp(-7*dt);
-        camYaw=Mathf.Lerp(camYaw,ship.Yaw,follow);
+        camYaw=Mathf.Lerp(camYaw,ship.Yaw*(ship.OnWall?.28f:.66f),follow);
         camPitch=Mathf.Lerp(camPitch,ship.Pitch,follow);
         boostAmt=Mathf.Lerp(boostAmt,ship.Boosting?1:0,1-Mathf.Exp(-4*dt));
         float sn=Mathf.Clamp01(ship.Speed/ship.maxSpeed);
         Vector3 up=ship.ShipUp;
-        Vector3 dir=ship.DirFromAngles(ship.Progress,camYaw*(riding?.28f:.66f),camPitch*.64f);
+        Vector3 dir=ship.DirFromAngles(ship.Progress,camYaw,camPitch*.64f);
         // 4:3 に近いほど機体と左右の操作ボタンの間が狭くなる。照準を保ちつつ後ろへ引く。
         float narrow=Mathf.InverseLerp(16f/9,4f/3,cam.aspect);
         float distance=8.24f+.1f*sn+boostAmt*.78f+3.05f*narrow;

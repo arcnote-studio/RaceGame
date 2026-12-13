@@ -55,7 +55,8 @@ public class SoundFx : MonoBehaviour
     {
         loopsPlaying = false;
         engine.Stop(); wind.Stop(); boost.Stop(); skid.Stop();
-        music.Stop(); radio.Stop(); oneShot.Stop(); gunSrc.Stop();
+        music.Stop(); radio.Stop(); oneShot.Stop(); gunSrc.Stop(); contact.Stop();
+        hitDuckUntil=0;
         StopSample();
         duckUntil = 0;
     }
@@ -112,7 +113,7 @@ public class SoundFx : MonoBehaviour
         PlayerPrefs.Save();
         if (level[0] == 0) music.volume = 0;
         radio.volume = VoiceGain;
-        oneShot.volume = gunSrc.volume = FxGain;
+        contact.volume = oneShot.volume = gunSrc.volume = FxGain;
         if (level[3] == 0) engine.volume = wind.volume = skid.volume = boost.volume = 0;
         Sample(channel);
     }
@@ -137,11 +138,13 @@ public class SoundFx : MonoBehaviour
     }
     bool wasBoosting, wasHot;
     int lastGate;
-    AudioSource gunSrc;
+    AudioSource gunSrc, contact;
+    float hitDuckUntil;
+    int hitFrame=-1, blastFrame=-1;
     AudioClip[] shots;
     AudioClip targetHitClip, explodeClip, overheatClip, dryClip, gateClip, readyClip;
     AudioClip Shot => shots[game.selected];
-    int lastShots, lastTargetHits, lastDestroyed, lastOverheat, lastDry;
+    int lastShots, lastOverheat, lastDry;
 
     public void Init(GameBootstrap g)
     {
@@ -187,16 +190,37 @@ public class SoundFx : MonoBehaviour
         dryClip = MakeBeep(220f, 0.06f);
         shipHitClip = Read("Contact");
         cpClip = MakeBeep(1568f, 0.2f);
+        contact = gameObject.AddComponent<AudioSource>();
+        contact.playOnAwake = false;
+        contact.volume = FxGain;
+        game.cannon.Confirmed += PlayImpact;
     }
 
     AudioClip shipHitClip, cpClip;
-    int lastShipHits, lastTaken, lastCp, lastRepairs, lastLosses, lastRestarts;
+    int lastTaken, lastCp, lastRepairs, lastLosses, lastRestarts;
     bool finishPlayed;
+
+    // 命中した瞬間だけ発射音の後ろ側を抑える。ボイスや設定した音量には干渉しない。
+    void PlayImpact(HitCue hit)
+    {
+        if (Blocked || game.Paused || game.ChangingScene || FxGain<=0) return;
+        if (hitFrame != Time.frameCount)
+        {
+            hitFrame=Time.frameCount;
+            contact.PlayOneShot(hit.OnShip ? shipHitClip : targetHitClip, hit.OnShip ? .76f : .60f);
+        }
+        if (hit.destroyed && blastFrame != Time.frameCount)
+        {
+            blastFrame=Time.frameCount;
+            contact.PlayOneShot(explodeClip, hit.OnShip ? .88f : .72f);
+        }
+        hitDuckUntil = Mathf.Max(hitDuckUntil, Time.time+(hit.destroyed ? .16f : .073f));
+        gunSrc.volume = Mathf.Min(gunSrc.volume, FxGain*.45f);
+    }
 
     void UpdateWeapons()
     {
         var gun = game.cannon;
-        var tg = game.targets;
         if (gun != null)
         {
             if (gun.ShotsFired != lastShots)
@@ -207,7 +231,6 @@ public class SoundFx : MonoBehaviour
             }
             if (gun.OverheatCount != lastOverheat) { lastOverheat = gun.OverheatCount; oneShot.PlayOneShot(overheatClip, 0.5f); }
             if (gun.DryFires != lastDry) { lastDry = gun.DryFires; oneShot.PlayOneShot(dryClip, 0.3f); }
-            if (gun.ShipHits != lastShipHits) { lastShipHits = gun.ShipHits; oneShot.PlayOneShot(shipHitClip, 0.35f); }
         }
         var me = game.player;
         if (me != null)
@@ -220,11 +243,6 @@ public class SoundFx : MonoBehaviour
                 lastCp = me.cp;
                 if (me.cp % GameBootstrap.CpPerLap != 0 && !me.finished) oneShot.PlayOneShot(cpClip, 0.5f);
             }
-        }
-        if (tg != null)
-        {
-            if (tg.PlayerHits != lastTargetHits) { lastTargetHits = tg.PlayerHits; oneShot.PlayOneShot(targetHitClip, 0.25f); }
-            if (tg.PlayerDestroyed != lastDestroyed) { lastDestroyed = tg.PlayerDestroyed; oneShot.PlayOneShot(explodeClip, 0.8f); }
         }
     }
 
@@ -312,7 +330,9 @@ public class SoundFx : MonoBehaviour
         radio.volume = VoiceGain;
         float mix = finishPlayed ? 1 : .54f;
         music.volume = Mathf.MoveTowards(music.volume, MusicGain * mix * (speaking ? .48f : 1), dt*1.3f);
-        oneShot.volume = gunSrc.volume = FxGain * (finishPlayed ? .08f : speaking ? .56f : 1);
+        oneShot.volume = FxGain * (finishPlayed ? .08f : speaking ? .56f : 1);
+        gunSrc.volume = oneShot.volume * (Time.time<hitDuckUntil ? .45f : 1);
+        contact.volume = FxGain * (finishPlayed ? .08f : speaking ? .68f : 1);
 
         if (ship.Recovering) bed *= .11f;
         // エンジン: 待機中も小さく鳴り、速いほど高く・大きく

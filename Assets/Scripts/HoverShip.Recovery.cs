@@ -48,6 +48,7 @@ public partial class HoverShip
         CurveYawRate = CurvePitchRate = 0;
         queuedBoost = Drifting = Braking = manualBoost = OnWall = false;
         gateEnd = -1f;
+        exitDuration = 0;
         HitFlash = Impact = RepairFlash = 0;
         model.SetEngines(false);
         UpdateRecovery();

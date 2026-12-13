@@ -1,0 +1,193 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+// カメラ移動後に着弾、ゲートの光、ゴールの花火を一枚の動的なメッシュにまとめる。
+[DefaultExecutionOrder(120)]
+public sealed class RaceBursts : MonoBehaviour
+{
+    GameBootstrap game;
+    Transform view;
+    Mesh frame;
+    MeshRenderer display;
+    readonly List<Vector3> points=new(1536);
+    readonly List<Vector2> coords=new(1536);
+    readonly List<Color32> colors=new(1536);
+    readonly List<int> triangles=new(2304);
+    static readonly Color Gold=new(1,.42f,.035f), Ice=new(.04f,.72f,1), Mint=new(.065f,1,.46f);
+    struct Strike { public HitCue hit; public float end; }
+    readonly Strike[] strikes=new Strike[6];
+    int next, gates, repairs;
+    float pickupEnd=-1;
+    bool repair;
+
+    public void Init(GameBootstrap owner,Camera cam)
+    {
+        game=owner;
+        view=cam.transform;
+        frame=RaceArt.Own(new Mesh { name="Race sparks" });
+        frame.MarkDynamic();
+        var material=RaceArt.Own(new Material(Resources.Load<Shader>("Spark")));
+        display=AeroMesh.Put(transform,frame,material);
+        display.enabled=false;
+        game.cannon.Confirmed+=OnStrike;
+    }
+
+    void OnStrike(HitCue hit)
+    {
+        strikes[next]=new Strike { hit=hit,end=Time.time+(hit.destroyed?.45f:.21f) };
+        next=(next+1)%strikes.Length;
+    }
+
+    // 速度方向に細くなる残光と白い芯。通過後は頂点数ごとゼロに戻す。
+    void Ray(Vector3 a,Vector3 b,float width,Color color,float energy,float tail=.05f,bool paper=false)
+    {
+        if (energy<=0) return;
+        var edge=Vector3.Cross(view.forward,b-a).normalized*width;
+        int start=points.Count;
+        points.Add(a-edge); points.Add(a+edge); points.Add(b+edge); points.Add(b-edge);
+        Vector2 left=paper?Vector2.up:Vector2.left, right=paper?Vector2.up:Vector2.right;
+        coords.Add(left); coords.Add(right);
+        coords.Add(right); coords.Add(left);
+        color.a=energy*tail;
+        colors.Add(color); colors.Add(color);
+        color.a=energy;
+        colors.Add(color); colors.Add(color);
+        triangles.Add(start); triangles.Add(start+1); triangles.Add(start+2);
+        triangles.Add(start); triangles.Add(start+2); triangles.Add(start+3);
+    }
+
+    void Impact(Strike item)
+    {
+        var hit=item.hit;
+        float life=hit.destroyed?.45f:.21f;
+        float age=life-(item.end-Time.time);
+        float t=Mathf.Clamp01(age/life);
+        Vector3 center=hit.point+hit.velocity*age;
+        float distance=Vector3.Dot(center-view.position,view.forward);
+        if (distance<4) return;
+        float size=Mathf.Clamp(distance*.008f,.52f,3.1f)*(hit.destroyed?1.95f:1);
+        Color color=hit.destroyed?Gold:hit.OnShip?Ice:Mint;
+        float alpha=1-t*t;
+        int count=hit.destroyed?20:9;
+        for(int i=0;i<count;i++)
+        {
+            float angle=i*2.39996f;
+            Vector3 dir=view.right*Mathf.Cos(angle)+view.up*Mathf.Sin(angle)+view.forward*(.51f*Mathf.Sin(3.2f*i));
+            float reach=size*(.70f+.30f*Mathf.Cos(7.7f*i));
+            Vector3 tip=center+dir*reach*(1.9f+7*t*(2-t));
+            Ray(tip-dir*(reach*(2.6f-1.65f*t)),tip,.34f*size*alpha,color,alpha);
+        }
+        if (!hit.destroyed) return;
+        float radius=size*(2+5.7f*t);
+        var a=center+view.right*radius;
+        for (int i=1;i<=36;i++)
+        {
+            float angle=2*Mathf.PI*i/36;
+            var b=center+radius*(view.right*Mathf.Cos(angle)+view.up*Mathf.Sin(angle));
+            Ray(a,b,.19f*size,Gold,alpha*.83f,1);
+            a=b;
+        }
+    }
+
+    // ゲートの色を引き継ぐ流れ星。機体と照準がある中央は空ける。
+    void Passage(HoverShip ship)
+    {
+        if (ship.GatePasses!=gates || ship.Repairs!=repairs)
+        {
+            repair=ship.Repairs!=repairs;
+            gates=ship.GatePasses;
+            repairs=ship.Repairs;
+            pickupEnd=Time.time+.42f;
+        }
+        float life=(pickupEnd-Time.time)/.42f;
+        if (life<=0) return;
+        for (int i=0;i<26;i++)
+        {
+            float angle=i*2.39996f;
+            Vector3 dir=view.right*Mathf.Cos(angle)+view.up*Mathf.Sin(angle);
+            float d=Mathf.Repeat(i*.618f+1-life,1);
+            Vector3 p=view.position+view.forward*(6+14*d)+dir*(6+1.9f*Mathf.Cos(4.2f*i));
+            Ray(p+view.forward*(3+4*d),p,.055f*(1+d),repair?Mint:Gold,life);
+        }
+    }
+
+    // 追走中の機体を中心に左右から順に打ち上げる。視線の奥に置いて機体を隠さない。
+    void Salute(float age,int side,int wave)
+    {
+        if (age<0 || age>=1.22f) return;
+        float t=age/1.22f;
+        float radius=wave==0?6.1f:4.95f;
+        var center=game.ship.transform.position+view.forward*3.4f+view.right*(side*radius)
+            +view.up*(wave%2==0?1.8f:.55f);
+        Color color=(wave+side+1)%3==0?new Color(.016f,.4f,1):new Color(1,.29f,.016f);
+        for(int i=0;i<42;i++)
+        {
+            float angle=i*2.39996f+wave;
+            float depth=2f*(i+.5f)/42-1;
+            float xy=Mathf.Sqrt(1-depth*depth);
+            float speed=(5.3f+3f*Mathf.Sin(17*i+wave))*(wave==0?1.38f:1);
+            var velocity=(view.right*(Mathf.Cos(angle)*xy)+view.up*(Mathf.Sin(angle)*xy)+view.forward*depth)*speed;
+            var end=center+velocity*(age*(1.55f-.68f*age))-view.up*(age*age*3.1f);
+            var delta=velocity*(1.55f-1.36f*age)-view.up*(6.2f*age);
+            float shine=(1-t*t)*(.85f+.15f*Mathf.Sin(32*age+i));
+            Ray(end-delta*Mathf.Min(age,.25f),end,.178f*(1-.50f*t),i%6==0?Color.white:color,shine,.2f);
+            if(i%3!=0) continue;
+            float sparkle=.14f+.08f*Mathf.Sin(i+age*22);
+            Ray(end-view.right*sparkle,end+view.right*sparkle,.079f,color,shine,.85f);
+            Ray(end-view.up*sparkle,end+view.up*sparkle,.079f,color,shine,.85f);
+        }
+    }
+
+    // 外側を流れる短い紙吹雪。機体に近づくほど画角の外へ抜ける。
+    void Confetti(float elapsed)
+    {
+        float fade=Mathf.Clamp01((GameBootstrap.FlybyDuration-elapsed)*2);
+        for (int i=0;i<60;i++)
+        {
+            float seed=Mathf.Repeat(.618034f*i,1);
+            float age=elapsed-seed*.78f;
+            if (age<=0) continue;
+            float t=Mathf.Repeat(age*.52f,1);
+            float roll=i*3.73f+age*(3+4*seed);
+            float x=4.25f+3.9f*Mathf.Repeat(i*.413f,1)+.85f*Mathf.Sin(roll*.52f);
+            float y=6.9f+Mathf.Sin(roll*.38f)-6.6f*t-7.3f*t*t;
+            var center=view.position+view.forward*(13-8*t)+view.right*(i%2==0?x:-x)+view.up*y;
+            var axis=(view.right*Mathf.Cos(roll)+view.up*Mathf.Sin(roll))*(.063f+.089f*seed);
+            Color color=i%3==0?new Color(.018f,.64f,1):i%3==1?new Color(1,.61f,.03f):Color.white;
+            float width=.039f*(.14f+Mathf.Abs(Mathf.Cos(1.4f*roll)));
+            float alpha=fade*Mathf.Clamp01(t*10)*Mathf.Clamp01((1-t)*8);
+            Ray(center-axis,center+axis,width,color,alpha,1,true);
+        }
+    }
+
+    void LateUpdate()
+    {
+        if (game==null || game.Paused) return;
+        if (game.phase==GameBootstrap.Phase.Finish)
+        {
+            for(int i=0;i<5;i++)
+            {
+                float t=game.FinishElapsed-1.02f*i;
+                Salute(t,-1,i);
+                Salute(t-.16f,1,i);
+            }
+            Confetti(game.FinishElapsed);
+        }
+        else if (game.phase==GameBootstrap.Phase.Race && !game.ship.Recovering)
+        {
+            foreach (var item in strikes) if (item.end>Time.time) Impact(item);
+            Passage(game.ship);
+        }
+        display.enabled=points.Count>0;
+        if (!display.enabled) return;
+        frame.Clear();
+        frame.SetVertices(points);
+        frame.SetColors(colors);
+        frame.SetUVs(0,coords);
+        frame.SetTriangles(triangles,0);
+        points.Clear();
+        coords.Clear();
+        colors.Clear();
+        triangles.Clear();
+    }
+}

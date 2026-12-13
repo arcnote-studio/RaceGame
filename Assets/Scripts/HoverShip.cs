@@ -10,14 +10,14 @@ using UnityEngine;
 //   壁のすぐ近くでだけ、機首を少しコースの向きへ戻す弱いアシストがある。
 // ・ブレーキは押している間かならず減速する。ブースト中は加速を優先し、離してブレーキに切り替えるとすぐに減速する。
 // ・ブレーキ＋左右いっぱいでドリフト（速く曲がれる）。
-// ・筒内では底面を内壁に固定し、左右操縦で周方向へ。出口では姿勢を水平に戻す。
+// ・筒内では底面を内壁に固定し、左右操縦で周方向へ。出口では機体とカメラを一緒に水平に戻す。
 public partial class HoverShip : MonoBehaviour
 {
     [Header("速度 (m/s)  ※ 1 m/s = 3.6 km/h")]
-    public float maxSpeed = 155f;       // 通常の最高速 ≒ 558 km/h
-    public float boostMaxSpeed = 225f;  // ブースト中の最高速 ≒ 810 km/h
+    public float maxSpeed = BaseMax;       // 基準機で約642 km/h
+    public float boostMaxSpeed = BaseBoostMax;  // 基準機で約932 km/h
     public float accelRate = 0.45f;
-    public float brakePower = 150f;     // ブレーキの強さ（m/s を1秒で減らす量）
+    public float brakePower = 150f * Track.Pace;     // ブレーキの強さ（m/s を1秒で減らす量）
 
     [Header("操縦（機首の回る速さ）")]
     public float turnRate = 1.5f;       // スティック左右いっぱいで、機首が1秒に回る角度（ラジアン）
@@ -30,7 +30,7 @@ public partial class HoverShip : MonoBehaviour
     public float driftSideBonus = 1.8f; // ドリフト中は機首が速く回る
     public float driftBrakeScale = 0.35f; // ドリフト中の減速はブレーキの35%
     public float driftRegenBonus = 2.5f;
-    public float driftExitBoost = 10f;
+    public float driftExitBoost = 10f * Track.Pace;
 
     [Header("ブースト用エネルギー")]
     public float maxEnergy = 100f;
@@ -56,9 +56,9 @@ public partial class HoverShip : MonoBehaviour
     public float HitFlash { get; private set; }
 
     // 基準機の値（特性の割合をかける元）
-    const float BaseMax = 155f, BaseBoostMax = 225f, BaseAccel = 0.45f, BaseTurn = 1.5f, BasePitch = 1.2f;
+    const float BaseMax = 155f * Track.Pace, BaseBoostMax = 225f * Track.Pace, BaseAccel = 0.45f, BaseTurn = 1.5f, BasePitch = 1.2f;
     const float SlipBonus = 0.08f;   // スリップストリーム中は最高速が8%上がる
-    const float HitSlow = 2.2f;      // 被弾1ダメージあたりの失速（m/s、装甲100のとき）
+    const float HitSlow = 2.2f * Track.Pace;      // 被弾1ダメージあたりの失速（m/s、装甲100のとき）
 
     public float Progress { get; private set; }
     public float X { get; private set; }
@@ -99,11 +99,11 @@ public partial class HoverShip : MonoBehaviour
     public Vector3 Velocity => MoveDir * Speed;
     public float TubeAmount { get; private set; }   // 1ならチューブの中
     public Vector3 ShipUp { get; private set; } = Vector3.up;
-    // 操縦の基準の傾き（ラジアン）。開けた区間では0。チューブで壁に張り付くと張り付いた位置に合わせて回る。
+    // 操縦の基準の傾き（ラジアン）。筒では内壁に合わせ、出口から最短方向にロールする。
     public float ControlRoll { get; private set; }
     public bool OnWall { get; private set; }
 
-    float entryAngle;
+    float entryAngle, exitRoll, exitElapsed, exitDuration, exitBankYaw;
     float regenWait, boostTapLeft;
     bool queuedBoost;
     float driftDir, driftTime;
@@ -261,6 +261,31 @@ public partial class HoverShip : MonoBehaviour
         Speed = Mathf.Max(Speed, .90f * boostMaxSpeed * speedMul);
     }
 
+    void LeaveTube()
+    {
+        // 何周していても半回転以内。出口で見た目だけを先に水平にしない。
+        exitRoll = ControlRoll = Mathf.DeltaAngle(0, ControlRoll*Mathf.Rad2Deg)*Mathf.Deg2Rad;
+        exitElapsed = 0;
+        exitDuration = .32f + .78f * Mathf.Abs(exitRoll)/Mathf.PI;
+        exitBankYaw = Yaw;
+        Yaw = Pitch = 0;
+        driftDir = DriftAngle = SteerVisual = pitchVisual = 0;
+    }
+
+    void LevelOut(float dt)
+    {
+        if (exitDuration <= 0) return;
+        exitElapsed += dt;
+        float next = Mathf.SmoothStep(exitRoll, 0, exitElapsed/exitDuration);
+        // 既に飛んでいる方向を保ち、入力軸だけを画面の上下左右に合わせ直す。
+        Vector2 heading = ControlRight*(Mathf.Sin(Yaw)*Mathf.Cos(Pitch)) + ControlUp*Mathf.Sin(Pitch);
+        float forward = Mathf.Cos(Yaw)*Mathf.Cos(Pitch);
+        ControlRoll = next;
+        Yaw = Mathf.Atan2(Vector2.Dot(heading,ControlRight), forward);
+        Pitch = Mathf.Asin(Mathf.Clamp(Vector2.Dot(heading,ControlUp),-1,1));
+        if (exitElapsed >= exitDuration) { ControlRoll=0; exitDuration=0; }
+    }
+
     void Update()
     {
         if (Time.timeScale == 0) return;
@@ -306,10 +331,10 @@ public partial class HoverShip : MonoBehaviour
             if (Speed < target)
             {
                 float rate = Boosting ? 1.3f : accelRate;
-                Speed += ((target - Speed) * rate + (Boosting ? 15f : 4f)) * dt;
+                Speed += ((target - Speed) * rate + (Boosting ? 15f : 4f) * Track.Pace) * dt;
                 Speed = Mathf.Min(Speed, target);
             }
-            else Speed = Mathf.MoveTowards(Speed, target, 22f * dt);
+            else Speed = Mathf.MoveTowards(Speed, target, 22f * Track.Pace * dt);
         }
 
         // --- 機首の向き: スティックで回す。コースが曲がると、相対的に機首がコースからずれていく ---
@@ -329,15 +354,12 @@ public partial class HoverShip : MonoBehaviour
             X=pinned.x; Y=pinned.y;
             TubeAmount=track.TubeAmount(Progress);
             OnWall=track.InTube(Progress);
-            if (!OnWall)
-            {
-                ControlRoll=Yaw=Pitch=0;
-                driftDir=DriftAngle=SteerVisual=pitchVisual=0;
-            }
+            if (!OnWall) LeaveTube();
             CheckGate(from,previous);
             UpdateTransform();
             return;
         }
+        LevelOut(dt);
         float entry=track.RideWeight(Progress);
         Vector2 rc = RightOf(ControlRoll), uc = UpOf(ControlRoll);
         float kh = track.CurvatureH(Progress), kv = track.CurvatureV(Progress);
@@ -374,6 +396,7 @@ public partial class HoverShip : MonoBehaviour
         float next=track.RideWeight(Progress);
         if(next>0)
         {
+            exitDuration=0;
             if (entry<=0) entryAngle = pos.magnitude>10 ? Mathf.Atan2(pos.x,-pos.y) : 0;
             float f = Mathf.InverseLerp(entry,1f,next);
             ControlRoll = entryAngle * next;
@@ -454,7 +477,8 @@ public partial class HoverShip : MonoBehaviour
         Vector3 shipUp = (r * uc.x + u * uc.y).normalized;
         transform.position = p + r * X + u * Y + shipUp * bob;
         MoveDir = DirFromAngles(Progress, Yaw, Pitch);
-        Vector3 bodyDir = DirFromAngles(Progress, Yaw + DriftAngle, Pitch);
+        float turnOut = exitDuration>0 ? exitBankYaw * (1f-Mathf.SmoothStep(0,1,exitElapsed/.26f)) : 0;
+        Vector3 bodyDir = DirFromAngles(Progress, Yaw + DriftAngle + turnOut, Pitch);
         float roll = OnWall ? 0 : -SteerVisual * 35f - DriftAngle * Mathf.Rad2Deg * 0.5f;
         ShipUp = shipUp;
         transform.rotation = Quaternion.LookRotation(bodyDir, shipUp) * Quaternion.Euler(OnWall ? 0 : -pitchVisual * 6f, 0f, roll);

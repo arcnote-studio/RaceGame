@@ -371,12 +371,14 @@ public partial class RaceHUD : MonoBehaviour
         {
             float age = signal==0 ? -game.countdown : signal-game.countdown;
             float pop=1-Mathf.SmoothStep(0,1,age*6);
-            Label(new Rect(0,h*.216f,w,.19f*u),signal==0?"GO!":signal.ToString(),
-                (.146f+.025f*pop),center,signal==0?green:Color.white,true);
+            // 発進後は信号を上へ逃がし、初弾から命中を見えるようにする。
+            float lift=signal==0 ? .066f-.026f*pop : 0;
+            Label(new Rect(0,h*(.216f-lift),w,.19f*u),signal==0?"GO!":signal.ToString(),
+                signal==0?.131f+.014f*pop:.146f+.025f*pop,center,signal==0?green:Color.white,true);
             // 3灯を順に点灯。発進フレームで一斉にグリーンにする。
             for(int i=0;i<3;i++)
             {
-                var slot=new Rect(mid+(i-1)*.114f*u-.052f*u,.408f*h,.104f*u,.024f*u);
+                var slot=new Rect(mid+(i-1)*.114f*u-.052f*u,(.408f-lift)*h,.104f*u,.024f*u);
                 Fill(slot,Navy);
                 if (signal==0 || i<=3-signal)
                 {
@@ -389,8 +391,8 @@ public partial class RaceHUD : MonoBehaviour
         if (rocket)
         {
             float t=ship.RocketRemaining/HoverShip.RocketDuration;
-            Label(new Rect(0,h*.175f,w,.056f*u),"ROCKET START",.05f,center,Lemon,true);
-            var bar=new Rect(mid-u*.17f,.233f*h,.34f*u,.009f*u);
+            Label(new Rect(0,h*.112f,w,.047f*u),"ROCKET START",.042f,center,Lemon,true);
+            var bar=new Rect(mid-u*.17f,.162f*h,.34f*u,.009f*u);
             Fill(bar,Navy);
             bar.width*=t;
             Fill(bar,Frost);
@@ -405,10 +407,39 @@ public partial class RaceHUD : MonoBehaviour
         float w=Screen.width, h=Screen.height, u=Unit;
         var center=TextAnchor.MiddleCenter;
         var me=game.player;
-        float pop=1-Mathf.SmoothStep(0,1,game.FinishElapsed*4f);
-        Label(new Rect(0,h*.048f,w,h*.144f),"FINISH",.113f+.027f*pop,center,Color.white,true);
+        float t=game.FinishElapsed;
+        float pop=1-Mathf.SmoothStep(0,1,t/.33f);
+        float sweep=Mathf.SmoothStep(0,1,t/.48f);
+        if (t<.3f) Fill(new Rect(0,0,w,h),new Color(1,.96f,.75f,.34f*pop));
+        var accent=me.finishPos==1?Lemon:Frost;
+        float mid=w*.5f, y=h*.122f;
+        // 再生中も機体を遮らない高さで、チェッカーが両側から入って止まる。
+        if (sweep>0)
+        {
+            for(int side=-1;side<=1;side+=2)
+            {
+                float x=mid+side*u*(.287f+.14f*(1-sweep));
+                float cell=u*.022f;
+                for (int col=0;col<7;col++)
+                {
+                    float alpha=sweep*(1f-col*.12f);
+                    for (int row=0;row<3;row++)
+                    {
+                        Color c=(row+col)%2==0?accent:Navy;
+                        c.a=alpha;
+                        Fill(new Rect(x+(side*col-(row-1)*.32f-.5f)*cell,y+(row-1.5f)*cell,cell+.4f,cell+.2f),c);
+                    }
+                }
+                float len=u*.215f*sweep;
+                Fill(new Rect(x+(side<0?-len:0),y+cell*2.05f,len,u*.004f),accent);
+            }
+        }
+        Label(new Rect(0,y-h*.075f,w,h*.15f),"FINISH",.122f+.067f*pop,center,Color.white,true);
+        float settle=Mathf.SmoothStep(0,1,(t-.12f)*4f);
         string place=GameBootstrap.Ordinal(me.finishPos);
-        Label(new Rect(0,h*.182f,w,h*.09f),place+"    +"+me.finishBonus.ToString("N0")+" PTS",.054f,center,Lemon,true);
+        Color ink=Lemon;
+        ink.a=settle;
+        Label(new Rect(0,h*(.195f+.04f*(1-settle)),w,h*.09f),place+"    +"+me.finishBonus.ToString("N0")+" PTS",.054f,center,ink,true);
         Label(new Rect(.045f*w,h*.842f,.45f*w,.1f*h),game.ship.spec.name+"    "+LapTime(game.raceTime),.044f,
             TextAnchor.MiddleLeft,Color.white,true);
         if (game.FinishElapsed<1f) return;
@@ -516,6 +547,44 @@ public partial class RaceHUD : MonoBehaviour
         Fill(timer,ink);
     }
 
+    void DrawConfirmation(MainCannon gun,Vector2 aim)
+    {
+        float u=Unit;
+        if (gun.DownUntil>Time.time)
+        {
+            float a=Mathf.Clamp01((gun.DownUntil-Time.time)*4);
+            var tag=new Rect(.056f*u,.261f*u,.39f*u,.060f*u);
+            Fill(tag,new Color(.05f,.073f,.14f,.84f*a));
+            Fill(new Rect(tag.x,tag.y,.007f*u,tag.height),new Color(1,.65f,.18f,a));
+            Label(tag,gun.DownName+"   DOWN",.034f,TextAnchor.MiddleCenter,new Color(1,.86f,.36f,a),true);
+        }
+        if (Time.time>=gun.MarkerUntil) return;
+        bool broken=gun.Marker.destroyed;
+        float life=(gun.MarkerUntil-Time.time)/(broken?.34f:.21f);
+        float alpha=Mathf.SmoothStep(0,1,life*2);
+        float gap=u*(.024f+.022f*Mathf.Pow(life,4));
+        float length=u*(broken?.038f:.025f);
+        float stroke=Mathf.Max(2f,u*(broken?.008f:.006f));
+        Color color=broken?Lemon:gun.Marker.OnShip?Color.white:Frost;
+        color.a=alpha;
+        // 四隅から照準へ収束。逆光でも輪郭を残し、中央の相手は隠さない。
+        var old=GUI.matrix;
+        GUIUtility.RotateAroundPivot(45,aim);
+        for(int i=0;i<4;i++)
+        {
+            bool horizontal=i<2;
+            float offset=(i%2==0?-1:1)*(gap+length*.5f);
+            Rect line=new Rect(0,0,horizontal?length:stroke,horizontal?stroke:length);
+            line.center=aim+(horizontal?Vector2.right:Vector2.up)*offset;
+            Rect edge=line;
+            float pad=Mathf.Max(1,u*.003f);
+            edge.xMin-=pad;edge.xMax+=pad;edge.yMin-=pad;edge.yMax+=pad;
+            Fill(edge,new Color(.04f,.07f,.15f,.9f*alpha));
+            Fill(line,color);
+        }
+        GUI.matrix=old;
+    }
+
     void DrawRace()
     {
         var ship=game.ship;
@@ -534,13 +603,16 @@ public partial class RaceHUD : MonoBehaviour
             Fill(new Rect(0,0,w,b),c); Fill(new Rect(0,h-b,w,b),c);
             Fill(new Rect(0,0,b,h),c); Fill(new Rect(w-b,0,b,h),c);
         }
-        if(cam!=null && !me.finished && game.Signal<0)
+        if(cam!=null && !me.finished)
         {
             var sp=cam.WorldToScreenPoint(ship.transform.position+ship.MoveDir*150);
             var aim=new Vector2(sp.x,h-sp.y);
-            if(sp.z>0) Icon(7,aim,u*(.069f+.021f*gun.ShotFlash),1);
-            DrawRoute(cam,ship,aim,w,h);
-            if(gun.HasLock)
+            if (game.Signal<0)
+            {
+                if(sp.z>0) Icon(7,aim,u*(.069f+.021f*gun.ShotFlash),1);
+                DrawRoute(cam,ship,aim,w,h);
+            }
+            if(gun.HasLock && game.Signal<0)
             {
                 var tp=cam.WorldToScreenPoint(gun.LockPos);
                 if(tp.z>0)
@@ -557,6 +629,7 @@ public partial class RaceHUD : MonoBehaviour
                     }
                 }
             }
+            if(sp.z>0) DrawConfirmation(gun,aim);
             if(me.smallPopupTime>0)
                 Label(new Rect(aim.x-u*.14f,aim.y-u*.19f,u*.28f,u*.06f),"+"+me.smallPopupPoints,.052f,middle,Lemon,true);
         }

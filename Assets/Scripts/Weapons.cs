@@ -180,7 +180,11 @@ public class TargetField : MonoBehaviour
         if (!t.alive || !Eligible(owner)) return;
         t.hp -= damage;
         t.flash = 1f;
-        if (owner.isPlayer) PlayerHits++;
+        if (owner.isPlayer)
+        {
+            PlayerHits++;
+            owner.gun?.Confirm(new HitCue(t.Position, t.Velocity, null, t.hp<=.01f));
+        }
         if (t.hp > 0.01f) return;
         t.alive = false;
         t.tf.gameObject.SetActive(false);
@@ -213,6 +217,22 @@ public class TargetField : MonoBehaviour
     }
 }
 
+// 1件の有効な命中を、照準・着弾エフェクト・音で共有する。発射やロックだけでは出さない。
+public readonly struct HitCue
+{
+    public readonly Vector3 point, velocity;
+    public readonly string rival;
+    public readonly bool destroyed;
+    public bool OnShip => rival != null;
+    public HitCue(Vector3 point,Vector3 velocity,string rival,bool destroyed)
+    {
+        this.point=point;
+        this.velocity=velocity;
+        this.rival=rival;
+        this.destroyed=destroyed;
+    }
+}
+
 // メイン砲。押している間、連射する。機体ごとに1つ。
 // 1発ごとにエネルギーを少し使い（射撃専用）、熱がたまりすぎるとオーバーヒートしてしばらく撃てない。
 // 弾は中立ターゲットと、ほかの機体に当たる（機体に当たると相手が少し失速する）。
@@ -232,6 +252,28 @@ public class MainCannon : MonoBehaviour
     public int OverheatCount { get; private set; } // 音の合図
     public int DryFires { get; private set; }      // エネルギー不足で撃てなかった（音の合図）
     public int ShipHits { get; private set; }      // 機体に当てた回数（音の合図）
+
+    public event System.Action<HitCue> Confirmed;
+    public HitCue Marker { get; private set; }
+    public float MarkerUntil { get; private set; }
+    public float DownUntil { get; private set; }
+    public string DownName { get; private set; }
+    internal void Confirm(HitCue hit)
+    {
+        if (!owner.isPlayer || owner.finished) return;
+        if (hit.OnShip && hit.destroyed)
+        {
+            DownName = hit.rival;
+            DownUntil = Time.time + 1.05f;
+        }
+        // 撃破の直後に別の弾が当たっても、強調を一瞬で消さない。
+        if (hit.destroyed || !Marker.destroyed || Time.time >= MarkerUntil)
+        {
+            Marker = hit;
+            MarkerUntil = Time.time + (hit.destroyed ? .34f : .21f);
+        }
+        Confirmed?.Invoke(hit);
+    }
 
     // 照準補正で狙っている相手（中立ターゲットか、ほかの機体）
     public bool HasLock { get; private set; }
@@ -376,7 +418,9 @@ public class MainCannon : MonoBehaviour
                     if (hs.ship.TakeHit(weapon.damage))
                     {
                         ShipHits++;
-                        if (!hs.ship.Recovering) field.Explode(bPos[i], hs.ship.Velocity * 0.9f, 3);
+                        if (owner.isPlayer)
+                            Confirm(new HitCue(hs.ship.transform.position, hs.ship.Velocity, hs.ship.spec.name, hs.ship.Recovering));
+                        if (!hs.ship.Recovering) field.Explode(hs.ship.transform.position, hs.ship.Velocity * 0.9f, 3);
                     }
                     bLife[i] = 0f;
                 }
