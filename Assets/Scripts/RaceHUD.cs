@@ -148,6 +148,7 @@ public class RaceHUD : MonoBehaviour
     }
     Rect PreviewRect => new Rect(0, Screen.height * .2f, Screen.width * .487f, Screen.height * .59f);
     Rect StartRect => new Rect(Screen.width*.526f,Screen.height*.812f,Screen.width*.435f,Screen.height*.122f);
+    Rect ResultsRect => new Rect(Screen.width*.732f,Screen.height*.84f,Screen.width*.223f,Screen.height*.11f);
     Rect RetryRect => new Rect(Screen.width * 0.38f, Screen.height * 0.83f, Screen.width * 0.24f, Screen.height * 0.12f);
 
     // Enter（テンキーのEnter、日本語入力オンのときの Enter も含む）
@@ -183,6 +184,12 @@ public class RaceHUD : MonoBehaviour
                 }
             }
         }
+        else if (game.phase == GameBootstrap.Phase.Finish)
+        {
+            if (enter) game.ShowResults();
+            foreach (var tap in menuTaps)
+                if (tap.Inside(ResultsRect)) { game.ShowResults(); return; }
+        }
         else if (game.phase == GameBootstrap.Phase.Results)
         {
             foreach (var tap in menuTaps)
@@ -203,7 +210,8 @@ public class RaceHUD : MonoBehaviour
 
     void HandlePointer(int id, Vector2 p, bool began, bool ended, ref bool stickSeen)
     {
-        if (game.phase == GameBootstrap.Phase.Select || game.phase == GameBootstrap.Phase.Results)
+        if (game.phase == GameBootstrap.Phase.Select || game.phase == GameBootstrap.Phase.Finish ||
+            game.phase == GameBootstrap.Phase.Results)
         {
             Vector2 at = new Vector2(p.x, Screen.height - p.y);
             if (began && menuPointer == -1)
@@ -359,6 +367,7 @@ public class RaceHUD : MonoBehaviour
     {
         if(Event.current.type!=EventType.Repaint || game==null || game.ship==null) return;
         if(game.phase==GameBootstrap.Phase.Select) DrawSelect();
+        else if(game.phase==GameBootstrap.Phase.Finish) DrawFinish();
         else if(game.phase==GameBootstrap.Phase.Results) DrawResults();
         else DrawRace();
         if(Screen.height>Screen.width)
@@ -412,52 +421,127 @@ public class RaceHUD : MonoBehaviour
         }
     }
 
+    // ---------------- 発進とゴール ----------------
+
+    void DrawSignal(HoverShip ship, float w, float h, float u)
+    {
+        int signal=game.Signal;
+        bool rocket=ship.RocketActive;
+        if (signal<0 && !rocket) return;
+        float mid=w*.5f;
+        var center=TextAnchor.MiddleCenter;
+        Color green=new Color(.34f,1,.68f);
+        if (signal>=0)
+        {
+            float age = signal==0 ? -game.countdown : signal-game.countdown;
+            float pop=1-Mathf.SmoothStep(0,1,age*6);
+            Label(new Rect(0,h*.216f,w,.19f*u),signal==0?"GO!":signal.ToString(),
+                (.146f+.025f*pop),center,signal==0?green:Color.white,true);
+            // 3灯を順に点灯。発進フレームで一斉にグリーンにする。
+            for(int i=0;i<3;i++)
+            {
+                var slot=new Rect(mid+(i-1)*.114f*u-.052f*u,.408f*h,.104f*u,.024f*u);
+                Fill(slot,Navy);
+                if (signal==0 || i<=3-signal)
+                {
+                    float pad=.004f*u;
+                    Fill(new Rect(slot.x+pad,slot.y+pad,slot.width-2*pad,slot.height-2*pad),
+                        signal==0?green:signal==1?Lemon:new Color(1,.26f,.18f));
+                }
+            }
+        }
+        if (rocket)
+        {
+            float t=ship.RocketRemaining/HoverShip.RocketDuration;
+            Label(new Rect(0,h*.175f,w,.056f*u),"ROCKET START",.05f,center,Lemon,true);
+            var bar=new Rect(mid-u*.17f,.233f*h,.34f*u,.009f*u);
+            Fill(bar,Navy);
+            bar.width*=t;
+            Fill(bar,Frost);
+        }
+        else if(signal>0)
+            Label(new Rect(0,h*.445f,w,.062f*u),usedTouch||Input.touchSupported?"TAP BOOST ON GO":"PRESS SPACE ON GO",
+                .038f,center,Color.white,true);
+    }
+
+    void DrawFinish()
+    {
+        float w=Screen.width, h=Screen.height, u=Unit;
+        var center=TextAnchor.MiddleCenter;
+        var me=game.player;
+        float pop=1-Mathf.SmoothStep(0,1,game.FinishElapsed*4f);
+        Label(new Rect(0,h*.048f,w,h*.144f),"FINISH",.113f+.027f*pop,center,Color.white,true);
+        string place=GameBootstrap.Ordinal(me.finishPos);
+        Label(new Rect(0,h*.182f,w,h*.09f),place+"    +"+me.finishBonus.ToString("N0")+" PTS",.054f,center,Lemon,true);
+        Label(new Rect(.045f*w,h*.842f,.45f*w,.1f*h),game.ship.spec.name+"    "+LapTime(game.raceTime),.044f,
+            TextAnchor.MiddleLeft,Color.white,true);
+        if (game.FinishElapsed<1f) return;
+        var skip=ResultsRect;
+        Fill(skip,Navy);
+        Label(skip,"RESULTS",.04f,center,Frost,true);
+        skip.y=skip.yMax-.006f*u;
+        skip.height=.006f*u;
+        skip.width*=Mathf.Clamp01((GameBootstrap.FlybyDuration-game.FinishElapsed)/(GameBootstrap.FlybyDuration-1));
+        Fill(skip,Frost);
+    }
+
     // ---------------- リザルト ----------------
+
+    static readonly float[] Columns={0f,.096f,.332f,.48f,.60f,.735f,.862f,1f};
+    static readonly string[] Headings={"RANK","SHIP","FINISH","CP","TARGET","BONUS","TOTAL"};
 
     void DrawResults()
     {
-        float W = Screen.width, H = Screen.height, u = Unit;
-        Fill(new Rect(0, 0, W, H), new Color(0.01f, 0.02f, 0.06f, 0.78f));
-        var rank = game.ScoreRanking();
-        int myRank = rank.IndexOf(game.player) + 1;
-        Label(new Rect(0, H * 0.02f, W, H * 0.1f), "RESULT   YOU: " + GameBootstrap.Ordinal(myRank) + "  (" + game.player.Score + " pts)", 0.06f,
-            TextAnchor.MiddleCenter, myRank == 1 ? new Color(1f, 0.9f, 0.3f) : new Color(0.5f, 0.95f, 1f));
+        float w=Screen.width,h=Screen.height,u=Unit;
+        var left=TextAnchor.MiddleLeft;
+        var right=TextAnchor.MiddleRight;
+        var mid=TextAnchor.MiddleCenter;
+        Fill(new Rect(0,0,w,h),new Color(.009f,.035f,.091f,.84f));
+        var rank=game.ScoreRanking();
+        int mine=rank.IndexOf(game.player)+1;
+        bool final=game.StandingsFinal;
+        float x=.06f*w,tw=.88f*w;
+        Label(new Rect(x,.017f*h,tw*.5f,.105f*h),final?"RESULTS":"LIVE RESULTS",.067f,left,Color.white,true);
+        Label(new Rect(w*.43f,.023f*h,.51f*w,.096f*h),
+            GameBootstrap.Ordinal(mine)+"    "+game.player.Score.ToString("N0")+" PTS",.06f,right,Lemon,true);
 
-        float x0 = W * 0.06f, tw = W * 0.88f;
-        float[] cx = { 0f, 0.09f, 0.32f, 0.47f, 0.6f, 0.73f, 0.86f };
-        string[] head = { "RANK", "SHIP", "FINISH", "CP", "TARGET", "BONUS", "TOTAL" };
-        float y = H * 0.14f, rh = H * 0.075f;
-        for (int c = 0; c < head.Length; c++)
-            Label(new Rect(x0 + tw * cx[c], y, tw * 0.15f, rh), head[c], 0.028f, TextAnchor.MiddleLeft, new Color(1, 1, 1, 0.6f));
-        y += rh;
-        for (int i = 0; i < rank.Count; i++)
+        float rh=.073f*h;
+        for(int row=-1;row<rank.Count;row++)
         {
-            var r = rank[i];
-            if (r.isPlayer) Fill(new Rect(x0 - W * 0.01f, y, tw + W * 0.02f, rh * 0.92f), new Color(0.1f, 0.6f, 0.9f, 0.35f));
-            Color col = r.isPlayer ? Color.white : new Color(0.85f, 0.88f, 0.95f);
-            Fill(new Rect(x0 + tw * cx[1] - rh * 0.35f, y + rh * 0.3f, rh * 0.25f, rh * 0.3f), r.ship.spec.color);
-            string[] cells =
-            {
-                GameBootstrap.Ordinal(i + 1),
-                r.isPlayer ? "YOU (" + r.ship.spec.name + ")" : r.name,
-                r.finished ? GameBootstrap.Ordinal(r.finishPos) : "--",
-                r.cpScore.ToString(),
-                r.targetScore.ToString(),
-                r.finishBonus.ToString(),
-                r.Score.ToString(),
+            float y=.132f*h+(row+1)*rh;
+            var r=row<0?null:rank[row];
+            bool mineRow=r!=null && r.isPlayer;
+            var rowRect=new Rect(x-.01f*w,y,tw+.02f*w,rh-.004f*h);
+            Fill(rowRect,row<0?Tint:mineRow?new Color(.02f,.55f,.79f,.87f):new Color(.02f,.13f,.225f,.55f));
+            Color ink=mineRow?Color.white:new Color(.82f,.91f,1);
+            if(r!=null)
+                Fill(new Rect(rowRect.x,y,.006f*w,rowRect.height),r.ship.spec.color);
+            string[] cells=row<0?Headings:new[]{
+                GameBootstrap.Ordinal(row+1),
+                (mineRow?"YOU   ":"")+r.ship.spec.name,
+                r.finished?GameBootstrap.Ordinal(r.finishPos):"--",
+                r.cpScore.ToString("N0"),r.targetScore.ToString("N0"),
+                r.finished?r.finishBonus.ToString("N0"):"--",r.Score.ToString("N0")
             };
-            for (int c = 0; c < cells.Length; c++)
-                Label(new Rect(x0 + tw * cx[c], y, tw * 0.25f, rh), cells[c], c == 6 ? 0.036f : 0.032f, TextAnchor.MiddleLeft,
-                    c == 6 ? new Color(1f, 0.85f, 0.4f) : col);
-            y += rh;
+            for(int c=0;c<cells.Length;c++)
+            {
+                float size=row<0?.027f:c==6?.041f:.034f;
+                if(c==1 && mineRow)size*=Mathf.Min(1,w/(h*1.56f));
+                var cell=new Rect(x+tw*Columns[c],y,tw*(Columns[c+1]-Columns[c])-.01f*w,rh);
+                Label(cell,cells[c],size,c<2?left:c==2?mid:right,row<0?Frost:c==6?Lemon:ink,c==6&&row>=0);
+            }
         }
-        if(game.bestLap>0)
-            Label(new Rect(.635f*W,.83f*H,.34f*W,.12f*H),"BEST LAP   "+LapTime(game.bestLap),.031f,TextAnchor.MiddleCenter,Frost);
-        var rr = RetryRect;
-        Fill(rr, new Color(0.1f, 0.7f, 1f, 0.85f));
-        Label(rr, "RETRY", 0.06f, TextAnchor.MiddleCenter, Color.white);
+        var retry=RetryRect;
+        Fill(retry,new Color(.01f,.78f,.9f));
+        Label(retry,"RETRY",.054f,mid,Color.white,true);
+        Label(new Rect(x,.817f*h,.3f*w,.05f*h),"RACE TIME",.027f,left,Frost);
+        Label(new Rect(x,.857f*h,.3f*w,.082f*h),LapTime(game.raceTime),.051f,left,Color.white,true);
+        if (game.bestLap>0)
+        {
+            Label(new Rect(w*.64f,.817f*h,.30f*w,.05f*h),"BEST LAP",.027f,right,Frost);
+            Label(new Rect(w*.64f,.857f*h,.30f*w,.082f*h),LapTime(game.bestLap),.051f,right,Color.white,true);
+        }
     }
-
 
     static string LapTime(float time)
     {
@@ -512,7 +596,7 @@ public class RaceHUD : MonoBehaviour
             Fill(new Rect(0,0,w,b),c); Fill(new Rect(0,h-b,w,b),c);
             Fill(new Rect(0,0,b,h),c); Fill(new Rect(w-b,0,b,h),c);
         }
-        if(cam!=null && !me.finished)
+        if(cam!=null && !me.finished && game.Signal<0)
         {
             var sp=cam.WorldToScreenPoint(ship.transform.position+ship.MoveDir*150);
             var aim=new Vector2(sp.x,h-sp.y);
@@ -565,11 +649,9 @@ public class RaceHUD : MonoBehaviour
         if(ship.Drifting) Label(new Rect(w*.33f,h*.67f,w*.34f,u*.067f),"DRIFT",.053f,middle,Lemon,true);
         if(debugInfo)
             Label(new Rect(w*.15f,h*.25f,w*.7f,u*.06f),string.Format("FPS {0:0}  {1:0}m  X {2:0}  Y {3:0}  ROLL {4:0}  WALL {5}",fps,ship.Progress,ship.X,ship.Y,ship.ControlRoll*Mathf.Rad2Deg,ship.OnWall),.033f,middle,Color.white,true);
-        if(game.phase==GameBootstrap.Phase.Countdown || game.countdown>-.64f)
-        {
-            string text=game.countdown>0 ? Mathf.CeilToInt(game.countdown).ToString() : "GO!";
-            Label(new Rect(0,h*.21f,w,h*.28f),text,.19f,middle,Color.white,true);
-        }
+        DrawSignal(ship,w,h,u);
+        if(game.lapFlash>1.35f && !me.finished)
+            Label(new Rect(0,h*.239f,w,h*.095f),game.lap==GameBootstrap.Laps?"FINAL LAP":"SECOND LAP",.068f,middle,Frost,true);
         if(me.popupTime>0)
             Label(new Rect(0,h*.155f,w,h*.08f),me.popup,.057f,middle,new Color(1,.95f,.6f,Mathf.Clamp01(me.popupTime*2)),true);
         if(me.finished) return;
@@ -582,9 +664,8 @@ public class RaceHUD : MonoBehaviour
             var thumb=p+touchStick*StickRange;
             Icon(4,new Vector2(thumb.x,h-thumb.y),u*.106f,.85f);
             Pad(0,FireCenter,FireR,ShipInput.Fire || gun.ShotFlash>.35f,!gun.Overheated);
-            bool counting = game.phase == GameBootstrap.Phase.Countdown;
             Pad(1,BoostCenter,BoostR,ship.Boosting || ShipInput.Boost,ship.BoostReady);
-            string boostLabel = counting ? "HOLD BOOST" : !ship.BoostReady ? "CHARGE  " + ChargeTime(ship) : "BOOST";
+            string boostLabel = ship.RocketActive ? "SHIELD" : !ship.BoostReady ? "CHARGE  " + ChargeTime(ship) : "BOOST";
             Label(BoostLabelRect,boostLabel,.03f,middle,!ship.BoostReady || ship.Boosting ? Lemon : Color.white,true);
             Pad(2,BrakeCenter,BrakeR,ShipInput.Brake,true);
             Label(BrakeLabelRect,"BRAKE",.029f,middle,ShipInput.Brake ? Lemon : Color.white,true);

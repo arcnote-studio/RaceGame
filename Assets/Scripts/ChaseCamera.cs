@@ -50,6 +50,36 @@ public class ChaseCamera : MonoBehaviour
         cam.transform.SetPositionAndRotation(center+view*previewEye,view);
     }
 
+    // ゴールを切った瞬間の追走位置から始め、自機の横を抜けて前方から振り返る。
+    // 加速やカーブでも焦点を自機に固定し、次の筒では内壁の内側に寄せる。
+    void Flyby(Vector3 center, Vector3 up, Vector3 forward)
+    {
+        float t = Mathf.Clamp01(game.FinishElapsed/GameBootstrap.FlybyDuration);
+        float blend = Mathf.SmoothStep(0,1, t*6f);
+        float arc = Mathf.SmoothStep(0,1, t*1.09f);
+        float angle = Mathf.Lerp(0,143,arc);
+        Vector3 side = Quaternion.AngleAxis(angle,up) * -ship.MoveDir;
+        float wide = Mathf.InverseLerp(16f/9,4f/3,cam.aspect);
+        float radius = Mathf.Lerp(8.4f,9.7f,blend) + 1.3f*wide;
+        Vector3 eye = center + side*radius + up*(3.25f+1.32f*Mathf.Sin(t*Mathf.PI));
+        var track = ship.track;
+        if (track.InTube(ship.Progress,14f))
+        {
+            track.Frame(ship.Progress+Vector3.Dot(eye-center,forward),out var p,out var dir,out _,out _);
+            var delta = eye-p;
+            var along = Vector3.Project(delta,dir);
+            eye = p+along+Vector3.ClampMagnitude(delta-along,Track.TubeR-.65f);
+        }
+        var pose = Quaternion.LookRotation(center+up*.78f-eye, up);
+        transform.SetPositionAndRotation(Vector3.Lerp(center+initialOffset,eye,blend), Quaternion.Slerp(initialPose,pose,blend));
+        cam.fieldOfView = Mathf.Lerp(initialFov, 46f, blend);
+    }
+
+    Vector3 initialOffset;
+    Quaternion initialPose;
+    float initialFov;
+    bool followingFinish;
+
     void LateUpdate()
     {
         float dt=Time.deltaTime;
@@ -60,6 +90,20 @@ public class ChaseCamera : MonoBehaviour
         if(game.phase==GameBootstrap.Phase.Select)
         {
             Preview(RaceArt.Fleet[ship.spec.hull].body,center,Quaternion.LookRotation(f,u),5.5f*Mathf.Sin(Time.time*.42f));
+            return;
+        }
+
+        if (game.phase == GameBootstrap.Phase.Finish || game.phase == GameBootstrap.Phase.Results)
+        {
+            if (!followingFinish)
+            {
+                initialOffset = transform.position - center;
+                initialPose = transform.rotation;
+                initialFov = cam.fieldOfView;
+                followingFinish = true;
+                guide?.Draw(ship.Progress,false);
+            }
+            Flyby(center,ship.ShipUp,f);
             return;
         }
 
@@ -94,6 +138,6 @@ public class ChaseCamera : MonoBehaviour
         transform.SetPositionAndRotation(pos,Quaternion.LookRotation(look-pos,up));
         cam.fieldOfView=60+sn*7+boostAmt*10;
         guide ??= new FlightGuide(track);
-        guide.Draw(ship.Progress,game.phase!=GameBootstrap.Phase.Results);
+        guide.Draw(ship.Progress,true);
     }
 }

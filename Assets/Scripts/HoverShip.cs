@@ -68,6 +68,11 @@ public class HoverShip : MonoBehaviour
     public float Speed { get; private set; }   // 前へ進む速さ
     public float Energy { get; private set; }
     public bool Boosting { get; private set; }
+    public const float RocketDuration = 1.5f;
+    float rocketEnd = -1f;
+    public float RocketRemaining => Mathf.Max(0, rocketEnd - Time.time);
+    public bool RocketActive => Time.time < rocketEnd;
+    LaunchShield shield;
     // 使い切ったら短い加速1回の分が戻るまで充電する。長押し中は残量ゼロまで使える。
     const float TapDuration = .25f;
     float StartEnergy => Mathf.Min(maxEnergy, boostDrain * TapDuration);
@@ -110,15 +115,26 @@ public class HoverShip : MonoBehaviour
         pitchRate = BasePitch * ha;
         Armor = s.armor / 100f;
         model.Select(s);
+        if (usePlayerInput && shield == null) shield = new LaunchShield(transform);
     }
 
-    // 弾が当たった: 少し失速する（装甲が厚いほど少ない）
-    public void TakeHit(float damage)
+    public void StartRocket()
     {
+        rocketEnd = Time.time + RocketDuration;
+        Speed = Mathf.Max(Speed, boostMaxSpeed * .43f);
+        boostTapLeft = 0;
+        queuedBoost = false;
+    }
+
+    // バリアで吸収した場合は、失速・振動・命中の通知を発生させない。
+    public bool TakeHit(float damage)
+    {
+        if (RocketActive) return false;
         Speed = Mathf.Max(0f, Speed - HitSlow * damage / Armor);
         HitsTaken++;
         HitFlash = 1f;
         Impact = Mathf.Max(Impact, 0.25f);
+        return true;
     }
 
     // 機体同士がぶつかったときの押し合い
@@ -158,6 +174,11 @@ public class HoverShip : MonoBehaviour
 
     void UpdateBoost(float dt)
     {
+        if (RocketActive)
+        {
+            if (!input.brake && controlEnabled) { Boosting = true; return; }
+            rocketEnd = -1f;
+        }
         bool held = controlEnabled && input.boost;
         if (!controlEnabled || !usePlayerInput)
         {
@@ -221,7 +242,12 @@ public class HoverShip : MonoBehaviour
         if (Drifting) driftTime += dt;
         Braking = brake && !Drifting;
 
-        if (Boosting)
+        if (RocketActive)
+        {
+            // ロケット加速中は通常のブーストゲージをそのまま保つ。
+            regenWait = 0f;
+        }
+        else if (Boosting)
         {
             Energy = Mathf.Max(0f, Energy - boostDrain * dt);
             regenWait = regenDelay;
@@ -334,8 +360,11 @@ public class HoverShip : MonoBehaviour
             float o = Vector2.Dot(mv, n); // 壁へ向かう角度（0=沿っている、1=真正面）
             if (o > 0f)
             {
-                Speed *= 1f - Mathf.Clamp01(o * o * 0.6f);
-                if (o > 0.25f) { WallHits++; Impact = Mathf.Clamp01(o * 1.5f); }
+                if (!RocketActive)
+                {
+                    Speed *= 1f - Mathf.Clamp01(o * o * 0.6f);
+                    if (o > 0.25f) { WallHits++; Impact = Mathf.Clamp01(o * 1.5f); }
+                }
                 RemoveOutward(n);
             }
         }
@@ -387,5 +416,6 @@ public class HoverShip : MonoBehaviour
         transform.rotation = Quaternion.LookRotation(bodyDir, shipUp) * Quaternion.Euler(OnWall ? 0 : -pitchVisual * 6f, 0f, roll);
 
         model.Drive(Speed/maxSpeed, Boosting, Braking || Drifting);
+        if (shield != null) shield.Draw(RocketRemaining);
     }
 }

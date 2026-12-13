@@ -2,11 +2,13 @@ using System.Collections.Generic;
 using UnityEngine;
 
 // ゲーム全体の準備と、レースの進行を受け持つ。
-// 流れ: 機体選択 → カウントダウン → 3周のレース → リザルト。
+// 流れ: 機体選択 → カウントダウン → 3周のレース → ゴール演出 → リザルト。
 // シーンにはこのスクリプトとカメラ・ライトだけを置き、コースや機体は起動時にプログラムで作る。
+// HUD の入力 (-100) を読んでから全機の移動より前に一斉にスタートする。
+[DefaultExecutionOrder(-80)]
 public class GameBootstrap : MonoBehaviour
 {
-    public enum Phase { Select, Countdown, Race, Results }
+    public enum Phase { Select, Countdown, Race, Finish, Results }
 
     public Track track;
     public HoverShip ship;          // プレイヤーの機体
@@ -22,7 +24,14 @@ public class GameBootstrap : MonoBehaviour
     public float lastLap = -1f, bestLap = -1f;
     public float lapFlash;          // 周回したときの表示時間
     public float raceTime;
-    public float resultsDelay = -1f;
+    public const float FlybyDuration = 5.5f;
+    public float FinishElapsed => player.finished ? Time.time - player.finishTime : 0;
+    public bool StandingsFinal => finishedCount == racers.Count;
+    public int Signal => phase == Phase.Countdown ? Mathf.Clamp(Mathf.CeilToInt(countdown), 1, 3) :
+        phase == Phase.Race && countdown > -.52f ? 0 : -1;
+    public const float RocketEarly = .15f, RocketLate = .22f;
+    bool readyToLaunch, rocketUsed;
+    int startFrame;
     float lapStart;
     public int CpTotal => Laps * CpPerLap;
 
@@ -143,6 +152,40 @@ public class GameBootstrap : MonoBehaviour
         ApplySpecs();
         phase = Phase.Countdown;
         countdown = 3f;
+        startFrame = Time.frameCount;
+        readyToLaunch = rocketUsed = false;
+    }
+
+    void OnApplicationFocus(bool focused)
+    {
+        if (!focused) readyToLaunch = false;
+    }
+
+    // GO の少し前に離した短いタップも拾う。長押しの継続だけでは成立させない。
+    void StartSignal(float dt, bool pressed, bool canceled)
+    {
+        countdown -= dt;
+        if (canceled) readyToLaunch = false;
+        else if (pressed && countdown <= RocketEarly && countdown >= -RocketLate)
+            readyToLaunch = true;
+        if (phase == Phase.Countdown && countdown <= 0)
+        {
+            foreach (var r in racers) r.ship.controlEnabled = true;
+            lapStart = Time.time;
+            lap = 1;
+            phase = Phase.Race;
+        }
+        if (phase == Phase.Race && readyToLaunch && !rocketUsed && ship.usePlayerInput)
+        {
+            readyToLaunch = false;
+            rocketUsed = true;
+            ship.StartRocket();
+        }
+    }
+
+    public void ShowResults()
+    {
+        if (phase == Phase.Finish && FinishElapsed >= 1f) phase = Phase.Results;
     }
 
     void Update()
@@ -157,19 +200,14 @@ public class GameBootstrap : MonoBehaviour
             if (Application.absoluteURL.Contains("autotest")) { StartRace(); EnableAutopilot(player); }
             return;
         }
-        if (phase == Phase.Countdown)
+        if (phase == Phase.Countdown && Time.frameCount == startFrame) return;
+        if (phase == Phase.Countdown || (phase == Phase.Race && countdown >= -RocketLate))
         {
-            countdown -= dt;
-            if (countdown <= 0f)
-            {
-                foreach (var r in racers) r.ship.controlEnabled = true;
-                lapStart = Time.time;
-                lap = 1;
-                phase = Phase.Race;
-            }
-            return;
+            bool waiting = phase == Phase.Countdown;
+            StartSignal(dt, ShipInput.BoostPressed, ShipInput.Brake || ShipInput.LeftBoostButton);
+            if (waiting) return;
         }
-        countdown -= dt; // スタート後の経過（表示用）
+        else countdown -= dt;
         if (!player.finished) raceTime += dt;
 
         // プレイヤーの周回タイム
@@ -178,8 +216,11 @@ public class GameBootstrap : MonoBehaviour
             lastLap = Time.time - lapStart;
             if (bestLap < 0f || lastLap < bestLap) bestLap = lastLap;
             lapStart = Time.time;
-            lap++;
-            lapFlash = 3f;
+            if (lap < Laps)
+            {
+                lap++;
+                lapFlash = 3f;
+            }
         }
 
         UpdateCheckpoints();
@@ -189,11 +230,7 @@ public class GameBootstrap : MonoBehaviour
         // 確認用: URL に autoresult を付けると、最初のCPを過ぎたところで全機ゴール扱いにしてリザルトを出す
         if (player.cp >= 1 && !player.finished && Application.absoluteURL.Contains("autoresult")) ForceFinishAll();
 
-        if (phase == Phase.Race && player.finished)
-        {
-            resultsDelay -= dt;
-            if (resultsDelay <= 0f) phase = Phase.Results;
-        }
+        if (phase == Phase.Finish && FinishElapsed >= FlybyDuration) ShowResults();
         // 最後の機体がなかなかゴールしないときは、プレイヤーのゴールから20秒で打ち切る
         if (player.finished && finishedCount < racers.Count && raceTime > 0f && Time.time - player.finishTime > 20f)
             ForceFinishAll();
@@ -233,9 +270,8 @@ public class GameBootstrap : MonoBehaviour
         r.finishBonus = FinishBonus[Mathf.Min(r.finishPos - 1, FinishBonus.Length - 1)];
         if (r.isPlayer)
         {
-            r.popup = string.Format("FINISH   {0}   +{1}", Ordinal(r.finishPos), r.finishBonus);
-            r.popupTime = 3f;
-            resultsDelay = 2.5f;
+            phase = Phase.Finish;
+            r.popupTime = lapFlash = 0;
             // ゴールした後は自動で飛ぶ（撃たない）
             EnableAutopilot(r);
             r.ai.gun = null;
@@ -301,6 +337,7 @@ public class GameBootstrap : MonoBehaviour
         {
             var a = racers[i].ship;
             var b = racers[j].ship;
+            if (a.RocketActive || b.RocketActive) continue;
             float dp = b.Progress - a.Progress;
             if (Mathf.Abs(dp) > BodyLen) continue;
             Vector2 d = new Vector2(b.X - a.X, b.Y - a.Y);

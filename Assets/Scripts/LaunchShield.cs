@@ -1,0 +1,46 @@
+using UnityEngine;
+
+// 機体とともに傾く薄い楕円体。プレイヤー機だけが持ち、加速中だけ描画する。
+public sealed class LaunchShield
+{
+    readonly MeshRenderer shell;
+    readonly Material material;
+    static readonly int Life = Shader.PropertyToID("_Life");
+
+    public LaunchShield(Transform ship)
+    {
+        const int rings = 18, sides = 36;
+        var vertices = new Vector3[(rings+1)*sides];
+        var indices = new int[6*rings*sides];
+        int k = 0;
+        for (int row=0; row<=rings; row++)
+        {
+            float lat = Mathf.PI * (row/(float)rings - .5f);
+            for (int col=0; col<sides; col++)
+            {
+                float lon = 2*Mathf.PI * col/sides;
+                int a = row*sides+col, b = row*sides+(col+1)%sides;
+                vertices[a] = new Vector3(Mathf.Cos(lon)*Mathf.Cos(lat), Mathf.Sin(lat), Mathf.Sin(lon)*Mathf.Cos(lat));
+                if (row == rings) continue;
+                indices[k++]=a; indices[k++]=a+sides; indices[k++]=b+sides;
+                indices[k++]=a; indices[k++]=b+sides; indices[k++]=b;
+            }
+        }
+        var mesh = RaceArt.Own(new Mesh { name="Launch shield", vertices=vertices, triangles=indices });
+        material = RaceArt.Own(new Material(Resources.Load<Shader>("LaunchShield")));
+        shell = AeroMesh.Put(ship, mesh, material);
+        shell.transform.localScale = new Vector3(4.63f, 1.96f, 4.4f);
+        shell.enabled = false;
+    }
+
+    public void Draw(float remaining)
+    {
+        if (remaining <= 0)
+        {
+            if (shell.enabled) shell.enabled = false;
+            return;
+        }
+        shell.enabled = true;
+        material.SetFloat(Life, remaining / HoverShip.RocketDuration);
+    }
+}

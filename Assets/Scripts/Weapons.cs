@@ -354,9 +354,11 @@ public class MainCannon : MonoBehaviour
                 var hs = HitShip(a, bPos[i], dt);
                 if (hs != null)
                 {
-                    hs.ship.TakeHit(weapon.damage);
-                    ShipHits++;
-                    field.Explode(bPos[i], hs.ship.Velocity * 0.9f, 3);
+                    if (hs.ship.TakeHit(weapon.damage))
+                    {
+                        ShipHits++;
+                        field.Explode(bPos[i], hs.ship.Velocity * 0.9f, 3);
+                    }
                     bLife[i] = 0f;
                 }
             }
@@ -405,7 +407,7 @@ public class MainCannon : MonoBehaviour
         }
         foreach (var r in racers)
         {
-            if (r == owner || r.finished || r.ship == null) continue;
+            if (r == owner || r.finished || r.ship == null || r.ship.RocketActive) continue;
             Consider(r.ship.transform.position, r.ship.Velocity, r.ship, origin, dir, minDot, ref bestScore);
         }
     }
