@@ -114,6 +114,8 @@ public class HoverShip : MonoBehaviour
         turnRate = BaseTurn * ha;
         pitchRate = BasePitch * ha;
         Armor = s.armor / 100f;
+        maxEnergy = s.capacity;
+        if (!controlEnabled) Energy = maxEnergy;
         model.Select(s);
         if (usePlayerInput && shield == null) shield = new LaunchShield(transform);
     }
@@ -212,6 +214,7 @@ public class HoverShip : MonoBehaviour
 
     void Update()
     {
+        if (Time.timeScale == 0) return;
         float dt = Mathf.Min(Time.deltaTime, 0.05f);
 
         if (usePlayerInput)

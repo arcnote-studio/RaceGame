@@ -16,7 +16,7 @@ public static class RaceArt
         return resource;
     }
 
-    public static void Init()
+    public static void Init(int course = 0)
     {
         var env = Resources.Load<Texture2D>("CloudSea");
         Icons = Resources.Load<Texture2D>("PilotAtlas");
@@ -24,10 +24,14 @@ public static class RaceArt
         ReverseThrust = Resources.Load<Texture2D>("ReverseThrust");
         var sky = Own(new Material(Resources.Load<Shader>("Stratosphere")));
         sky.mainTexture = env;
+        sky.SetFloat("_Route", course);
         RenderSettings.skybox = sky;
         Shell = Own(new Material(Resources.Load<Shader>("AeroSurface")));
         Shell.SetTexture("_Clouds", env);
+        Shell.SetFloat("_Route", course);
         Tube = Own(new Material(Resources.Load<Shader>("SlipTube")));
+        if (course != 0) Tube.SetVector("_Rail", course == 1 ?
+            new Vector4(1.45f,.52f,.06f,1) : new Vector4(.61f,.36f,1.6f,1));
         Plume = Own(new Material(Resources.Load<Shader>("Jet")));
         // Destroy はフレーム末まで遅れる。リトライ時に前のシーンのメッシュを再利用しない。
         foreach (var spec in ShipSpec.All) Fleet.Add(spec.hull, HullBuilder.Build(spec.hull));

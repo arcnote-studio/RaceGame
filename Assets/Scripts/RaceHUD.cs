@@ -14,7 +14,7 @@ public static class ShipInput
 // 画面の左半分: 指を置いて上下左右にドラッグで操縦（スティック）
 // 画面の右下: FIRE（射撃）・BOOST・BRAKE ボタン
 [DefaultExecutionOrder(-100)]
-public class RaceHUD : MonoBehaviour
+public partial class RaceHUD : MonoBehaviour
 {
     public GameBootstrap game;
 
@@ -126,7 +126,6 @@ public class RaceHUD : MonoBehaviour
         ShipInput.FirePressed = firePressed || Input.GetKeyDown(KeyCode.J) || Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.K);
         ShipInput.Fire = touchFire || Input.GetKey(KeyCode.J) || Input.GetKey(KeyCode.Return) || Input.GetKey(KeyCode.K);
 
-        if (Input.GetKeyDown(KeyCode.R)) game.Restart();
         HandleMenus();
         menuTaps.Clear();
     }
@@ -146,10 +145,9 @@ public class RaceHUD : MonoBehaviour
         r.position -= new Vector2(Screen.width * .0075f, Screen.height * .011f);
         return r;
     }
-    Rect PreviewRect => new Rect(0, Screen.height * .2f, Screen.width * .487f, Screen.height * .59f);
+    Rect PreviewRect => Box(.021f,.2f,.45f,.49f);
     Rect StartRect => new Rect(Screen.width*.526f,Screen.height*.812f,Screen.width*.435f,Screen.height*.122f);
     Rect ResultsRect => new Rect(Screen.width*.732f,Screen.height*.84f,Screen.width*.223f,Screen.height*.11f);
-    Rect RetryRect => new Rect(Screen.width * 0.38f, Screen.height * 0.83f, Screen.width * 0.24f, Screen.height * 0.12f);
 
     // Enter（テンキーのEnter、日本語入力オンのときの Enter も含む）
     bool EnterPressed()
@@ -159,42 +157,6 @@ public class RaceHUD : MonoBehaviour
         if (RG_TakeEnter() != 0) k = true;
 #endif
         return k;
-    }
-
-    void HandleMenus()
-    {
-        bool enter = EnterPressed(); // 毎フレーム読んで、古い押下が残らないようにする
-        if (game.phase == GameBootstrap.Phase.Select)
-        {
-            int n = ShipSpec.All.Length;
-            if (Input.GetKeyDown(KeyCode.RightArrow) || Input.GetKeyDown(KeyCode.D)) game.SelectShip(game.selected + 1);
-            if (Input.GetKeyDown(KeyCode.LeftArrow) || Input.GetKeyDown(KeyCode.A)) game.SelectShip(game.selected - 1);
-            if (Input.GetKeyDown(KeyCode.DownArrow) || Input.GetKeyDown(KeyCode.S)) game.SelectShip((game.selected + 2) % n);
-            if (Input.GetKeyDown(KeyCode.UpArrow) || Input.GetKeyDown(KeyCode.W)) game.SelectShip((game.selected + n - 2) % n);
-            if (enter || Input.GetKeyDown(KeyCode.Space)) { game.StartRace(); return; }
-            foreach (var tap in menuTaps)
-            {
-                if (tap.Inside(StartRect)) { game.StartRace(); return; }
-                if (tap.Inside(PreviewRect)) { game.SelectShip(game.selected + 1); continue; }
-                for (int i = 0; i < n; i++)
-                {
-                    if (!tap.Inside(CardHitRect(i))) continue;
-                    if (i != game.selected) game.SelectShip(i);
-                    break;
-                }
-            }
-        }
-        else if (game.phase == GameBootstrap.Phase.Finish)
-        {
-            if (enter) game.ShowResults();
-            foreach (var tap in menuTaps)
-                if (tap.Inside(ResultsRect)) { game.ShowResults(); return; }
-        }
-        else if (game.phase == GameBootstrap.Phase.Results)
-        {
-            foreach (var tap in menuTaps)
-                if (tap.Inside(RetryRect)) { game.Restart(); return; }
-        }
     }
 
     // メニューは同じ領域で押して離した場合にだけ確定。走行中のボタンは押した瞬間に反応。
@@ -211,7 +173,8 @@ public class RaceHUD : MonoBehaviour
     void HandlePointer(int id, Vector2 p, bool began, bool ended, ref bool stickSeen)
     {
         if (game.phase == GameBootstrap.Phase.Select || game.phase == GameBootstrap.Phase.Finish ||
-            game.phase == GameBootstrap.Phase.Results)
+            game.phase == GameBootstrap.Phase.Results || game.Paused || id == menuPointer ||
+            (began && PauseRect.Contains(new Vector2(p.x, Screen.height-p.y))))
         {
             Vector2 at = new Vector2(p.x, Screen.height - p.y);
             if (began && menuPointer == -1)
@@ -252,7 +215,7 @@ public class RaceHUD : MonoBehaviour
         seenFingers.Add(id);
         // ボタンの境目の微小なぶれには反応せず、別のボタンの内側まで滑らせたら切り替える。
         bool holding = fingerButton.TryGetValue(id, out int btn);
-        if (!holding && p.x < Screen.width * .5f) return;
+        if (!holding && (!began || p.x < Screen.width * .5f)) return;
         float df = (p - FireCenter).magnitude / FireR;
         float db = (p - BoostCenter).magnitude / BoostR;
         if (!holding && BoostLabelRect.Contains(new Vector2(p.x, Screen.height-p.y))) db = 0;
@@ -305,7 +268,6 @@ public class RaceHUD : MonoBehaviour
     static readonly Color Lemon = new Color(1,.91f,.32f);
     static readonly Color Navy = new Color(.012f,.056f,.139f,.82f);
     static readonly Color Tint = new Color(.015f,.104f,.206f,.8f);
-    static readonly string[] Stats = {"SPEED","ACCEL","TURN","ARMOR"};
 
     void Icon(int index,Vector2 at,float width,float alpha=1,float angle=0)
     {
@@ -366,58 +328,18 @@ public class RaceHUD : MonoBehaviour
     void OnGUI()
     {
         if(Event.current.type!=EventType.Repaint || game==null || game.ship==null) return;
-        if(game.phase==GameBootstrap.Phase.Select) DrawSelect();
+        if(confirmExit) DrawPause();
+        else if(page==Page.Audio) DrawAudio();
+        else if(game.Paused) DrawPause();
+        else if(game.phase==GameBootstrap.Phase.Select) DrawSelect();
         else if(game.phase==GameBootstrap.Phase.Finish) DrawFinish();
         else if(game.phase==GameBootstrap.Phase.Results) DrawResults();
-        else DrawRace();
+        else { DrawRace(); Button(PauseRect,"PAUSE",false,.031f); }
         if(Screen.height>Screen.width)
         {
             var r=new Rect(0,Screen.height*.42f,Screen.width,Screen.height*.12f);
             Fill(r,Navy);
             Label(r,"Rotate your phone to landscape",.05f,TextAnchor.MiddleCenter,Color.white);
-        }
-    }
-
-    void DrawSelect()
-    {
-        float w=Screen.width,h=Screen.height;
-        float fit=Mathf.Min(1,w/(h*1.72f));
-        var selected=ShipSpec.All[game.selected];
-        var left=TextAnchor.MiddleLeft;
-        Fill(new Rect(w*.487f,0,w*.513f,h),Navy);
-        Label(new Rect(.526f*w,h*.05f,.4f*w,.086f*h),"SELECT YOUR SHIP",.057f*fit,left,Color.white,true);
-        Label(new Rect(.88f*w,h*.05f,.08f*w,.086f*h),(game.selected+1).ToString("00")+" / 08",.031f*fit,TextAnchor.MiddleRight,Frost);
-        for(int i=0;i<ShipSpec.All.Length;i++)
-        {
-            var s=ShipSpec.All[i];
-            var r=CardRect(i);
-            bool sel=i==game.selected;
-            Fill(r,sel?new Color(.045f,.435f,.636f,.98f):Tint);
-            Fill(new Rect(r.x,r.y,r.width*.034f,r.height),s.color);
-            if(sel) Fill(new Rect(r.x,r.yMax-3,r.width,3),Frost);
-            Label(new Rect(r.x+r.width*.105f,r.y+r.height*.07f,r.width*.91f,r.height*.47f),s.name,.042f*fit,left,Color.white,true);
-            Label(new Rect(r.x+r.width*.105f,r.y+r.height*.53f,r.width*.83f,r.height*.34f),s.Weapon.name,.027f,left,Frost);
-        }
-        var start=StartRect;
-        bool starting = menuHeld && start.Contains(menuOrigin);
-        Fill(start,starting ? new Color(.035f,.38f,.57f) : new Color(.002f,.66f,.85f));
-        Label(start,"START  RACE",.053f*fit,TextAnchor.MiddleCenter,Color.white,true);
-        Label(new Rect(w*.039f,h*.038f,w*.42f,h*.108f),selected.name,.086f*fit,left,Color.white,true);
-        Label(new Rect(w*.044f,h*.14f,w*.41f,h*.056f),selected.line+"    /    "+selected.Weapon.name,.033f*fit,left,Frost,true);
-
-        Label(new Rect(0,h*.72f,w*.487f,h*.06f),"TAP SHIP TO SWITCH",.027f*fit,TextAnchor.MiddleCenter,Color.white,true);
-
-        // 現在選択している一機だけの性能を大きく表示
-        Fill(new Rect(w*.031f,h*.792f,w*.428f,h*.164f),Navy);
-        for(int i=0;i<4;i++)
-        {
-            float x=w*(.046f+(i%2)*.207f),y=h*(.815f+(i/2)*.065f);
-            int value=i==0?selected.speed:i==1?selected.accel:i==2?selected.handling:selected.armor;
-            Label(new Rect(x,y,w*.08f,h*.05f),Stats[i],.026f*fit,left,Color.white);
-            var b=new Rect(x+w*.073f,y+h*.019f,w*.107f,h*.012f);
-            Fill(b,new Color(.54f,.75f,.94f,.35f));
-            b.width*=Mathf.Clamp01((value-70f)/55f);
-            Fill(b,value>=100?Frost:Lemon);
         }
     }
 
@@ -431,6 +353,12 @@ public class RaceHUD : MonoBehaviour
         float mid=w*.5f;
         var center=TextAnchor.MiddleCenter;
         Color green=new Color(.34f,1,.68f);
+        if (signal>0 && game.Plan!=null)
+        {
+            var p=game.Plan;
+            string route=(p.Count>1?(p.Round+1)+" / "+p.Count+"     ":"")+game.track.Route.name;
+            Label(new Rect(0,h*.148f,w,.058f*u),route,.035f,center,Frost,true);
+        }
         if (signal>=0)
         {
             float age = signal==0 ? -game.countdown : signal-game.countdown;
@@ -486,62 +414,6 @@ public class RaceHUD : MonoBehaviour
     }
 
     // ---------------- リザルト ----------------
-
-    static readonly float[] Columns={0f,.096f,.332f,.48f,.60f,.735f,.862f,1f};
-    static readonly string[] Headings={"RANK","SHIP","FINISH","CP","TARGET","BONUS","TOTAL"};
-
-    void DrawResults()
-    {
-        float w=Screen.width,h=Screen.height,u=Unit;
-        var left=TextAnchor.MiddleLeft;
-        var right=TextAnchor.MiddleRight;
-        var mid=TextAnchor.MiddleCenter;
-        Fill(new Rect(0,0,w,h),new Color(.009f,.035f,.091f,.84f));
-        var rank=game.ScoreRanking();
-        int mine=rank.IndexOf(game.player)+1;
-        bool final=game.StandingsFinal;
-        float x=.06f*w,tw=.88f*w;
-        Label(new Rect(x,.017f*h,tw*.5f,.105f*h),final?"RESULTS":"LIVE RESULTS",.067f,left,Color.white,true);
-        Label(new Rect(w*.43f,.023f*h,.51f*w,.096f*h),
-            GameBootstrap.Ordinal(mine)+"    "+game.player.Score.ToString("N0")+" PTS",.06f,right,Lemon,true);
-
-        float rh=.073f*h;
-        for(int row=-1;row<rank.Count;row++)
-        {
-            float y=.132f*h+(row+1)*rh;
-            var r=row<0?null:rank[row];
-            bool mineRow=r!=null && r.isPlayer;
-            var rowRect=new Rect(x-.01f*w,y,tw+.02f*w,rh-.004f*h);
-            Fill(rowRect,row<0?Tint:mineRow?new Color(.02f,.55f,.79f,.87f):new Color(.02f,.13f,.225f,.55f));
-            Color ink=mineRow?Color.white:new Color(.82f,.91f,1);
-            if(r!=null)
-                Fill(new Rect(rowRect.x,y,.006f*w,rowRect.height),r.ship.spec.color);
-            string[] cells=row<0?Headings:new[]{
-                GameBootstrap.Ordinal(row+1),
-                (mineRow?"YOU   ":"")+r.ship.spec.name,
-                r.finished?GameBootstrap.Ordinal(r.finishPos):"--",
-                r.cpScore.ToString("N0"),r.targetScore.ToString("N0"),
-                r.finished?r.finishBonus.ToString("N0"):"--",r.Score.ToString("N0")
-            };
-            for(int c=0;c<cells.Length;c++)
-            {
-                float size=row<0?.027f:c==6?.041f:.034f;
-                if(c==1 && mineRow)size*=Mathf.Min(1,w/(h*1.56f));
-                var cell=new Rect(x+tw*Columns[c],y,tw*(Columns[c+1]-Columns[c])-.01f*w,rh);
-                Label(cell,cells[c],size,c<2?left:c==2?mid:right,row<0?Frost:c==6?Lemon:ink,c==6&&row>=0);
-            }
-        }
-        var retry=RetryRect;
-        Fill(retry,new Color(.01f,.78f,.9f));
-        Label(retry,"RETRY",.054f,mid,Color.white,true);
-        Label(new Rect(x,.817f*h,.3f*w,.05f*h),"RACE TIME",.027f,left,Frost);
-        Label(new Rect(x,.857f*h,.3f*w,.082f*h),LapTime(game.raceTime),.051f,left,Color.white,true);
-        if (game.bestLap>0)
-        {
-            Label(new Rect(w*.64f,.817f*h,.30f*w,.05f*h),"BEST LAP",.027f,right,Frost);
-            Label(new Rect(w*.64f,.857f*h,.30f*w,.082f*h),LapTime(game.bestLap),.051f,right,Color.white,true);
-        }
-    }
 
     static string LapTime(float time)
     {
@@ -627,13 +499,15 @@ public class RaceHUD : MonoBehaviour
         float l=.058f*u;
         Label(new Rect(l,.018f*u,u*.15f,.115f*u),me.position.ToString(),.107f,left,Lemon,true);
         Label(new Rect(l+.071f*u,.062f*u,.106f*u,.07f*u),"/ "+game.racers.Count,.049f,left,Color.white,true);
-        string lap="LAP  "+Mathf.Clamp(game.lap,1,GameBootstrap.Laps)+" / "+GameBootstrap.Laps;
+        bool narrow=w<1.58f*h;
+        float hudFit=Mathf.Min(1,w/(1.62f*u));
+        string lap="LAP  "+Mathf.Clamp(game.lap,1,GameBootstrap.Laps)+(narrow?"/":" / ")+GameBootstrap.Laps;
         if(game.phase==GameBootstrap.Phase.Race && !me.finished)
             lap+="   "+LapTime(game.CurrentLapTime);
-        Label(new Rect(l+.195f*u,.029f*u,.57f*u,.052f*u),lap,.035f,left,Frost,true);
+        Label(new Rect(l+.195f*u,.029f*u,.57f*u,.052f*u),lap,.035f*hudFit,left,Frost,true);
         string points=me.Score.ToString("N0")+" PTS";
         if(me.Score>0) points+="  ("+GameBootstrap.Ordinal(game.ScoreRanking().IndexOf(me)+1)+")";
-        Label(new Rect(l+.184f*u,.077f*u,.57f*u,.056f*u),points,.04f,left,Color.white,true);
+        Label(new Rect(l+.184f*u,.077f*u,.57f*u,.056f*u),points,.04f*hudFit,left,Color.white,true);
         if(game.lapFlash>0 && game.lastLap>0 && !me.finished)
         {
             string split=Mathf.Approximately(game.lastLap,game.bestLap)?"BEST LAP  ":"LAST LAP  ";

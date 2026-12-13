@@ -1,6 +1,6 @@
 Shader "RaceGame/Stratosphere"
 {
-    Properties { _MainTex ("Clouds", 2D) = "white" {} }
+    Properties { _MainTex ("Clouds", 2D) = "white" {} _Route ("Route",Float) = 0 }
     SubShader
     {
         Tags {"Queue"="Background" "RenderType"="Background" "PreviewType"="Skybox"}
@@ -11,6 +11,8 @@ Shader "RaceGame/Stratosphere"
             #pragma vertex vert
             #pragma fragment frag
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+            #include "RouteLight.hlsl"
+            float _Route;
             TEXTURE2D(_MainTex);
             SAMPLER(sampler_MainTex);
             struct Varyings { float4 clip : SV_POSITION; float3 dir : TEXCOORD0; };
@@ -29,7 +31,7 @@ Shader "RaceGame/Stratosphere"
                 float v = asin(clamp(n.y,-1.0,1.0)) * 0.31830989 + 0.53;
                 half3 a = SAMPLE_TEXTURE2D_LOD(_MainTex,sampler_MainTex,float2(0.01+u*0.94,v),0).rgb;
                 half3 b = SAMPLE_TEXTURE2D_LOD(_MainTex,sampler_MainTex,float2(0.95+u*0.94,v),0).rgb;
-                return half4(lerp(b,a,smoothstep(0.0,0.046,u)),1);
+                return half4(RouteSky(lerp(b,a,smoothstep(0.0,0.046,u)),n,_Route),1);
             }
             ENDHLSL
         }

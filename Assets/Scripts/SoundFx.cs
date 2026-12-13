@@ -11,11 +11,36 @@ public class SoundFx : MonoBehaviour
     int lastHits, lastDriftBoosts, lastCount = -1, lastLap;
     AudioSource radio, music;
     AudioClip[] signals;
+    AudioClip updraft, afterglow, select, confirm;
+    AudioSource menu;
+    bool racing;
     AudioClip secondLap, finalLap, finish;
     float duckUntil;
 
     // Web 版でも音声、曲、効果音、環境音を別々の音量で扱う。
-    public static float VoiceGain = .76f, MusicGain = .65f, FxGain = .81f, AmbienceGain = .85f;
+    public static readonly string[] Channels = { "MUSIC", "VOICE", "EFFECTS", "ENGINE" };
+    readonly int[] level = new int[4];
+    float MusicGain => .65f * level[0] / 4;
+    float VoiceGain => .76f * level[1] / 4;
+    float FxGain => .81f * level[2] / 4;
+    float AmbienceGain => .85f * level[3] / 4;
+    public int Level(int channel) => level[channel];
+
+    public void SetLevel(int channel, int steps)
+    {
+        level[channel] = Mathf.Clamp(steps, 0, 4);
+        PlayerPrefs.SetInt("volume." + channel, level[channel]);
+        PlayerPrefs.Save();
+        if (level[0] == 0) music.volume = 0;
+        radio.volume = VoiceGain;
+        oneShot.volume = gunSrc.volume = FxGain;
+        if (level[3] == 0) engine.volume = wind.volume = skid.volume = boost.volume = 0;
+    }
+
+    public void Click(bool accept = false)
+    {
+        if (FxGain > 0) menu.PlayOneShot(accept ? confirm : select, FxGain * .32f);
+    }
     static AudioClip Read(string cue) => Resources.Load<AudioClip>("RaceAudio/" + cue);
 
     void Call(AudioClip clip)
@@ -32,6 +57,13 @@ public class SoundFx : MonoBehaviour
     public void Init(GameBootstrap g)
     {
         game = g;
+        for (int i = 0; i < level.Length; i++)
+            level[i] = Mathf.Clamp(PlayerPrefs.GetInt("volume." + i, 4), 0, 4);
+        menu = gameObject.AddComponent<AudioSource>();
+        menu.playOnAwake = false;
+        menu.ignoreListenerPause = true;
+        select = MakeBeep(784f,.056f);
+        confirm = MakeBeep(1175f,.105f);
         signals = new[] { Read("Go"), Read("One"), Read("Two"), Read("Three") };
         secondLap = Read("SecondLap");
         finalLap = Read("FinalLap");
@@ -39,7 +71,8 @@ public class SoundFx : MonoBehaviour
         radio = gameObject.AddComponent<AudioSource>();
         music = gameObject.AddComponent<AudioSource>();
         music.playOnAwake = radio.playOnAwake = false;
-        music.clip = Read("Afterglow");
+        afterglow = Read("Afterglow");
+        updraft = Read("Updraft");
         radio.volume = VoiceGain;
         music.volume = MusicGain;
         engine = Loop(MakeEngine(), 0f);
@@ -78,7 +111,7 @@ public class SoundFx : MonoBehaviour
             if (gun.ShotsFired != lastShots)
             {
                 lastShots = gun.ShotsFired;
-                gunSrc.pitch = Random.Range(0.94f, 1.06f);
+                gunSrc.pitch = Random.Range(.97f, 1.03f) * Mathf.Lerp(1.12f, .71f, (gun.weapon.damage - .8f) / 2.2f);
                 gunSrc.PlayOneShot(shotClip, 0.35f);
             }
             if (gun.OverheatCount != lastOverheat) { lastOverheat = gun.OverheatCount; oneShot.PlayOneShot(overheatClip, 0.5f); }
@@ -175,11 +208,22 @@ public class SoundFx : MonoBehaviour
             oneShot.PlayOneShot(signal == 0 ? beepHigh : beepLow, .24f);
         }
         lastCount = signal;
+        if (game.phase == GameBootstrap.Phase.Race && !racing)
+        {
+            racing = true;
+            music.clip = updraft;
+            music.loop = true;
+            music.volume = 0;
+            music.Play();
+        }
         if (game.player.finished)
         {
             if (finishPlayed) return;
             finishPlayed = true;
             Call(finish);
+            music.Stop();
+            music.loop = false;
+            music.clip = afterglow;
             music.volume = MusicGain * .48f;
             music.Play();
         }
@@ -193,7 +237,7 @@ public class SoundFx : MonoBehaviour
 
     void Update()
     {
-        if (game == null || game.ship == null) return;
+        if (game == null || game.ship == null || game.Paused) return;
         var ship = game.ship;
         float dt = Time.deltaTime;
         float sn = Mathf.Clamp01(ship.Speed / ship.maxSpeed);
@@ -203,7 +247,8 @@ public class SoundFx : MonoBehaviour
         bool speaking = Time.time < duckUntil;
         float bed = AmbienceGain * (finishPlayed ? .17f : speaking ? .43f : 1);
         radio.volume = VoiceGain;
-        music.volume = Mathf.MoveTowards(music.volume, MusicGain * (speaking ? .48f : 1), dt*1.3f);
+        float mix = finishPlayed ? 1 : .54f;
+        music.volume = Mathf.MoveTowards(music.volume, MusicGain * mix * (speaking ? .48f : 1), dt*1.3f);
         oneShot.volume = gunSrc.volume = FxGain * (finishPlayed ? .08f : speaking ? .56f : 1);
 
         // エンジン: 待機中も小さく鳴り、速いほど高く・大きく
@@ -241,7 +286,7 @@ public class SoundFx : MonoBehaviour
     {
         var c = AudioClip.Create(name, data.Length, 1, Rate, false);
         c.SetData(data, 0);
-        return c;
+        return RaceArt.Own(c);
     }
 
     // エンジン: 低い音の倍音を重ねた「うなり」。1秒でちょうど繰り返すように整数Hzで作る

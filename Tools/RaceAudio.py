@@ -1,6 +1,6 @@
-"""Rebuild the race calls and original finish cue. Run from the repository root.
+"""Rebuild the race calls, original finish cue and flight loop. Run from the repository root.
 Python 3.12, numpy 2.3.5. Voice rendering also needs onnxruntime 1.32.0.
-python Tools/RaceAudio.py --voice-dir <directory> --music
+python Tools/RaceAudio.py --voice-dir <directory> --music --race
 Voice directory contents: tokenizer.json, onnx/model.onnx and voices/af_heart.bin
 (saved by basename) from https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX
 revision 1939ad2a8e416c0acfeecc08a694d14ef25f2231. No TTS runtime in the player.
@@ -142,13 +142,95 @@ def finish_cue():
     mix[-RATE:] *= np.linspace(1, 0, RATE)[:, None]**2
     save("Afterglow", np.tanh(mix*1.45), .85)
 
+
+def race_loop():
+    """Updraft — 24 bars in F# minor at 150 BPM. Wrap every release into bar one."""
+    beat = .4
+    mix = np.zeros((round(96 * beat * RATE), 2))
+    rng = np.random.default_rng(187)
+    def add(at, signal, gain, pan=0):
+        start = round(at*beat*RATE) % len(mix)
+        audio = signal[:, None]*gain*np.sqrt([1-pan, 1+pan])
+        n = min(len(audio), len(mix)-start)
+        mix[start:start+n] += audio[:n]
+        mix[:len(audio)-n] += audio[n:]
+
+    def play(at, pitch, span, part, level, pan=0):
+        release = (.08, .46, .24, .28)[part]
+        hold = span*beat
+        t = np.arange(round((hold+release)*RATE))/RATE
+        p = TAU*440*2**((pitch-69)/12)*t
+        env = np.minimum(1, t/(.05 if part == 1 else .005))
+        env *= np.exp(-6*np.maximum(0, t-hold)/release)
+        if part == 0:
+            x = np.tanh(1.1*np.sin(p)+.54*np.sin(2*p)+.37*np.sin(3*p)*np.exp(-14*t))
+        elif part == 1:
+            x = np.sin(p)+.7*np.sin(.996*p)+.4*np.sin(2.006*p)
+            env *= .65-.35*np.cos(TAU*t/beat)
+        elif part == 2:
+            x = np.sin(p+1.65*np.sin(2*p)*np.exp(-16*t))*np.exp(-9*t)
+        else:
+            q = p+.13*np.sin(32*t)
+            x = (np.sin(q)+.48*np.sin(1.004*q)+.35*np.sin(2*q)+.14*np.sin(3*q))
+            env *= .59+.41*np.exp(-14*t)
+        add(at, env*x, level, pan)
+
+    chords = [(30,[57,61,64,68]), (26,[54,57,61,64]), (33,[57,59,61,64]),
+              (28,[56,59,64,66]), (35,[54,57,59,62]), (37,[56,59,61,65])]
+    t = np.arange(RATE)/RATE
+    hiss = np.diff(rng.normal(0,.33,len(t)), prepend=0)
+    kick = np.sin(TAU*(53*t+2.9*(1-np.exp(-48*t))))*np.exp(-12*t)
+    clap = (.53*np.sin(TAU*187*t)*np.exp(-34*t)+hiss)*np.exp(-17*t)
+    for bar, change in enumerate([0,1,2,3,0,1,4,5, 1,3,0,0,1,3,4,5, 0,3,2,1,4,1,3,5]):
+        at = bar*4
+        bass, chord = chords[change]
+        for k, pitch in enumerate(chord):
+            play(at, pitch, 3.8, 1, .078, (.5,-.6,.32,-.3)[k])
+        build = 16 <= bar < 20
+        for k in range(4):
+            if not build or k == 0:
+                add(at+k, kick, .59)
+            if k%2:
+                add(at+k, clap, .36 if not build else .15)
+            if not build:
+                add(at+k+.5, hiss*np.exp(-29*t), .15, .23)
+                add(at+k+.75, hiss*np.exp(-72*t), .053, -.48)
+            play(at+k+.5, bass, .43, 0, .34)
+            if k in (0, 2) and not build:
+                play(at+k+.25, bass+12, .19, 0, .14)
+            pitch = chord[(0,2,1,3)[(k+bar)%4]]+12
+            play(at+k+.25, pitch, .21, 2, .112, (-1)**k*.57)
+            play(at+k+1, pitch, .21, 2, .035, -(-1)**k*.52)
+        if bar in (0,8,16,20):
+            add(at, hiss*np.exp(-4*t), .13)
+        if bar in (7,15,23):
+            for k in range(4):
+                add(at+3+k*.25, clap, .1+k*.041, -.4+k*.2)
+
+    phrase = [(0,73,1.2),(1.5,76,.6),(2.5,78,1.2),(4,76,.68),(5,71,.6),
+              (6,68,1.55),(8,69,.8),(9.5,73,.36),(10,76,1.4),(12,71,1.4),
+              (13.5,69,.4),(14,68,.7),(15,64,.57)]
+    for start in (32,48,80):
+        for offset, pitch, span in phrase:
+            if start != 32 and offset >= 12:
+                pitch = {71:73,69:71,68:68,64:65}[pitch]
+            play(start+offset, pitch, span, 3, .136)
+            play(start+offset+.75, pitch, span, 3, .049, .54)
+            play(start+offset+1.5, pitch, span, 3, .022, -.52)
+    mix += .076*np.roll(mix[:,::-1], round(.057*RATE), axis=0)
+    save("Updraft", np.tanh(1.36*mix), .81)
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--voice-dir", type=Path)
     parser.add_argument("--music", action="store_true")
+    parser.add_argument("--race", action="store_true")
     args = parser.parse_args()
     OUT.mkdir(parents=True, exist_ok=True)
     if args.voice_dir:
         calls(args.voice_dir)
     if args.music:
         finish_cue()
+    if args.race:
+        race_loop()

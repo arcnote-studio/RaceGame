@@ -20,7 +20,7 @@ public class TargetField : MonoBehaviour
     public const float HitRadius = 4.5f;
     public const int Count = 10;          // 1周に置く数
     public const int Points = 50;         // 1つ壊したときの点（1周分全部で、CP1回の1位と4～5位の差くらい）
-    const float MaxHp = 3f;
+    public const float MaxHp = 3f;
     int activeLap=1;
     public bool Eligible(Racer racer) => !racer.finished && 1+racer.cp/GameBootstrap.CpPerLap==activeLap;
 
@@ -57,7 +57,7 @@ public class TargetField : MonoBehaviour
     public void Init(Track track)
     {
         // 二つのコース取りを選べるよう、開けた場所に高さの違う左右一対を置く。
-        float[] stations = {.033f,.218f,.356f,.637f,.919f};
+        float[] stations = track.Route.stations;
         var quad = new MeshBuilder();
         quad.AddQuad(new Vector3(-6,-6,0),new Vector3(-6,6,0),new Vector3(6,6,0),new Vector3(6,-6,0),Vector3.back);
         var mesh = RaceArt.Own(quad.ToMesh("Neutral beacon"));
@@ -124,6 +124,7 @@ public class TargetField : MonoBehaviour
 
     void Update()
     {
+        if (Time.timeScale == 0) return;
         float dt = Time.deltaTime;
         float time = Time.time;
         foreach (var t in targets)
@@ -281,6 +282,7 @@ public class MainCannon : MonoBehaviour
 
     public void ApplyWeapon(WeaponSpec w)
     {
+        assistRange = w.assistRange;
         if(weapon==w && bulletMesh!=null) return;
         if (bulletMesh!=null) Destroy(bulletMesh);
         weapon = w;
@@ -304,6 +306,7 @@ public class MainCannon : MonoBehaviour
     // 操縦・入力の取り込みが全機で終わってから、今フレームの発射を判定する。
     void LateUpdate()
     {
+        if (Time.timeScale == 0) return;
         if (ship == null) return;
         float dt = Time.deltaTime;
         ShotFlash = Mathf.MoveTowards(ShotFlash, 0f, dt * 9f);
@@ -313,6 +316,7 @@ public class MainCannon : MonoBehaviour
         if (Overheated && GunEnergy >= RestartEnergy) Overheated = false;
 
         FindLock();
+        bool firing = cooldown > 0;
         cooldown -= dt;
         if (owner.finished || !ship.controlEnabled) bufferedShot = false;
         else
@@ -327,7 +331,8 @@ public class MainCannon : MonoBehaviour
             if (!Overheated && cooldown <= 0f && (bufferedShot || ship.input.fire))
             {
                 bufferedShot = false;
-                cooldown = weapon.interval;
+                // 連射中のみ1フレーム未満の端数を繰り越す。冷却や押し直しでまとめ撃ちしない。
+                cooldown = weapon.interval + (firing ? Mathf.Max(cooldown, -weapon.interval * .5f) : 0);
                 if (GunEnergy >= weapon.energy)
                 {
                     GunEnergy -= weapon.energy;

@@ -50,7 +50,7 @@ public class AIPilot : MonoBehaviour
 
     void Update()
     {
-        if (ship == null || !ship.controlEnabled) return;
+        if (Time.timeScale == 0 || ship == null || !ship.controlEnabled) return;
         float dt = Time.deltaTime;
         var track = ship.track;
 

@@ -2,7 +2,7 @@ using System.Collections.Generic;
 using UnityEngine;
 
 // ゲーム全体の準備と、レースの進行を受け持つ。
-// 流れ: 機体選択 → カウントダウン → 3周のレース → ゴール演出 → リザルト。
+// 流れ: モード・コース選択 → 機体選択 → カウントダウン → 3周のレース → ゴール演出 → リザルト。
 // シーンにはこのスクリプトとカメラ・ライトだけを置き、コースや機体は起動時にプログラムで作る。
 // HUD の入力 (-100) を読んでから全機の移動より前に一斉にスタートする。
 [DefaultExecutionOrder(-80)]
@@ -16,6 +16,15 @@ public class GameBootstrap : MonoBehaviour
     public MainCannon cannon;       // プレイヤーの砲
     public readonly List<Racer> racers = new List<Racer>();
     public Racer player;
+
+    // シーンを切り替える1回だけ引き継ぐ。GameObject や古いレースの入力は保持しない。
+    static RacePlan pending;
+    public RacePlan Plan { get; private set; }
+    public bool NewRecord { get; private set; }
+    public bool Paused { get; private set; }
+    public bool ChangingScene { get; private set; }
+    public SoundFx Sound { get; private set; }
+    bool automatic, quickResult;
 
     public Phase phase = Phase.Select;
     public int selected;            // 選んでいる機体（ShipSpec.All の番号）
@@ -48,7 +57,12 @@ public class GameBootstrap : MonoBehaviour
 
     void Awake()
     {
-        RaceArt.Init();
+        Plan = pending;
+        pending = null;
+        automatic = Application.absoluteURL.Contains("autotest");
+        quickResult = Application.absoluteURL.Contains("autoresult");
+        int course = Plan?.Course ?? 0;
+        RaceArt.Init(course);
         var bg = new Color(.46f,.75f,1f);
         RenderSettings.fog=true;
         RenderSettings.fogMode=FogMode.Linear;
@@ -60,7 +74,7 @@ public class GameBootstrap : MonoBehaviour
 
         var trackGo = new GameObject("Track");
         track = trackGo.AddComponent<Track>();
-        track.Build();
+        track.Build(course);
         Scenery.Build(track, trackGo.transform);
 
         targets = new GameObject("Targets").AddComponent<TargetField>();
@@ -96,7 +110,7 @@ public class GameBootstrap : MonoBehaviour
         ship = player.ship;
         cannon = player.gun;
 
-        selected = Mathf.Clamp(PlayerPrefs.GetInt("ship", 0), 0, ShipSpec.All.Length - 1);
+        selected = Plan?.shipIndex ?? Mathf.Clamp(PlayerPrefs.GetInt("ship", 0), 0, ShipSpec.All.Length - 1);
         ApplySpecs();
 
         var cam = Camera.main;
@@ -111,10 +125,48 @@ public class GameBootstrap : MonoBehaviour
         new GameObject("SpeedLines").AddComponent<SpeedLines>().Init(ship);
 
         gameObject.AddComponent<RaceHUD>().game = this;
-        gameObject.AddComponent<SoundFx>().Init(this);
+        Sound = gameObject.AddComponent<SoundFx>();
+        Sound.Init(this);
+        if (Plan != null) StartRace();
     }
 
-    void OnDestroy() => RaceArt.Release();
+    void OnDestroy()
+    {
+        if (Paused) SetPaused(false);
+        RaceArt.Release();
+    }
+
+    public void SetPaused(bool pause)
+    {
+        if (pause && phase != Phase.Countdown && phase != Phase.Race) return;
+        Paused = pause;
+        Time.timeScale = pause ? 0 : 1;
+        AudioListener.pause = pause;
+        readyToLaunch = false;
+    }
+
+    public void Begin(RacePlan plan)
+    {
+        if (phase != Phase.Select || ChangingScene) return;
+        if (plan.Course != track.CourseId) { Reload(plan); return; }
+        Plan = plan;
+        StartRace();
+    }
+
+    public void RetryRound()
+    {
+        if (Paused && !Plan.Counted) Reload(Plan);
+    }
+
+    public void ContinueSeries()
+    {
+        if (phase != Phase.Results || ChangingScene || !Plan.Counted) return;
+        if (Plan.HasNext)
+        {
+            if (Plan.Advance()) Reload(Plan);
+        }
+        else Reload(Plan.Replay());
+    }
 
     // 選んだ機体をプレイヤーに、残りの7種をCPUに割り当てる
     void ApplySpecs()
@@ -147,6 +199,15 @@ public class GameBootstrap : MonoBehaviour
     public void StartRace()
     {
         if (phase != Phase.Select) return;
+        Plan ??= new RacePlan(RacePlan.Mode.Single, selected, track.CourseId);
+        selected = Plan.shipIndex;
+        foreach (var racer in racers)
+        {
+            if (racer.ai == null) continue;
+            racer.ai.skill *= Plan.CpuSpeed;
+            racer.ai.aggression *= Plan.CpuActivity;
+            racer.ship.speedMul = racer.ai.skill;
+        }
         PlayerPrefs.SetInt("ship", selected);
         PlayerPrefs.Save();
         ApplySpecs();
@@ -190,6 +251,7 @@ public class GameBootstrap : MonoBehaviour
 
     void Update()
     {
+        if (Paused || ChangingScene) return;
         float dt = Time.deltaTime;
         lapFlash -= dt;
         foreach (var r in racers) { r.popupTime -= dt; r.smallPopupTime -= dt; }
@@ -197,7 +259,7 @@ public class GameBootstrap : MonoBehaviour
         if (phase == Phase.Select)
         {
             // 確認用: URL に autotest を付けると、すぐスタートしてプレイヤー機も自動で飛ぶ
-            if (Application.absoluteURL.Contains("autotest")) { StartRace(); EnableAutopilot(player); }
+            if (automatic) { StartRace(); EnableAutopilot(player); }
             return;
         }
         if (phase == Phase.Countdown && Time.frameCount == startFrame) return;
@@ -228,12 +290,20 @@ public class GameBootstrap : MonoBehaviour
         UpdateInteractions(dt);
         UpdateRubberBand();
         // 確認用: URL に autoresult を付けると、最初のCPを過ぎたところで全機ゴール扱いにしてリザルトを出す
-        if (player.cp >= 1 && !player.finished && Application.absoluteURL.Contains("autoresult")) ForceFinishAll();
+        if (player.cp >= 1 && !player.finished && quickResult) ForceFinishAll();
 
         if (phase == Phase.Finish && FinishElapsed >= FlybyDuration) ShowResults();
         // 最後の機体がなかなかゴールしないときは、プレイヤーのゴールから20秒で打ち切る
         if (player.finished && finishedCount < racers.Count && raceTime > 0f && Time.time - player.finishTime > 20f)
             ForceFinishAll();
+
+        if (StandingsFinal && !Plan.Counted)
+        {
+            UpdatePositions();
+            Plan.Complete(racers);
+            if (!automatic && !quickResult && Plan.mode != RacePlan.Mode.Single)
+                NewRecord = RaceRecords.Save(Plan, raceTime, bestLap, Plan.Points(player));
+        }
     }
 
     float CpProgress(int n) => n * track.Length / CpPerLap;
@@ -270,6 +340,9 @@ public class GameBootstrap : MonoBehaviour
         r.finishBonus = FinishBonus[Mathf.Min(r.finishPos - 1, FinishBonus.Length - 1)];
         if (r.isPlayer)
         {
+            // 単独戦の自己記録は後続を待たず、メニューへ戻る前に確定する。
+            if (Plan?.mode == RacePlan.Mode.Single && !automatic && !quickResult)
+                NewRecord = RaceRecords.Save(Plan, raceTime, bestLap, r.Score);
             phase = Phase.Finish;
             r.popupTime = lapFlash = 0;
             // ゴールした後は自動で飛ぶ（撃たない）
@@ -379,8 +452,22 @@ public class GameBootstrap : MonoBehaviour
         return list;
     }
 
-    public void Restart()
+    public List<Racer> SeriesRanking()
     {
+        scoreOrder.Clear();
+        scoreOrder.AddRange(racers);
+        scoreOrder.Sort(Plan.Compare);
+        return scoreOrder;
+    }
+
+    public void Restart() => Reload(null);
+
+    void Reload(RacePlan plan)
+    {
+        if (ChangingScene) return;
+        ChangingScene = true;
+        pending = plan;
+        if (Paused) SetPaused(false);
         UnityEngine.SceneManagement.SceneManager.LoadScene(0);
     }
 }

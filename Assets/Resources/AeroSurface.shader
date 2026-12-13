@@ -2,6 +2,7 @@ Shader "RaceGame/AeroSurface"
 {
     Properties
     {
+        _Route ("Route",Float) = 0
         _Tint ("Livery",Color) = (1,0.04,0.01,1)
         _Clouds ("Reflections",2D) = "white" {}
     }
@@ -15,9 +16,11 @@ Shader "RaceGame/AeroSurface"
             #pragma vertex vert
             #pragma fragment frag
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+            #include "RouteLight.hlsl"
             TEXTURE2D(_Clouds); SAMPLER(sampler_Clouds);
             CBUFFER_START(UnityPerMaterial)
                 half4 _Tint;
+                float _Route;
             CBUFFER_END
             struct Input { float4 p:POSITION; float3 n:NORMAL; half4 col:COLOR; };
             struct Varyings { float4 p:SV_POSITION; float3 pos:TEXCOORD0; half3 n:TEXCOORD1; half4 col:COLOR; };
@@ -60,7 +63,11 @@ Shader "RaceGame/AeroSurface"
                 if (mode>.85) rgb = paint*1.65;
                 half haze = smoothstep(110.0,1560.0,d);
                 half cloud = smoothstep(0.0,195.0,-i.pos.y);
-                rgb = lerp(rgb,half3(.34,.59,.89),haze*.91);
+                half3 hazeColor = _Route<.5 ? half3(.34,.59,.89) :
+                    (_Route<1.5 ? half3(.84,.38,.22) : half3(.13,.16,.36));
+                if (mode<.85)
+                    rgb *= _Route<.5 ? half3(1,1,1) : (_Route<1.5 ? half3(1.08,.81,.71) : half3(.67,.72,1.03));
+                rgb = lerp(rgb,hazeColor,haze*.91);
                 // 雲より下は空の同じ方角をサンプルし、塔の足元を背景へつなぐ。
                 if(cloud>0)
                 {
@@ -69,7 +76,7 @@ Shader "RaceGame/AeroSurface"
                     float lat = asin(clamp(ray.y,-1,1))*.31830989+.53;
                     half3 baseSky = SAMPLE_TEXTURE2D_LOD(_Clouds,sampler_Clouds,float2(.01+lon*.94,lat),0).rgb;
                     half3 wrap = SAMPLE_TEXTURE2D_LOD(_Clouds,sampler_Clouds,float2(.95+lon*.94,lat),0).rgb;
-                    rgb = lerp(rgb,lerp(wrap,baseSky,smoothstep(0,.046,lon)),cloud);
+                    rgb = lerp(rgb,RouteSky(lerp(wrap,baseSky,smoothstep(0,.046,lon)),ray,_Route),cloud);
                 }
                 return half4(rgb,1);
             }

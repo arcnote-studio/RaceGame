@@ -17,7 +17,7 @@ public class SpeedLines : MonoBehaviour
         offs = new Vector2[Count];
         var mb = new MeshBuilder();
         mb.AddBox(Vector3.zero, Quaternion.identity, Vector3.one);
-        var mesh = mb.ToMesh("SpeedLine");
+        var mesh = RaceArt.Own(mb.ToMesh("SpeedLine"));
         var mat = Mats.Get("GlowWhite");
         for (int i = 0; i < Count; i++)
         {

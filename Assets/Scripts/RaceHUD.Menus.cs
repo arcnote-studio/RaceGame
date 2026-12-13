@@ -1,0 +1,512 @@
+using System.Collections.Generic;
+using UnityEngine;
+using Mode = RacePlan.Mode;
+
+// メニューも飛行中と同じタッチ経路を使う。1回の押下で進めるのは1画面だけ。
+public partial class RaceHUD
+{
+    enum Page { Home, Single, Sets, Custom, Hangar, Audio, Guide }
+    Page page, setup;
+    int cursor, course, set;
+    bool details, confirmExit;
+    readonly List<int> order = new List<int>(RacePlan.MaxRounds);
+    static readonly Color[] RouteColor = { new(.32f,.95f,1), new(1,.64f,.27f), new(.77f,.65f,1) };
+    static readonly Color Panel = new(.016f,.071f,.153f,.94f), Highlight = new(.027f,.435f,.612f,.99f);
+    static readonly string[] Modes = { "SINGLE RACE", "GRAND PRIX", "CUSTOM CUP" };
+    static readonly string[] Summaries = { "Pick a course and beat your record", "Race a set on Easy or Hard", "Choose 2 to 5 races in any order" };
+    float Fit => Mathf.Min(1, Screen.width / (Screen.height * 1.68f));
+    static Rect Box(float x,float y,float w,float h) => new(Screen.width*x,Screen.height*y,Screen.width*w,Screen.height*h);
+    Rect BackRect => Box(.836f,.042f,.125f,.101f);
+    Rect DetailsRect => Box(.306f,.696f,.15f,.093f);
+    Rect PauseRect => new(Screen.width*.5f-Unit*.089f,Unit*.024f,Unit*.178f,Unit*.088f);
+    Rect ModeRect(int i) => Box(.524f,.185f+i*.201f,.437f,.172f);
+    Rect SetRect(int i) => Box(.524f,.19f+i*.314f,.437f,.284f);
+    Rect ExtraRect(int i) => Box(.524f+.227f*i,.816f,.210f,.12f);
+    Rect OrderRect(int i) => Box(.044f,.225f+.132f*i,.403f,.115f);
+    Rect UpRect(int i) => Box(.295f,.225f+.132f*i,.068f,.115f);
+    Rect DeleteRect(int i) => Box(.371f,.225f+.132f*i,.076f,.115f);
+    Rect VolumeRect(int row,int k) => Box(.42f+.097f*k,.232f+.146f*row,.088f,.111f);
+    Rect PauseItem(int i) => Box(.328f,.33f+.142f*i,.344f,.118f);
+    Rect HomeRect => Box(.488f,.827f,.157f,.123f);
+    Rect ContinueRect => Box(.66f,.827f,.29f,.123f);
+    bool Hit(Rect r) => menuTaps.Count > 0 && menuTaps[0].Inside(r);
+
+    void Open(Page target)
+    {
+        page = target;
+        cursor = 0;
+        details = false;
+        menuPointer = -1;
+        game.Sound.Click(target == Page.Hangar);
+    }
+
+    void Choose(int i)
+    {
+        if (page == Page.Home) { Open(i == 0 ? Page.Single : i == 1 ? Page.Sets : Page.Custom); return; }
+        if (page == Page.Custom)
+        {
+            if (order.Count >= RacePlan.MaxRounds) return;
+            order.Add(i);
+            game.Sound.Click();
+            return;
+        }
+        if (page == Page.Single) course = i;
+        else set = i;
+        setup = page;
+        Open(Page.Hangar);
+    }
+
+    void Launch()
+    {
+        game.Sound.Click(true);
+        int ship = game.selected;
+        game.Begin(setup == Page.Custom ? new RacePlan(Mode.Custom,ship,order.ToArray()) :
+            setup == Page.Sets ? new RacePlan(set==0?Mode.CupA:Mode.CupB,ship) :
+            new RacePlan(Mode.Single,ship,course));
+    }
+
+    void HandleMenus()
+    {
+        bool enter = EnterPressed();
+        bool back = Input.GetKeyDown(KeyCode.Escape) || Input.GetKeyDown(KeyCode.Backspace);
+        bool pause = Input.GetKeyDown(KeyCode.P);
+        bool space = Input.GetKeyDown(KeyCode.Space);
+        if (game.ChangingScene) return;
+        if (confirmExit)
+        {
+            if (Hit(PauseItem(1))) { game.Restart(); return; }
+            if (back || Hit(PauseItem(0))) confirmExit = false;
+            return;
+        }
+        if (Input.GetKeyDown(KeyCode.R) && game.phase != GameBootstrap.Phase.Select)
+        {
+            if (game.Plan.Count == 1 || (game.phase == GameBootstrap.Phase.Results && !game.Plan.HasNext))
+                game.Restart();
+            else
+            {
+                if (!game.Paused && (game.phase == GameBootstrap.Phase.Countdown || game.phase == GameBootstrap.Phase.Race))
+                    TogglePause();
+                confirmExit = true;
+            }
+            return;
+        }
+        if (game.phase == GameBootstrap.Phase.Finish)
+        {
+            if (enter || Hit(ResultsRect)) game.ShowResults();
+            return;
+        }
+        if (game.phase == GameBootstrap.Phase.Results)
+        {
+            if (Hit(HomeRect) || back)
+            {
+                if (game.Plan.HasNext) confirmExit = true;
+                else game.Restart();
+            }
+            else if (enter || Hit(ContinueRect)) game.ContinueSeries();
+            return;
+        }
+        if (page == Page.Audio)
+        {
+            if (back || Hit(BackRect) || enter) { Open(Page.Home); return; }
+            for (int i=0;i<SoundFx.Channels.Length;i++)
+                for (int k=0;k<=4;k++)
+                    if (Hit(VolumeRect(i,k))) { game.Sound.SetLevel(i,k); game.Sound.Click(); return; }
+            return;
+        }
+        if (game.Paused)
+        {
+            if (back || pause || enter || Hit(PauseItem(0))) { TogglePause(); return; }
+            if (Hit(PauseItem(1))) { Open(Page.Audio); return; }
+            if (Hit(PauseItem(2))) { game.RetryRound(); return; }
+            if (Hit(PauseItem(3))) confirmExit = true;
+            return;
+        }
+        if (game.phase != GameBootstrap.Phase.Select)
+        {
+            if (back || pause || Hit(PauseRect)) TogglePause();
+            return;
+        }
+        if (page != Page.Home && (back || Hit(BackRect)))
+        {
+            if (back && details) { details = false; return; }
+            Open(page == Page.Hangar ? setup : Page.Home);
+            if (page == Page.Single) cursor = course;
+            if (page == Page.Sets) cursor = set;
+            return;
+        }
+        if (page == Page.Guide) { if (enter || space) Open(Page.Home); return; }
+
+        int dx=0, dy=0;
+        if (Input.GetKeyDown(KeyCode.RightArrow) || Input.GetKeyDown(KeyCode.D)) dx++;
+        if (Input.GetKeyDown(KeyCode.LeftArrow) || Input.GetKeyDown(KeyCode.A)) dx--;
+        if (Input.GetKeyDown(KeyCode.DownArrow) || Input.GetKeyDown(KeyCode.S)) dy++;
+        if (Input.GetKeyDown(KeyCode.UpArrow) || Input.GetKeyDown(KeyCode.W)) dy--;
+        if (page == Page.Hangar)
+        {
+            if (Hit(DetailsRect) || Input.GetKeyDown(KeyCode.Tab)) { details = !details; game.Sound.Click(); return; }
+            if (Hit(StartRect) || enter || space) { Launch(); return; }
+            if (!details && Hit(PreviewRect)) dx=1;
+            int pick = game.selected + dx + dy*2;
+            for (int i=0;i<ShipSpec.All.Length;i++) if (Hit(CardHitRect(i))) pick = i;
+            if (pick != game.selected) { game.SelectShip(pick); game.Sound.Click(); }
+            return;
+        }
+        if (page == Page.Home)
+        {
+            if (Hit(ExtraRect(0))) { Open(Page.Guide); return; }
+            if (Hit(ExtraRect(1))) { Open(Page.Audio); return; }
+        }
+        if (page == Page.Custom)
+        {
+            if (order.Count >= 2 && (Hit(StartRect) || space)) { setup = page; Open(Page.Hangar); return; }
+            for (int i=0;i<order.Count;i++)
+            {
+                if (Hit(DeleteRect(i))) { order.RemoveAt(i); game.Sound.Click(); return; }
+                if (i > 0 && Hit(UpRect(i)))
+                {
+                    (order[i], order[i-1]) = (order[i-1], order[i]);
+                    game.Sound.Click();
+                    return;
+                }
+            }
+        }
+        int count = page == Page.Home ? Modes.Length :
+            page == Page.Sets ? RacePlan.Sets.Length : Track.Courses.Length;
+        cursor = (cursor + dx + dy + count) % count;
+        if (enter || (space && page != Page.Custom)) { Choose(cursor); return; }
+        for (int i=0;i<count;i++)
+            if (Hit(page == Page.Sets ? SetRect(i) : ModeRect(i))) { Choose(i); return; }
+    }
+
+    void TogglePause()
+    {
+        keyStick = touchStick = Vector2.zero;
+        fingerButton.Clear();
+        stickId = menuPointer = -1;
+        ShipInput.Steer = ShipInput.Lift = 0;
+        ShipInput.BoostPressed = ShipInput.FirePressed = ShipInput.Boost = ShipInput.Fire = ShipInput.Brake = false;
+        game.SetPaused(!game.Paused);
+        game.Sound.Click();
+    }
+
+    void Text(Rect r,string value,float size,Color color,bool italic=false,TextAnchor align=TextAnchor.MiddleLeft)
+        => Label(r,value,size*Fit,align,color,italic);
+    void Button(Rect r,string title,bool active=false,float size=.036f,bool enabled=true)
+    {
+        bool pressed=menuHeld && r.Contains(menuOrigin);
+        Fill(r,!enabled ? Tint : pressed ? Highlight : active ? new Color(.014f,.603f,.781f) : Panel);
+        if (active && enabled) Fill(new Rect(r.x,r.yMax-Unit*.006f,r.width,Unit*.006f),Frost);
+        Text(r,title,size,enabled?Color.white:new Color(.58f,.69f,.79f),true,TextAnchor.MiddleCenter);
+    }
+
+    void Header(string label)
+    {
+        Text(Box(.524f,.044f,.301f,.095f),label,.049f,Color.white,true);
+        Button(BackRect,"BACK",false,.033f);
+    }
+
+    void Banner(Rect r,int number,string title,string summary,Color color,bool focus)
+    {
+        Fill(r,menuHeld && r.Contains(menuOrigin) ? Highlight : focus ? new Color(.023f,.234f,.38f,.96f) : Tint);
+        Fill(new Rect(r.x,r.y,Unit*.009f,r.height),color);
+        var badge=new Rect(r.x+r.width*.05f,r.y+r.height*.13f,r.width*.12f,r.height*.39f);
+        Text(badge,number.ToString("00"),.034f,color,true);
+        Text(new Rect(r.x+r.width*.19f,r.y+r.height*.065f,r.width*.78f,r.height*.52f),
+            title,.046f,Color.white,true);
+        Text(new Rect(badge.x,r.y+r.height*.56f,r.width*.93f,r.height*.34f),summary,.0305f,Frost);
+    }
+
+    void DrawSelect()
+    {
+        if (page==Page.Guide) { DrawGuide(); return; }
+        Fill(Box(.487f,0,.513f,1),Navy);
+        if (page==Page.Hangar) { DrawHangar(); return; }
+        var s=game.ship.spec;
+        if (page==Page.Home)
+        {
+            Text(Box(.044f,.03f,.405f,.066f),"AERIAL  RACING",.035f,Frost,true);
+            Text(Box(.038f,.081f,.423f,.139f),"RACEGAME",.114f,Color.white,true);
+            Fill(Box(.04f,.78f,.413f,.149f),Navy);
+            Fill(Box(.04f,.78f,.006f,.149f),s.color);
+            Text(Box(.062f,.792f,.35f,.06f),s.name+"    /    "+s.line,.038f,Color.white,true);
+            Text(Box(.062f,.856f,.36f,.045f),s.tip,.030f,Frost);
+            Text(Box(.524f,.048f,.437f,.095f),"RACE MODE",.057f,Color.white,true);
+            for(int i=0;i<Modes.Length;i++)
+                Banner(ModeRect(i),i+1,Modes[i],Summaries[i],RouteColor[i],cursor==i);
+            Button(ExtraRect(0),"HOW TO PLAY");
+            Button(ExtraRect(1),"AUDIO");
+            return;
+        }
+
+        if (page==Page.Custom)
+        {
+            Fill(Box(0,0,.487f,1),Panel);
+            Text(Box(.044f,.052f,.4f,.078f),"RACE ORDER",.053f,Color.white,true);
+            Text(Box(.044f,.136f,.403f,.06f),"Add 2 to 5 courses. Repeats allowed.",.031f,Frost);
+            for(int i=0;i<RacePlan.MaxRounds;i++)
+            {
+                Rect r=OrderRect(i);
+                Fill(r,Tint);
+                bool filled=i<order.Count;
+                Text(Box(.054f,.225f+.132f*i,.05f,.115f),(i+1).ToString("00"),.032f,filled?RouteColor[order[i]]:Frost,true);
+                Text(Box(.11f,.225f+.132f*i,.184f,.115f),filled?Track.Courses[order[i]].name:"--",.035f,Color.white,true);
+                if (!filled) continue;
+                if (i>0) Button(UpRect(i),"UP",false,.029f);
+                Button(DeleteRect(i),"DEL",false,.029f);
+            }
+            Text(Box(.044f,.899f,.418f,.06f),order.Count==RacePlan.MaxRounds?"Full. Use DEL to replace a race.":"UP  Move earlier       DEL  Remove",.029f,Frost);
+            Header("ADD COURSE");
+            for(int i=0;i<Track.Courses.Length;i++)
+                Banner(ModeRect(i),i+1,Track.Courses[i].name,Track.Courses[i].description,
+                    order.Count<RacePlan.MaxRounds?RouteColor[i]:Color.gray,cursor==i);
+            Button(StartRect,order.Count<2?"ADD "+(2-order.Count)+" MORE": "SELECT SHIP     /     "+order.Count+" RACES",
+                true,.039f,order.Count>=2);
+            return;
+        }
+
+        bool single=page==Page.Single;
+        Text(Box(.042f,.037f,.422f,.105f),single?"SINGLE RACE":"GRAND PRIX",.078f,Color.white,true);
+        Text(Box(.045f,.142f,.427f,.06f),single?"3 LAPS    /    8 PILOTS":"ONE SHIP    /    TOTAL POINTS",.035f,Frost,true);
+        Header(single?"COURSE":"CHOOSE SET");
+        if (single)
+        {
+            for(int i=0;i<Track.Courses.Length;i++)
+            {
+                var route=Track.Courses[i];
+                Banner(ModeRect(i),i+1,route.name,route.description,RouteColor[i],cursor==i);
+                Text(Box(.79f,.194f+.201f*i,.148f,.086f),route.tunnels.Length+" TUBES",.025f,RouteColor[i],false,TextAnchor.MiddleRight);
+            }
+            Fill(Box(.028f,.73f,.432f,.232f),Panel);
+            Text(Box(.04f,.739f,.116f,.05f),"RECORDS",.027f,Frost,true);
+            for (int col=0;col<3;col++)
+                Text(Box(.156f+.098f*col,.739f,.092f,.05f),col==0?"TIME":col==1?"LAP":"PTS",.026f,Frost,false,TextAnchor.MiddleRight);
+            for (int i=0;i<Track.Courses.Length;i++)
+            {
+                float y=.796f+i*.052f;
+                Text(Box(.04f,y,.116f,.047f),Track.Courses[i].name,.027f,RouteColor[i]);
+                float time=RaceRecords.Time(i),lap=RaceRecords.Lap(i);
+                int pts=RaceRecords.Score(i);
+                Text(Box(.156f,y,.092f,.047f),time>0?LapTime(time):"--",.027f,Color.white,false,TextAnchor.MiddleRight);
+                Text(Box(.254f,y,.092f,.047f),lap>0?LapTime(lap):"--",.027f,Color.white,false,TextAnchor.MiddleRight);
+                Text(Box(.352f,y,.092f,.047f),pts>0?pts.ToString("N0"):"--",.028f,Lemon,false,TextAnchor.MiddleRight);
+            }
+            Text(StartRect,"Pick a course to select your ship",.032f,Frost,false,TextAnchor.MiddleCenter);
+        }
+        else
+        {
+            for (int i=0;i<2;i++)
+            {
+                Rect r=SetRect(i);
+                Fill(r,cursor==i?new Color(.03f,.238f,.4f,.9f):Tint);
+                Fill(new Rect(r.x,r.y,Unit*.009f,r.height),RouteColor[i]);
+                float y=.19f+i*.314f;
+                int score=RaceRecords.Cup(i+1);
+                Text(Box(.548f,y+.017f,.38f,.085f),i==0?"SET A    /    EASY":"SET B    /    HARD",.047f,Color.white,true);
+                Text(Box(.548f,y+.11f,.39f,.062f),SetNames(i),.031f,Frost);
+                Text(Box(.548f,y+.191f,.385f,.061f),"BEST     "+(score>0?score.ToString("N0")+" PTS":"--"),.032f,Lemon,true);
+            }
+            Fill(Box(.04f,.773f,.415f,.162f),Navy);
+            Text(Box(.06f,.783f,.386f,.066f),"Keep your ship for the whole set.",.033f,Color.white);
+            Text(Box(.06f,.851f,.386f,.066f),"Most points over all races wins.",.033f,Frost);
+            Text(StartRect,"Pick a set to select your ship",.032f,Frost,false,TextAnchor.MiddleCenter);
+        }
+    }
+
+    static string SetNames(int i)
+    {
+        var names=System.Array.ConvertAll(RacePlan.Sets[i],id=>Track.Courses[id].name);
+        return string.Join("  /  ",names);
+    }
+
+    void DrawHangar()
+    {
+        var ship = game.ship;
+        var s = ship.spec;
+        var gun = s.Weapon;
+        Header("SELECT SHIP");
+        for(int i=0;i<ShipSpec.All.Length;i++)
+        {
+            var entry=ShipSpec.All[i];
+            var r=CardRect(i);
+            bool sel=i==game.selected;
+            Fill(r,sel?Highlight:Tint);
+            Fill(new Rect(r.x,r.y,r.width*.034f,r.height),entry.color);
+            if(sel) Fill(new Rect(r.x,r.yMax-Unit*.006f,r.width,Unit*.006f),Frost);
+            Text(new Rect(r.x+r.width*.105f,r.y+r.height*.06f,r.width*.88f,r.height*.47f),entry.name,.043f,Color.white,true);
+            Text(new Rect(r.x+r.width*.105f,r.y+r.height*.53f,r.width*.88f,r.height*.35f),entry.line,.028f,Frost);
+        }
+        string title = setup==Page.Single ? Track.Courses[course].name :
+            setup==Page.Sets ? "SET "+(set==0?"A":"B")+"  /  "+RacePlan.Sets[set].Length+" RACES" :
+            "CUSTOM  /  "+order.Count+" RACES";
+        Button(StartRect,"START     /     "+title,true,.039f);
+
+        if (details) Fill(Box(0,0,.487f,1),Panel);
+        Text(Box(.037f,.029f,.411f,.101f),s.name,.085f,Color.white,true);
+        Text(Box(.041f,.137f,.414f,.054f),s.tip,.034f,Color.white,true);
+        if (details)
+        {
+            Row(0,"TOP SPEED",Mathf.RoundToInt(ship.maxSpeed*3.6f)+" km/h");
+            Row(1,"BOOST SPEED",Mathf.RoundToInt(ship.boostMaxSpeed*3.6f)+" km/h");
+            Row(2,"FULL BOOST",(ship.maxEnergy/ship.boostDrain).ToString("0.00")+" s");
+            Row(3,gun.name+"   /   POWER",gun.damage.ToString("0.0#")+" per hit");
+            Row(4,"HITS PER TARGET",Mathf.CeilToInt(TargetField.MaxHp/gun.damage).ToString());
+            Row(5,"FIRE RATE",(1f/gun.interval).ToString("0.0")+" / s");
+            Row(6,"GUN ENERGY",gun.energy.ToString("0.#")+" per shot");
+            Row(7,"AIM ASSIST",gun.assistCone+" deg  /  "+gun.assistRange+" m");
+        }
+        Text(Box(.04f,.695f,.255f,.09f),details?"NOVA-A  =  100":s.line+"   /   "+gun.name,.031f,details?Frost:Color.white,true);
+        Button(DetailsRect,details?"VIEW SHIP":"DETAILS",true,.029f);
+
+        Fill(Box(.031f,.801f,.425f,.171f),Panel);
+        Stat(0,"SPEED",s.speed);
+        Stat(1,"ACCEL",s.accel);
+        Stat(2,"TURN",s.handling);
+        Stat(3,"ARMOR",s.armor);
+        Stat(4,"BOOST",s.capacity);
+        Stat(5,"POWER",Mathf.RoundToInt(100*gun.damage));
+    }
+
+    void Row(int n,string key,string value)
+    {
+        float y=.208f+.059f*n;
+        if (n%2==0) Fill(Box(.031f,y,.425f,.058f),Tint);
+        Text(Box(.042f,y,.205f,.058f),key,.0295f,Frost);
+        Text(Box(.227f,y,.216f,.058f),value,.033f,n==3?Lemon:Color.white,false,TextAnchor.MiddleRight);
+    }
+
+    // 100 が基準。5段の目盛りは機体間で比較し、値は実際の設定を表示。
+    void Stat(int i,string key,int value)
+    {
+        float x=.044f+.207f*(i%2), y=.807f+.053f*(i/2);
+        int grade = i==5 ? (value<90?1:value<100?2:value<150?3:value<260?4:5) :
+            value>=112 ? 5 : value>101 ? 4 : value>=99 ? 3 : value>=94 ? 2 : 1;
+        Text(Box(x,y,.072f,.05f),key,.026f,Frost);
+        for(int k=0;k<5;k++) Fill(Box(x+.074f+k*.014f,y+.017f,.0108f,.016f),
+            k<grade?(value>=100?Frost:Lemon):new Color(.28f,.38f,.49f,.76f));
+        Text(Box(x+.142f,y,.046f,.05f),value.ToString(),.03f,Color.white,false,TextAnchor.MiddleRight);
+    }
+
+    static readonly string[] Topics = { "FLY", "TUBES", "BOOST", "BRAKE", "FIRE", "SCORE" };
+    static readonly string[] Keys = { "WASD", "A / D", "SPACE", "SHIFT", "J", "POINTS" };
+    static readonly string[] Tips = {
+        "Drag on the left. Follow the cyan arrow through the gates.",
+        "Steer along the wall. The camera levels out at the exit.",
+        "Tap on GO for a shielded start. Hold to spend energy.",
+        "Slow down and steer hard to drift through a turn.",
+        "Hold to fire. Let the gun cool down when the gauge runs low.",
+        "Lead at gates, hit targets and finish early. Most points wins."
+    };
+
+    void DrawGuide()
+    {
+        Fill(Box(0,0,1,1),Panel);
+        Text(Box(.056f,.04f,.65f,.105f),"HOW TO PLAY",.061f,Color.white,true);
+        Button(BackRect,"BACK");
+        for(int i=0;i<Tips.Length;i++)
+        {
+            float y=.19f+.128f*i;
+            Fill(Box(.047f,y,.905f,.117f),Tint);
+            if (i!=1 && i!=5)
+                Icon(i==0?3:i==2?1:i==3?2:0,new Vector2(.091f*Screen.width,(y+.059f)*Screen.height),Unit*.097f);
+            Text(Box(.14f,y+.004f,.128f,.061f),Topics[i],.035f,Lemon,true);
+            Text(Box(.14f,y+.06f,.128f,.047f),Keys[i],.025f,Frost);
+            Text(Box(.272f,y,.672f,.117f),Tips[i],.032f,Color.white);
+        }
+    }
+
+    void DrawAudio()
+    {
+        Fill(Box(0,0,1,1),Panel);
+        Text(Box(.067f,.04f,.69f,.1f),"AUDIO",.066f,Color.white,true);
+        Button(BackRect,"BACK");
+        for(int i=0;i<SoundFx.Channels.Length;i++)
+        {
+            Text(Box(.097f,.232f+i*.146f,.287f,.111f),SoundFx.Channels[i],.049f,Frost,true);
+            for(int k=0;k<=4;k++)
+                Button(VolumeRect(i,k),k==0?"OFF":(25*k)+"%",game.Sound.Level(i)==k,.032f);
+        }
+        Text(Box(.097f,.845f,.794f,.074f),"Settings are saved on this device.",.035f,Frost);
+    }
+
+    void DrawPause()
+    {
+        Fill(Box(0,0,1,1),Navy);
+        Rect head=Box(.05f,.083f,.9f,.129f);
+        Rect sub=Box(.05f,.208f,.9f,.086f);
+        if (confirmExit)
+        {
+            Text(head,"LEAVE RACE?",.071f,Color.white,true,TextAnchor.MiddleCenter);
+            Text(sub,game.Plan.Count>1?"Your current cup progress will be lost.":"Your current race will be lost.",.036f,Lemon,false,TextAnchor.MiddleCenter);
+            Button(PauseItem(0),"KEEP PLAYING",true);
+            Button(PauseItem(1),"LEAVE");
+            return;
+        }
+        Text(head,"PAUSED",.075f,Color.white,true,TextAnchor.MiddleCenter);
+        Text(sub,game.Plan.Name+"    /    "+game.track.Route.name,.039f,Frost,true,TextAnchor.MiddleCenter);
+        Button(PauseItem(0),"RESUME",true);
+        Button(PauseItem(1),"AUDIO");
+        Button(PauseItem(2),"RESTART RACE");
+        Button(PauseItem(3),"MAIN MENU");
+    }
+
+    static readonly float[] CupColumns={0f,.092f,.279f,.382f,.50f,.62f,.74f,.858f,1f};
+    static readonly float[] SoloColumns={0f,.092f,.337f,.44f,.558f,.678f,.822f,.822f,1f};
+    static readonly string[] Headings={"RANK","SHIP","FINISH","CP","TARGET","BONUS","RACE","TOTAL"};
+
+    void DrawResults()
+    {
+        var p=game.Plan;
+        bool cup=p.Count>1;
+        var columns=cup ? CupColumns : SoloColumns;
+        var rank=game.SeriesRanking();
+        int mine=rank.IndexOf(game.player)+1;
+        string title = !p.Counted ? "LIVE RESULTS" : cup && !p.HasNext ? "FINAL STANDINGS" :
+            cup ? "CUP STANDINGS" : "RESULTS";
+        Fill(Box(0,0,1,1),new Color(.009f,.035f,.091f,.89f));
+        Text(Box(.053f,.012f,.52f,.08f),title,.06f,Color.white,true);
+        Text(Box(.053f,.09f,.54f,.054f),p.Name+"    /    "+game.track.Route.name+
+            (cup ? "     "+(p.Round+1)+" OF "+p.Count : ""),.029f,Frost);
+        Text(Box(.592f,.019f,.355f,.08f),GameBootstrap.Ordinal(mine)+"    "+p.Points(game.player).ToString("N0")+" PTS",
+            .054f,Lemon,true,TextAnchor.MiddleRight);
+        if (game.NewRecord) Text(Box(.64f,.093f,.307f,.045f),"NEW PERSONAL BEST",.031f,Frost,true,TextAnchor.MiddleRight);
+        else if (cup && p.HasNext)
+            Text(Box(.58f,.093f,.366f,.045f),"NEXT    /    "+Track.Courses[p.NextCourse].name,.029f,Frost,true,TextAnchor.MiddleRight);
+
+        for(int i=-1;i<rank.Count;i++)
+        {
+            var racer=i<0?null:rank[i];
+            bool me=i>=0 && racer.isPlayer;
+            float y=.157f+(i+1)*.07f;
+            Fill(Box(.047f,y,.906f,.066f),i<0?Tint:me?Highlight:new Color(.02f,.13f,.225f,.65f));
+            if (racer!=null) Fill(Box(.047f,y,.006f,.066f),racer.ship.spec.color);
+            for (int k=0;k<Headings.Length;k++)
+            {
+                if (!cup && k==6) continue;
+                string value=i<0?Headings[k]:k switch {
+                    0 => GameBootstrap.Ordinal(i+1),
+                    1 => (me?"YOU  ":"")+racer.ship.spec.name,
+                    2 => racer.finished?GameBootstrap.Ordinal(racer.finishPos):"--",
+                    3 => racer.cpScore.ToString("N0"),
+                    4 => racer.targetScore.ToString("N0"),
+                    5 => racer.finished?racer.finishBonus.ToString("N0"):"--",
+                    6 => racer.Score.ToString("N0"),
+                    _ => p.Points(racer).ToString("N0")
+                };
+                float a=columns[k], b=columns[k+1];
+                Rect cell=Box(.062f+.885f*a,y,.885f*(b-a)-.009f,.066f);
+                Text(cell,value,i<0?.027f:k==7?.04f:me && k==1?.03f:.034f,
+                    i<0?Frost:k==7?Lemon:Color.white,k==7 && i>=0,
+                    k<2?TextAnchor.MiddleLeft:k==2?TextAnchor.MiddleCenter:TextAnchor.MiddleRight);
+            }
+        }
+        for (int i=0;i<2;i++)
+        {
+            float x=.055f+i*.212f;
+            Text(Box(x,.821f,.196f,.046f),i==0?"RACE TIME":"BEST LAP",.027f,Frost);
+            float time=i==0?game.raceTime:game.bestLap;
+            Text(Box(x,.864f,.196f,.076f),time>0?LapTime(time):"--",.047f,Color.white,true);
+        }
+        Button(HomeRect,"MENU");
+        Button(ContinueRect,!p.Counted?"WAITING...":p.HasNext?"NEXT RACE":cup?"REPLAY CUP":"RETRY",true,.042f,p.Counted);
+    }
+}

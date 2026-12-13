@@ -7,64 +7,79 @@ public struct ShipControl
     public bool boost, brake, fire;
 }
 
-public enum WeaponType { Rapid, Heavy }
-
-// 武器の性能
-public class WeaponSpec
+// 仮のゲーム内装備。表示とレース処理の両方から参照する。
+public sealed class WeaponSpec
 {
-    public string name;
-    public float interval;     // 連射の間隔（秒）
-    public float damage;       // 1発の威力（的の耐久は3）
-    public float energy;       // 1発で使う射撃エネルギー（射撃用ゲージ100、ブーストとは別）
-    public float bulletSpeed;
-    public float assistCone;   // 照準補正の角度（度）
-    public float bulletSize;
-    public string material;
+    public readonly string name, material;
+    public readonly float interval, damage, energy, bulletSpeed, assistCone, assistRange, bulletSize;
 
-    public static readonly WeaponSpec Rapid = new WeaponSpec
+    WeaponSpec(string name, float seconds, float power, float cost, float speed, float cone, float range, float size)
     {
-        name = "RAPID", interval = 0.1f, damage = 1f, energy = 3.5f,
-        bulletSpeed = 520f, assistCone = 11f, bulletSize = 1f, material = "GlowYellow",
-    };
-    public static readonly WeaponSpec Heavy = new WeaponSpec
-    {
-        name = "HEAVY", interval = 0.24f, damage = 2.6f, energy = 8.5f,
-        bulletSpeed = 450f, assistCone = 8f, bulletSize = 1.9f, material = "GlowOrange",
-    };
-    public static WeaponSpec Of(WeaponType t) => t == WeaponType.Heavy ? Heavy : Rapid;
+        this.name = name;
+        interval = seconds;
+        damage = power;
+        energy = cost;
+        bulletSpeed = speed;
+        assistCone = cone;
+        assistRange = range;
+        bulletSize = size;
+        material = size >= 1.4f ? "GlowOrange" : "GlowYellow";
+    }
+
+    //                                  間隔  威力  消費  弾速  補正角 距離 太さ
+    public static readonly WeaponSpec Rapid = new("RAPID", .1f, 1f, 3.5f, 520, 11, 750, 1f);
+    public static readonly WeaponSpec Heavy = new("HEAVY", .24f, 2.6f, 8.5f, 450, 8, 630, 1.9f);
+    public static readonly WeaponSpec Pulse = new("PULSE", .083f, .8f, 3f, 530, 9, 700, .88f);
+    public static readonly WeaponSpec Focus = new("FOCUS", .17f, 1.6f, 6f, 645, 7, 865, 1.4f);
+    public static readonly WeaponSpec Wide = new("WIDE", .12f, 1f, 4.3f, 465, 16, 510, 1.1f);
+    public static readonly WeaponSpec Echo = new("ECHO", .145f, 1.25f, 3.7f, 495, 12, 620, 1.2f);
+    public static readonly WeaponSpec Flux = new("FLUX", .19f, 1.8f, 6.1f, 480, 13, 575, 1.5f);
+    public static readonly WeaponSpec Surge = new("SURGE", .32f, 3f, 12f, 410, 7, 525, 2f);
 }
 
 public enum HullType { NovaA, NovaB, BoltA, BoltB, WispA, WispB, TitanA, TitanB }
 
-// 機体の特性。基準機（NOVA）を100とした割合で決め、遊んで確かめながら調整する。
-// 4系統（バランス / スピード / 旋回 / 重装）× 武器の性格 A（連射）/ B（重い一撃）の8種。
-public class ShipSpec
+public sealed class ShipSpec
 {
-    public HullType hull;
-    public string name;
-    public string line;        // 系統
-    public int speed;          // 最高速
-    public int accel;          // 加速
-    public int handling;       // 旋回
-    public int armor;          // 装甲（被弾したときの失速の少なさ）
-    public WeaponType weapon;
-    public Color color;
+    public readonly HullType hull;
+    public readonly string name, line, tip;
+    // NOVA-A を 100 とした指数。装甲は被弾時の失速を抑え、容量はブーストの持続時間に効く。
+    public readonly int speed, accel, handling, armor, capacity;
+    public readonly WeaponSpec Weapon;
+    public readonly Color color;
 
-    public WeaponSpec Weapon => WeaponSpec.Of(weapon);
-
-    static ShipSpec S(HullType hull, string n, string l, int sp, int ac, int ha, int ar, WeaponType w, Color c)
-        => new ShipSpec { hull = hull, name = n, line = l, speed = sp, accel = ac, handling = ha, armor = ar, weapon = w, color = c };
+    ShipSpec(HullType hull, string name, string role, string tip, int sp, int ac, int ha, int ar, int energy, WeaponSpec weapon, Color c)
+    {
+        this.hull = hull;
+        this.name = name;
+        line = role;
+        this.tip = tip;
+        speed = sp;
+        accel = ac;
+        handling = ha;
+        armor = ar;
+        capacity = energy;
+        Weapon = weapon;
+        color = c;
+    }
 
     public static readonly ShipSpec[] All =
     {
-        //                      最高速 加速 旋回 装甲
-        S(HullType.NovaA, "NOVA-A",  "BALANCE", 100, 100, 100, 100, WeaponType.Rapid, new Color(0.97f, 0.13f, 0.09f)),
-        S(HullType.NovaB, "NOVA-B",  "BALANCE", 100, 100, 100, 100, WeaponType.Heavy, new Color(0.2f, 0.45f, 1f)),
-        S(HullType.BoltA, "BOLT-A",  "SPEED",   106,  94,  92,  90, WeaponType.Rapid, new Color(1f, 0.85f, 0.15f)),
-        S(HullType.BoltB, "BOLT-B",  "SPEED",   106,  94,  92,  90, WeaponType.Heavy, new Color(1f, 0.5f, 0.1f)),
-        S(HullType.WispA, "WISP-A",  "HANDLING", 96, 106, 116,  92, WeaponType.Rapid, new Color(0.3f, 1f, 0.45f)),
-        S(HullType.WispB, "WISP-B",  "HANDLING", 96, 106, 116,  92, WeaponType.Heavy, new Color(0.65f, 1f, 0.2f)),
-        S(HullType.TitanA, "TITAN-A", "HEAVY",    98,  92,  90, 125, WeaponType.Rapid, new Color(0.11f, 0.82f, 1f)),
-        S(HullType.TitanB, "TITAN-B", "HEAVY",    98,  92,  90, 125, WeaponType.Heavy, new Color(0.85f, 0.3f, 1f)),
+        new(HullType.NovaA, "NOVA-A", "BALANCED", "Steady handling for a first flight",
+            100, 100, 100, 100, 100, WeaponSpec.Rapid, new Color(.97f, .13f, .09f)),
+        new(HullType.NovaB, "NOVA-B", "PURSUIT", "Quick recovery after a hit",
+            99, 116, 96, 106, 91, WeaponSpec.Heavy, new Color(.2f, .45f, 1f)),
+        new(HullType.BoltA, "BOLT-A", "SPRINTER", "Fastest on straights, short boost",
+            106, 94, 92, 90, 84, WeaponSpec.Pulse, new Color(1f, .85f, .15f)),
+        new(HullType.BoltB, "BOLT-B", "PRECISION", "Long reach with narrow aim assist",
+            104, 99, 93, 88, 98, WeaponSpec.Focus, new Color(1f, .5f, .1f)),
+        new(HullType.WispA, "WISP-A", "AGILITY", "Tight turns and wide aim assist",
+            96, 106, 118, 92, 96, WeaponSpec.Wide, new Color(.3f, 1f, .45f)),
+        new(HullType.WispB, "WISP-B", "ENDURANCE", "Longest boost, low impact shots",
+            97, 96, 108, 87, 130, WeaponSpec.Echo, new Color(.65f, 1f, .2f)),
+        new(HullType.TitanA, "TITAN-A", "FORTRESS", "Least speed lost when hit",
+            98, 92, 90, 125, 112, WeaponSpec.Flux, new Color(.11f, .82f, 1f)),
+        new(HullType.TitanB, "TITAN-B", "POWER", "One hit per target, slow reload",
+            99, 89, 94, 114, 103, WeaponSpec.Surge, new Color(.85f, .3f, 1f)),
     };
 }

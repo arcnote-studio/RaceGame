@@ -1,5 +1,6 @@
 Shader "RaceGame/SlipTube"
 {
+    Properties { _Rail ("Rail",Vector) = (.055,.85,1.25,1) }
     SubShader
     {
         Tags { "RenderType"="Opaque" "RenderPipeline"="UniversalPipeline" }
@@ -10,6 +11,7 @@ Shader "RaceGame/SlipTube"
             #pragma vertex vert
             #pragma fragment frag
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+            half4 _Rail;
             struct Input { float4 p:POSITION; float2 uv:TEXCOORD0; };
             struct Varyings { float4 p:SV_POSITION; float2 uv:TEXCOORD0; float3 world:TEXCOORD1; };
             Varyings vert(Input i)
@@ -41,7 +43,7 @@ Shader "RaceGame/SlipTube"
                 float t = abs(frac(z+.5)-.5);
                 float r = abs(frac(u*8+.5)-.5);
                 col+=half3(.002,.19,.27)*(exp2(-33*t)+exp2(-28*r));
-                col+=half3(.055,.85,1.25)*(seam(z,.009)+seam(u*8,.004)*.8);
+                col+=_Rail.rgb*(seam(z,.009)+seam(u*8,.004)*.8);
                 col+=half3(1,.28,.028)*seam(u*8-.5,.022)*seam(z-.075,.028);
                 col+=half3(.012,.14,.24)*seam(z+u*4-_Time.y*.44,.006);
                 float dist = distance(i.world,_WorldSpaceCameraPos.xyz);

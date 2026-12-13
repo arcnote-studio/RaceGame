@@ -48,16 +48,62 @@ public class Track : MonoBehaviour
         new Vector3(80, 55, -560),
     };
 
-    public void Build()
+    // サンスパイアは左へ大きく上昇し、長い直線を下る。ポーラーアークは左右の切り返しと連続する筒。
+    static readonly Vector3[] Sunspire =
     {
-        var cp = new Vector3[ControlPoints.Length];
+        new(0,75,-310), new(0,94,130), new(-110,180,520), new(-470,270,830),
+        new(-980,290,910), new(-1390,202,740), new(-1550,148,385), new(-1390,80,15),
+        new(-1030,58,-125), new(-880,87,-435), new(-1035,190,-850), new(-1000,271,-1250),
+        new(-640,222,-1510), new(-230,131,-1420), new(-40,76,-1090), new(0,65,-710)
+    };
+    static readonly Vector3[] PolarArc =
+    {
+        new(0,94,-300), new(0,116,110), new(204,227,480), new(198,273,860),
+        new(-80,196,1190), new(-65,98,1560), new(318,50,1770), new(706,121,1620),
+        new(872,242,1260), new(1200,318,1080), new(1620,202,1200), new(1990,89,995),
+        new(2040,84,610), new(1790,169,305), new(1420,267,195), new(1180,179,-70),
+        new(1200,58,-510), new(949,70,-855), new(508,205,-960), new(141,180,-752)
+    };
+
+    public sealed class Course
+    {
+        public readonly string name, description;
+        public readonly Vector3[] path;
+        public readonly float[] stations;
+        public readonly Vector2[] tunnels;
+        public Course(string name, string description, Vector3[] path, float[] targets, params Vector2[] tunnels)
+        {
+            this.name = name;
+            this.description = description;
+            this.path = path;
+            stations = targets;
+            this.tunnels = tunnels;
+        }
+    }
+    public static readonly Course[] Courses =
+    {
+        new("SKYLINE", "Wide turns above the clouds", ControlPoints,
+            new[]{.033f,.218f,.356f,.637f,.919f}, new Vector2(576f,1344f), new Vector2(.42f,.52f), new Vector2(.76f,.84f)),
+        new("SUNSPIRE", "Steep climbs and long dives", Sunspire,
+            new[]{.045f,.244f,.452f,.678f,.922f}, new Vector2(.114f,.184f), new Vector2(.316f,.396f), new Vector2(.734f,.855f)),
+        new("POLAR ARC", "Switchbacks and four tubes", PolarArc,
+            new[]{.042f,.239f,.473f,.698f,.936f}, new Vector2(.093f,.177f), new Vector2(.315f,.405f),
+            new Vector2(.55f,.643f), new Vector2(.767f,.878f))
+    };
+    public int CourseId { get; private set; }
+    public Course Route => Courses[CourseId];
+
+    public void Build(int course = 0)
+    {
+        CourseId = course;
+        var path = Route.path;
+        var cp = new Vector3[path.Length];
         for (int i = 0; i < cp.Length; i++)
-            cp[i] = new Vector3(ControlPoints[i].x * HScale, ControlPoints[i].y, ControlPoints[i].z * HScale);
+            cp[i] = new Vector3(path[i].x * HScale, path[i].y, path[i].z * HScale);
         BuildSamples(cp);
         tubes.Clear();
-        tubes.Add(new Vector2(450f * HScale, 1050f * HScale));
-        tubes.Add(new Vector2(Length * 0.42f, Length * 0.52f));
-        tubes.Add(new Vector2(Length * 0.76f, Length * 0.84f));
+        foreach (var t in Route.tunnels)
+            tubes.Add(t.y > 1 ? t : t * Length); // 最初の筒だけ従来の開始位置・長さ（m）を保持
         BuildMeshes();
     }
 

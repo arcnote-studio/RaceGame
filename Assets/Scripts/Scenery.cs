@@ -6,7 +6,7 @@ public static class Scenery
 {
     public static void Build(Track track, Transform parent)
     {
-        var rnd=new System.Random(72);
+        var rnd=new System.Random(72 + 31 * track.CourseId);
         float Range(float a,float b) => Mathf.Lerp(a,b,(float)rnd.NextDouble());
         for(int j=0;j<24;j++)
         {
@@ -21,7 +21,9 @@ public static class Scenery
                 point.y=y;
                 cluster.rotation=Quaternion.Euler(-90,0,0);
                 cluster.origin=point;
-                Tower(cluster,Range(.67f,1.22f));
+                if (track.CourseId != 0 && j % 2 == 0 && track.DistanceToTrackXZ(point)>265)
+                    Observatory(cluster, track.CourseId, j);
+                else Tower(cluster,Range(.67f,1.22f));
                 for(int k=0;k<2;k++)
                 {
                     var q=point+new Vector3(Range(-120,120),0,Range(-100,100));
@@ -36,6 +38,23 @@ public static class Scenery
             }
             if(!cluster.Empty) cluster.Attach("Aerostat station",parent);
         }
+    }
+
+    static void Observatory(AeroMesh m,int route,int j)
+    {
+        m.Loft(Ivory,10,R(-640,10),R(-37,19),R(0,11),R(85,3),R(108,0));
+        m.Loft(Navy,10,R(-45,20),R(-38,23),R(-28,23),R(-16,16));
+        m.Loft(route==1 ? Gold : Aqua,10,R(-36,24),R(-33,24));
+        for(int i=0;i<3;i++)
+        {
+            float radius = 69-i*12;
+            var q=route==1 ? Quaternion.Euler(-82+i*5,j*40,0) : Quaternion.Euler(-24+i*26,20*j+i*25,0);
+            m.rotation=q;
+            m.Loft(Navy,40,R(-3,radius-4),R(-3,radius),R(3,radius),R(3,radius-4),R(-3,radius-4));
+            m.Loft(route==1 ? Gold : Aqua,40,R(-1,radius+.3f),R(1,radius+.3f));
+            if(route==1) m.origin+=Vector3.up*24;
+        }
+        m.rotation=Quaternion.Euler(-90,0,0);
     }
 
     static void Tower(AeroMesh m,float s)
