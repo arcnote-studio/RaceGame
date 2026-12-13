@@ -34,10 +34,13 @@ public class WeaponSpec
     public static WeaponSpec Of(WeaponType t) => t == WeaponType.Heavy ? Heavy : Rapid;
 }
 
+public enum HullType { NovaA, NovaB, BoltA, BoltB, WispA, WispB, TitanA, TitanB }
+
 // 機体の特性。基準機（NOVA）を100とした割合で決め、遊んで確かめながら調整する。
 // 4系統（バランス / スピード / 旋回 / 重装）× 武器の性格 A（連射）/ B（重い一撃）の8種。
 public class ShipSpec
 {
+    public HullType hull;
     public string name;
     public string line;        // 系統
     public int speed;          // 最高速
@@ -49,19 +52,19 @@ public class ShipSpec
 
     public WeaponSpec Weapon => WeaponSpec.Of(weapon);
 
-    static ShipSpec S(string n, string l, int sp, int ac, int ha, int ar, WeaponType w, Color c)
-        => new ShipSpec { name = n, line = l, speed = sp, accel = ac, handling = ha, armor = ar, weapon = w, color = c };
+    static ShipSpec S(HullType hull, string n, string l, int sp, int ac, int ha, int ar, WeaponType w, Color c)
+        => new ShipSpec { hull = hull, name = n, line = l, speed = sp, accel = ac, handling = ha, armor = ar, weapon = w, color = c };
 
     public static readonly ShipSpec[] All =
     {
         //                      最高速 加速 旋回 装甲
-        S("NOVA-A",  "BALANCE", 100, 100, 100, 100, WeaponType.Rapid, new Color(0.97f, 0.13f, 0.09f)),
-        S("NOVA-B",  "BALANCE", 100, 100, 100, 100, WeaponType.Heavy, new Color(0.2f, 0.45f, 1f)),
-        S("BOLT-A",  "SPEED",   106,  94,  92,  90, WeaponType.Rapid, new Color(1f, 0.85f, 0.15f)),
-        S("BOLT-B",  "SPEED",   106,  94,  92,  90, WeaponType.Heavy, new Color(1f, 0.5f, 0.1f)),
-        S("WISP-A",  "HANDLING", 96, 106, 116,  92, WeaponType.Rapid, new Color(0.3f, 1f, 0.45f)),
-        S("WISP-B",  "HANDLING", 96, 106, 116,  92, WeaponType.Heavy, new Color(0.65f, 1f, 0.2f)),
-        S("TITAN-A", "HEAVY",    98,  92,  90, 125, WeaponType.Rapid, new Color(0.11f, 0.82f, 1f)),
-        S("TITAN-B", "HEAVY",    98,  92,  90, 125, WeaponType.Heavy, new Color(0.85f, 0.3f, 1f)),
+        S(HullType.NovaA, "NOVA-A",  "BALANCE", 100, 100, 100, 100, WeaponType.Rapid, new Color(0.97f, 0.13f, 0.09f)),
+        S(HullType.NovaB, "NOVA-B",  "BALANCE", 100, 100, 100, 100, WeaponType.Heavy, new Color(0.2f, 0.45f, 1f)),
+        S(HullType.BoltA, "BOLT-A",  "SPEED",   106,  94,  92,  90, WeaponType.Rapid, new Color(1f, 0.85f, 0.15f)),
+        S(HullType.BoltB, "BOLT-B",  "SPEED",   106,  94,  92,  90, WeaponType.Heavy, new Color(1f, 0.5f, 0.1f)),
+        S(HullType.WispA, "WISP-A",  "HANDLING", 96, 106, 116,  92, WeaponType.Rapid, new Color(0.3f, 1f, 0.45f)),
+        S(HullType.WispB, "WISP-B",  "HANDLING", 96, 106, 116,  92, WeaponType.Heavy, new Color(0.65f, 1f, 0.2f)),
+        S(HullType.TitanA, "TITAN-A", "HEAVY",    98,  92,  90, 125, WeaponType.Rapid, new Color(0.11f, 0.82f, 1f)),
+        S(HullType.TitanB, "TITAN-B", "HEAVY",    98,  92,  90, 125, WeaponType.Heavy, new Color(0.85f, 0.3f, 1f)),
     };
 }

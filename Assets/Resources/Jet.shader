@@ -1,12 +1,17 @@
 Shader "RaceGame/Jet"
 {
-    Properties { _Tint ("Exhaust",Color) = (0.1,0.8,1,1) }
+    Properties
+    {
+        _Tint ("Exhaust",Color) = (0.1,0.8,1,1)
+        _Length ("Length",Float) = 1
+        _Reverse ("Reverse",Float) = 0
+    }
     SubShader
     {
         Tags { "Queue"="Transparent" "RenderType"="Transparent" }
         Pass
         {
-            Blend One One
+            Blend One OneMinusSrcAlpha
             ZWrite Off
             Cull Off
             HLSLPROGRAM
@@ -15,18 +20,30 @@ Shader "RaceGame/Jet"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             CBUFFER_START(UnityPerMaterial)
                 half4 _Tint;
+                float _Length, _Reverse;
             CBUFFER_END
-            struct V { float4 p:SV_POSITION; float2 uv:TEXCOORD0; };
-            V vert(float4 v:POSITION, float2 uv:TEXCOORD0)
+            struct V { float4 p:SV_POSITION; float2 uv:TEXCOORD0; half reverse:TEXCOORD1; };
+            V vert(float4 v:POSITION, float2 uv:TEXCOORD0, float3 flow:TEXCOORD1)
             {
-                V o; o.p=TransformObjectToHClip(v.xyz); o.uv=uv; return o;
+                V o;
+                o.reverse = step(0,flow.z);
+                float length = lerp(_Length,_Reverse,o.reverse);
+                float pulse = 1 + .04 * sin(_Time.y*43 + v.x);
+                v.xyz += flow * uv.y * length * pulse;
+                o.p = TransformObjectToHClip(v.xyz);
+                o.uv = uv;
+                return o;
             }
             half4 frag(V i):SV_Target
             {
-                float x=abs(i.uv.x*2-1), y=i.uv.y;
+                float x=abs(i.uv.x*2-1), y=saturate(i.uv.y);
                 float core = saturate(1-x*6-y*1.35);
                 half3 col=_Tint.rgb*(pow(saturate(1-x),3)*1.15+core*2);
-                return half4((col+core*core)*pow(saturate(1-y),1.3),1);
+                half3 glow=(col+core*core)*pow(1-y,1.3);
+                // 逆噴射は明るい雲の上でも赤い縁を残し、中心だけ白く発光させる。
+                float a = (1-smoothstep(.15,1,x)) * (1-smoothstep(.55,1,y)) * _Reverse;
+                half3 jet = lerp(half3(1,.012,.064),half3(1,.85,.72),saturate(1.5-4*x-y));
+                return lerp(half4(glow,0),half4(jet*a,a),i.reverse);
             }
             ENDHLSL
         }

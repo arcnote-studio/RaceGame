@@ -9,28 +9,57 @@ public class ChaseCamera : MonoBehaviour
     bool riding;
     float courseFar;
     FlightGuide guide;
+    Mesh previewHull;
+    float previewAspect;
+    Vector3 previewEye;
+    Quaternion previewView;
+    readonly System.Collections.Generic.List<Vector3> vertices = new System.Collections.Generic.List<Vector3>();
 
     void Awake() { cam=GetComponent<Camera>(); courseFar=cam.farClipPlane; }
+
+    // 各頂点を左右・上下の表示範囲内に収める最短のカメラ距離と横ずれを求める。
+    // 機種と画面比率が同じ間は固定し、展示中のゆっくりした旋回ではズームさせない。
+    void Preview(Mesh hull, Vector3 center, Quaternion attitude, float angle)
+    {
+        cam.fieldOfView = 42;
+        if (hull != previewHull || cam.aspect != previewAspect)
+        {
+            previewHull = hull;
+            previewAspect = cam.aspect;
+            float v = Mathf.Tan(cam.fieldOfView * .5f * Mathf.Deg2Rad), h = v * cam.aspect;
+            previewView = Quaternion.Euler(27,38,0) *
+                Quaternion.Euler(0, Mathf.Atan(.512f * h) * Mathf.Rad2Deg, 0);
+            Quaternion local = Quaternion.Inverse(previewView);
+            // 画面の横 5.5～45%、縦 23～68% を使用。翼端と説明文の間に余白を置く。
+            float left = -.89f*h, right = -.10f*h, bottom = -.36f*v, top = .54f*v;
+            float l = float.PositiveInfinity, r = float.NegativeInfinity, b = l, t = r;
+            hull.GetVertices(vertices);
+            foreach (Vector3 vertex in vertices)
+            {
+                Vector3 p = local * vertex;
+                l = Mathf.Min(l,p.x-left*p.z);
+                r = Mathf.Max(r,p.x-right*p.z);
+                b = Mathf.Min(b,p.y-bottom*p.z);
+                t = Mathf.Max(t,p.y-top*p.z);
+            }
+            float d = Mathf.Max((r-l)/(right-left),(t-b)/(top-bottom));
+            previewEye = new Vector3((r+l-(right+left)*d)*.5f,(t+b-(top+bottom)*d)*.5f,-d);
+        }
+        var view = attitude * Quaternion.Euler(0,angle,0) * previewView;
+        cam.farClipPlane = -previewEye.z + 4.5f;
+        cam.transform.SetPositionAndRotation(center+view*previewEye,view);
+    }
 
     void LateUpdate()
     {
         float dt=Time.deltaTime;
         var track=ship.track;
-        track.Frame(ship.Progress,out var p,out var f,out var r,out var u);
+        track.Frame(ship.Progress,out _,out var f,out var r,out var u);
         var center=ship.transform.position;
 
         if(game.phase==GameBootstrap.Phase.Select)
         {
-            // 機体選択時にも実際の機体を表示する。右側に操作領域を確保。
-            float arc=.67f+.11f*Mathf.Sin(Time.time*.42f);
-            Vector3 ahead=(f*Mathf.Cos(arc)+r*Mathf.Sin(arc)).normalized;
-            float scale=Mathf.Clamp(1.78f/cam.aspect,1,1.8f);
-            Vector3 eye=center+(-ahead*9.94f+u*4.15f)*scale;
-            // 機体選択中は他機とスタートゲートを映さない。
-            cam.farClipPlane=11f*scale+4;
-            var rotation=Quaternion.LookRotation(center-eye,u);
-            cam.fieldOfView=42;
-            cam.transform.SetPositionAndRotation(eye,rotation*Quaternion.Euler(1,Mathf.Atan(cam.aspect*.184f)*Mathf.Rad2Deg,0));
+            Preview(RaceArt.Fleet[ship.spec.hull].body,center,Quaternion.LookRotation(f,u),5.5f*Mathf.Sin(Time.time*.42f));
             return;
         }
 
@@ -45,16 +74,19 @@ public class ChaseCamera : MonoBehaviour
         float sn=Mathf.Clamp01(ship.Speed/ship.maxSpeed);
         Vector3 up=ship.ShipUp;
         Vector3 dir=ship.DirFromAngles(ship.Progress,camYaw*(riding?.28f:.66f),camPitch*.64f);
-        Vector3 pos=center-dir*(7.45f+.1f*sn+boostAmt*.78f)+up*(2.78f+.34f*boostAmt);
+        // 4:3 に近いほど機体と左右の操作ボタンの間が狭くなる。照準を保ちつつ後ろへ引く。
+        float narrow=Mathf.InverseLerp(16f/9,4f/3,cam.aspect);
+        float distance=8.24f+.1f*sn+boostAmt*.78f+3.05f*narrow;
+        Vector3 pos=center-dir*distance+up*(2.78f+.34f*boostAmt+.59f*narrow);
         Vector3 look=center+dir*32+up*.10f;
 
         float shake=boostAmt*.04f+ship.Impact*.36f;
         pos+=r*(Mathf.PerlinNoise(Time.time*30,.3f)-.5f)*shake+up*(Mathf.PerlinNoise(.7f,Time.time*30)-.5f)*shake;
 
         // 筒の出口で機体が天井にいても、カメラの位置は最後の断面に収める。
-        if(track.InTube(ship.Progress,11))
+        if(track.InTube(ship.Progress,distance+2f))
         {
-            track.Frame(ship.Progress-7f,out var b,out var forward,out _,out _);
+            track.Frame(ship.Progress-Vector3.Dot(center-pos,f),out var b,out var forward,out _,out _);
             var span=pos-b;
             var along=Vector3.Project(span,forward);
             pos=b+along+Vector3.ClampMagnitude(span-along,Track.TubeR-.56f);

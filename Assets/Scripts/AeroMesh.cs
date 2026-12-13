@@ -6,8 +6,8 @@ using UnityEngine.Rendering;
 public static class RaceArt
 {
     public static Material Shell, Tube, Plume;
-    public static Texture2D Icons, Signals;
-    public static Mesh Body, Exhaust;
+    public static Texture2D Icons, Signals, ReverseThrust;
+    public static readonly Dictionary<HullType, Airframe.Design> Fleet = new Dictionary<HullType, Airframe.Design>();
     static readonly List<Object> generated = new List<Object>();
 
     public static T Own<T>(T resource) where T : Object
@@ -21,6 +21,7 @@ public static class RaceArt
         var env = Resources.Load<Texture2D>("CloudSea");
         Icons = Resources.Load<Texture2D>("PilotAtlas");
         Signals = Resources.Load<Texture2D>("FlightSignals");
+        ReverseThrust = Resources.Load<Texture2D>("ReverseThrust");
         var sky = Own(new Material(Resources.Load<Shader>("Stratosphere")));
         sky.mainTexture = env;
         RenderSettings.skybox = sky;
@@ -29,16 +30,15 @@ public static class RaceArt
         Tube = Own(new Material(Resources.Load<Shader>("SlipTube")));
         Plume = Own(new Material(Resources.Load<Shader>("Jet")));
         // Destroy はフレーム末まで遅れる。リトライ時に前のシーンのメッシュを再利用しない。
-        Body = Airframe.BuildBody();
-        Exhaust = Airframe.BuildExhaust();
+        foreach (var spec in ShipSpec.All) Fleet.Add(spec.hull, HullBuilder.Build(spec.hull));
     }
 
     public static void Release()
     {
         foreach (var item in generated) if (item != null) Object.Destroy(item);
         generated.Clear();
-        Icons = Signals = null;
-        Body = Exhaust = null;
+        Icons = Signals = ReverseThrust = null;
+        Fleet.Clear();
         Shell = Tube = Plume = null;
     }
 }

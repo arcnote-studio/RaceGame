@@ -36,6 +36,7 @@ public class RaceHUD : MonoBehaviour
     Rect BoostLabelRect => new Rect(BoostCenter.x-Unit*.14f, Screen.height-BoostCenter.y-Unit*.137f, Unit*.28f, Unit*.045f);
     Vector2 BrakeCenter => new Vector2(Screen.width - Unit * 0.38f, Unit * 0.159f);
     float BrakeR => Unit * 0.082f;
+    Rect BrakeLabelRect => new Rect(BrakeCenter.x-Unit*.084f,Screen.height-Unit*.072f,Unit*.168f,Unit*.046f);
     float StickRange => Unit * 0.15f;
     const float StickDead = 0.15f;
 
@@ -248,6 +249,7 @@ public class RaceHUD : MonoBehaviour
         float db = (p - BoostCenter).magnitude / BoostR;
         if (!holding && BoostLabelRect.Contains(new Vector2(p.x, Screen.height-p.y))) db = 0;
         float dk = (p - BrakeCenter).magnitude / BrakeR;
+        if (!holding && BrakeLabelRect.Contains(new Vector2(p.x, Screen.height-p.y))) dk = 0;
         float nearest = Mathf.Min(df, Mathf.Min(db, dk));
         if (!holding || nearest < .86f)
         {
@@ -287,7 +289,7 @@ public class RaceHUD : MonoBehaviour
 
     // アイコンは生成原画をアトラスのまま読み、ラベルは共通のフォントで別に重ねる。
     static readonly Rect[] cells = {
-        new Rect(48,41,378,378), new Rect(32,47,570,570), new Rect(827,42,378,378),
+        new Rect(48,41,378,378), new Rect(32,47,570,570), new Rect(0,0,1254,1254),
         new Rect(47,435,378,378),new Rect(513,514,226,226),new Rect(824,431,382,382),
         new Rect(697,81,486,486),new Rect(472,867,308,308)
     };
@@ -300,7 +302,8 @@ public class RaceHUD : MonoBehaviour
     void Icon(int index,Vector2 at,float width,float alpha=1,float angle=0)
     {
         Rect uv=cells[index];
-        var texture = index == 1 || index == 6 ? RaceArt.Signals : RaceArt.Icons;
+        var texture = index == 2 ? RaceArt.ReverseThrust :
+            index == 1 || index == 6 ? RaceArt.Signals : RaceArt.Icons;
         var old=GUI.color;
         var before=GUI.matrix;
         if(angle!=0) GUIUtility.RotateAroundPivot(angle,at);
@@ -584,6 +587,7 @@ public class RaceHUD : MonoBehaviour
             string boostLabel = counting ? "HOLD BOOST" : !ship.BoostReady ? "CHARGE  " + ChargeTime(ship) : "BOOST";
             Label(BoostLabelRect,boostLabel,.03f,middle,!ship.BoostReady || ship.Boosting ? Lemon : Color.white,true);
             Pad(2,BrakeCenter,BrakeR,ShipInput.Brake,true);
+            Label(BrakeLabelRect,"BRAKE",.029f,middle,ShipInput.Brake ? Lemon : Color.white,true);
         }
         else if(game.countdown>-6f)
             Label(new Rect(0,h*.815f,w,u*.066f),"WASD  FLY       J  FIRE       SPACE  BOOST       SHIFT  BRAKE",.034f,middle,Color.white,true);
@@ -597,9 +601,11 @@ public class RaceHUD : MonoBehaviour
             float seconds=Mathf.Ceil(gun.RecoverySeconds*10)*.1f;
             Label(status,"COOL  "+seconds.ToString("0.0")+"s",.031f,middle,new Color(1,.88f,.62f));
         }
-        Meter(w*.5f-u*.314f,ship.Energy/ship.maxEnergy,ship.BoostReady?"BOOST":ChargeTime(ship),
+        // 横幅の狭いタブレットでも BRAKE の文字とゲージが重ならない位置に寄せる。
+        float gaugeCenter = touch ? Mathf.Min(w*.5f, BrakeLabelRect.xMin-u*.325f) : w*.5f;
+        Meter(gaugeCenter-u*.314f,ship.Energy/ship.maxEnergy,ship.BoostReady?"BOOST":ChargeTime(ship),
             !ship.BoostReady || ship.Boosting ? Lemon : Frost);
-        Meter(w*.5f+u*.012f,gun.GunEnergy/MainCannon.MaxGunEnergy,gun.Overheated?"HOT":"GUN",gun.Overheated?new Color(1,.37f,.19f):Lemon);
+        Meter(gaugeCenter+u*.012f,gun.GunEnergy/MainCannon.MaxGunEnergy,gun.Overheated?"HOT":"GUN",gun.Overheated?new Color(1,.37f,.19f):Lemon);
     }
     static string ChargeTime(HoverShip ship) => (Mathf.Ceil(ship.BoostRecoverySeconds*10)*.1f).ToString("0.0")+"s";
 

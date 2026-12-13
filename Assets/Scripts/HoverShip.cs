@@ -109,7 +109,7 @@ public class HoverShip : MonoBehaviour
         turnRate = BaseTurn * ha;
         pitchRate = BasePitch * ha;
         Armor = s.armor / 100f;
-        model.Paint(s.color);
+        model.Select(s);
     }
 
     // 弾が当たった: 少し失速する（装甲が厚いほど少ない）
@@ -386,6 +386,6 @@ public class HoverShip : MonoBehaviour
         ShipUp = shipUp;
         transform.rotation = Quaternion.LookRotation(bodyDir, shipUp) * Quaternion.Euler(OnWall ? 0 : -pitchVisual * 6f, 0f, roll);
 
-        model.Drive(Speed/maxSpeed, Boosting);
+        model.Drive(Speed/maxSpeed, Boosting, Braking || Drifting);
     }
 }
