@@ -133,6 +133,18 @@ def boost(gate):
     write("Gate" if gate else "Ignition", rush + .52*thrust + .54*rotor, .81)
 
 
+def lock_on():
+    """Two crisp, rising notes. The gap and short release separate them from the gun."""
+    t = clock(.168)
+    def pip(hz, length):
+        p = TAU * (hz*t + .42*(1 - np.exp(-300*t)))
+        tone = .74*np.sin(p) + .16*np.sin(2*p) + .065*np.sin(3*p)
+        gate = (1-np.exp(-t/.0016))*np.exp(-(t/length)**4)
+        return gate*(tone + .031*band(t,972,950,3200)*np.exp(-t/.007))
+    pair = .89*pip(1480,.039) + later(pip(1975,.048),.067)
+    write("LockOn", pair+.12*later(pair,.015), .76)
+
+
 def cues():
     t = clock(.563)
     vent = band(t,714,1400,6860)*env(t,.003,.137)
@@ -153,4 +165,5 @@ if __name__ == "__main__":
         shot(voice, 2744+20*i)
     boost(False)
     boost(True)
+    lock_on()
     cues()

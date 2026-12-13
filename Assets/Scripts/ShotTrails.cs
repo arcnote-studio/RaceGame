@@ -1,0 +1,166 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+// 全機の煙、光点、照射をカメラ更新後に1つのメッシュへ。レース中に粒ごとのGameObjectは作らない。
+[DefaultExecutionOrder(130)]
+public sealed class ShotTrails : MonoBehaviour
+{
+    GameBootstrap game;
+    Transform view;
+    Mesh mesh;
+    MeshRenderer display;
+    readonly List<Vector3> points=new(4608);
+    readonly List<Color32> colors=new(4608);
+    readonly List<Vector3> coords=new(4608);
+    readonly List<int> indices=new(6912);
+
+    public void Init(GameBootstrap owner,Camera cam)
+    {
+        game=owner;
+        view=cam.transform;
+        mesh=RaceArt.Own(new Mesh { name="Flight trails" });
+        mesh.MarkDynamic();
+        var mat=RaceArt.Own(new Material(Resources.Load<Shader>("FlightTrail")));
+        display=AeroMesh.Put(transform,mesh,mat);
+        display.enabled=false;
+    }
+
+    void LateUpdate()
+    {
+        if (game==null || game.Paused) return;
+        if (game.phase==GameBootstrap.Phase.Race)
+            foreach (var r in game.racers) r.gun.DrawTrails(this);
+        display.enabled=points.Count>0;
+        if (!display.enabled) return;
+        mesh.Clear();
+        mesh.SetVertices(points);
+        mesh.SetColors(colors);
+        mesh.SetUVs(0,coords);
+        mesh.SetTriangles(indices,0);
+        points.Clear(); coords.Clear(); colors.Clear(); indices.Clear();
+    }
+
+    float Depth(Vector3 p) => Vector3.Dot(p-view.position,view.forward);
+
+    // 両端を共有して曲がり角に穴が開かない帯を作る。
+    void Pair(Vector3 p,Vector3 edge,Color color,float v,int mode,bool join)
+    {
+        int i=points.Count;
+        points.Add(p-edge); points.Add(p+edge);
+        colors.Add(color); colors.Add(color);
+        coords.Add(new Vector3(-1,v,mode)); coords.Add(new Vector3(1,v,mode));
+        if (!join) return;
+        indices.Add(i-2); indices.Add(i-1); indices.Add(i+1);
+        indices.Add(i-2); indices.Add(i+1); indices.Add(i);
+    }
+
+    void Glow(Vector3 p,float radius,Color color)
+    {
+        Vector3 x=view.right*radius,y=view.up*radius;
+        Pair(p-y,x,color,-1,2,false);
+        Pair(p+y,x,color,1,2,true);
+    }
+
+    void Line(Vector3 a,Vector3 b,float width,float widthEnd,Color c,float tail)
+    {
+        Vector3 edge=Vector3.Cross(a-view.position,b-a).normalized;
+        var start=c;
+        start.a*=tail;
+        Pair(a,edge*width,start,0,0,false);
+        Pair(b,edge*widthEnd,c,1,0,true);
+    }
+
+    public void Pulse(Vector3 point,Vector3 velocity,bool heavy,bool player)
+    {
+        float z=Depth(point);
+        if (z<2 || z>1000) return;
+        var ink=heavy?new Color(1,.195f,.02f):new Color(.04f,1,.53f);
+        ink.a=player?1:.57f;
+        float radius=Mathf.Clamp(.072f+z*.0075f,.15f,2.7f)*(heavy?1.7f:.82f);
+        var tail=point-velocity.normalized*Mathf.Min(z*.31f,heavy?27:18);
+        Line(tail,point,radius*.26f,radius*.83f,ink,.10f);
+        Glow(point,radius*1.48f,ink);
+    }
+
+    public void Charge(Vector3 start,float fraction)
+    {
+        if (Depth(start)>1) Glow(start,.38f+fraction*1.06f,new Color(1,.27f,.045f,.92f));
+    }
+
+    public void Light(Vector3 start,Vector3 end,bool beam,float fade,bool player)
+    {
+        float distance=Depth(end);
+        if (distance<.4f && Depth(start)<.4f) return;
+        Color ink=beam?new Color(.025f,1,.68f):new Color(.64f,.14f,1);
+        ink.a=(player?.96f:.68f)*fade;
+        float width=(beam?.36f:.38f)*(player?1:.7f);
+        float far=width+Mathf.Clamp(distance*.006f,0,2.8f);
+        Line(start,end,width,far,ink,1);
+        if (!beam)
+        {
+            var side=Vector3.Cross(view.up,end-start).normalized*.53f;
+            var fringe=new Color(.19f,.86f,1,.67f*fade);
+            Line(start+side,end+side*3,width*.35f,far*.32f,fringe,.28f);
+            Line(start-side,end-side*3,width*.35f,far*.32f,fringe,.28f);
+        }
+        if (Depth(start)>.75f) Glow(start,width*3,ink);
+        if (beam && distance>1) Glow(end,Mathf.Min(7,.65f+distance*.023f),ink);
+    }
+
+    public void Trail(Vector3[] path,int offset,int count,Vector3 tip,float age,float step,
+        float life,bool flying,bool player,bool longRange,int strand)
+    {
+        bool join=false;
+        Vector3 priorEdge=Vector3.zero;
+        int first=Mathf.Max(0,Mathf.FloorToInt((age-life)/step));
+        int n=flying?count+1:count;
+        float strength=player?1:.57f;
+        for (int i=first;i<n;i++)
+        {
+            var p=i==count?tip:path[offset+i];
+            float d=Depth(p);
+            if (d<1.6f || d>1100) { join=false; continue; }
+            float f=i==count?0:Mathf.Clamp01((age-step*i)/life);
+            var prev=i>0?path[offset+i-1]:p;
+            var after=i+1<count?path[offset+i+1]:tip;
+            Vector3 edge=Vector3.Cross(p-view.position,after-prev).normalized;
+            if (edge.sqrMagnitude<.5f) edge=join?priorEdge:view.right;
+            if (join && Vector3.Dot(edge,priorEdge)<0) edge=-edge;
+            priorEdge=edge;
+            float size=Mathf.Clamp(d*.0135f+.016f,.085f,3.05f);
+            float along=(i==count?age/step:i)+strand*11;
+            float width=size*(.57f+f*1.62f)*(.98f+.17f*Mathf.Sin(along*1.05f));
+            float alpha=(1-f*f)*strength*Mathf.Clamp01((d-1.6f)*.33f);
+            var smoke=new Color(.97f,.99f,1,alpha*.82f);
+            Pair(p,edge*width,smoke,along,1,join);
+            join=true;
+        }
+        // 薄くなる煙の輪郭を小さな渦で崩す。古い節ほど膨張しながら流れる。
+        Vector3 right=view.right, up=view.up;
+        for (int i=first+(first%2);i<count;i+=2)
+        {
+            var p=path[offset+i];
+            float z0=Depth(p);
+            if (z0<3 || z0>700) continue;
+            float f=Mathf.Clamp01((age-i*step)/life);
+            float seed=i*2.39f+strand*4.86f;
+            float size=Mathf.Clamp(z0*.016f+.015f,.09f,3.5f);
+            float puff=size*(.43f+f*1.75f)*(.92f+.29f*Mathf.Sin(seed));
+            float a=strength*Mathf.Clamp01(f*7)*(1-f*f)*.59f;
+            if (a<.015f) continue;
+            p+=(right*Mathf.Sin(seed+f*3)+up*Mathf.Cos(seed*.8f+f))*size*f*1.2f;
+            Vector3 e=right*puff;
+            var fog=new Color(.98f,.985f,1,a);
+            Pair(p-up*puff,e,fog,-1,3,false);
+            Pair(p+up*puff,e,fog,1,3,true);
+        }
+        float z=Depth(tip);
+        if (!flying || count==0 || z<2 || z>1100) return;
+        float radius=Mathf.Clamp(z*.018f,.21f,5.2f);
+        var color=longRange?new Color(1,.18f,.016f,strength):new Color(.01f,.65f,1,strength);
+        var tail=path[offset+Mathf.Max(0,count-5)];
+        Line(tail,tip,radius*.28f,radius*.82f,color,.08f);
+        Glow(tip,radius*1.95f,color);
+        Line(tip-view.right*radius*1.45f,tip+view.right*radius*1.45f,radius*.10f,radius*.10f,color,.55f);
+    }
+}

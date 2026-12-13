@@ -183,7 +183,7 @@ public class SoundFx : MonoBehaviour
         driftBoostClip = MakeWhoosh(0.35f, 0.6f);
         gunSrc = gameObject.AddComponent<AudioSource>();
         gunSrc.playOnAwake = false;
-        shots = System.Array.ConvertAll(ShipSpec.All, spec => Read("Shot" + spec.Weapon.name));
+        shots = System.Array.ConvertAll(ShipSpec.All, spec => Read("Shot" + spec.Weapon.sound));
         targetHitClip = Read("Tag");
         explodeClip = MakeExplosion();
         overheatClip = Read("Vent");
@@ -193,12 +193,20 @@ public class SoundFx : MonoBehaviour
         contact = gameObject.AddComponent<AudioSource>();
         contact.playOnAwake = false;
         contact.volume = FxGain;
+        lockClip = Read("LockOn");
+        game.cannon.RivalLocked += PlayLock;
         game.cannon.Confirmed += PlayImpact;
     }
 
-    AudioClip shipHitClip, cpClip;
+    AudioClip shipHitClip, cpClip, lockClip;
     int lastTaken, lastCp, lastRepairs, lastLosses, lastRestarts;
     bool finishPlayed;
+
+    void PlayLock()
+    {
+        if (Blocked || game.Paused || game.ChangingScene || game.phase != GameBootstrap.Phase.Race || FxGain<=0) return;
+        contact.PlayOneShot(lockClip, .64f);
+    }
 
     // 命中した瞬間だけ発射音の後ろ側を抑える。ボイスや設定した音量には干渉しない。
     void PlayImpact(HitCue hit)

@@ -66,9 +66,14 @@ public sealed class RaceBursts : MonoBehaviour
         float distance=Vector3.Dot(center-view.position,view.forward);
         if (distance<4) return;
         float size=Mathf.Clamp(distance*.008f,.52f,3.1f)*(hit.destroyed?1.95f:1);
-        Color color=hit.destroyed?Gold:hit.OnShip?Ice:Mint;
+        var weapon=game.cannon.weapon;
+        bool blast=weapon==WeaponSpec.Heavy || weapon.Missile;
+        Color color=hit.destroyed?Gold:
+            weapon==WeaponSpec.Beam?Mint:weapon==WeaponSpec.Rail?new Color(.67f,.18f,1):
+            weapon==WeaponSpec.Spread?new Color(.34f,1,.66f):blast?Gold:hit.OnShip?Ice:Mint;
         float alpha=1-t*t;
-        int count=hit.destroyed?20:9;
+        int count=hit.destroyed?20:blast?14:weapon==WeaponSpec.Spread?5:9;
+        if (weapon==WeaponSpec.Heavy) size*=1.45f;
         for(int i=0;i<count;i++)
         {
             float angle=i*2.39996f;
@@ -77,7 +82,7 @@ public sealed class RaceBursts : MonoBehaviour
             Vector3 tip=center+dir*reach*(1.9f+7*t*(2-t));
             Ray(tip-dir*(reach*(2.6f-1.65f*t)),tip,.34f*size*alpha,color,alpha);
         }
-        if (!hit.destroyed) return;
+        if (!hit.destroyed && !blast) return;
         float radius=size*(2+5.7f*t);
         var a=center+view.right*radius;
         for (int i=1;i<=36;i++)

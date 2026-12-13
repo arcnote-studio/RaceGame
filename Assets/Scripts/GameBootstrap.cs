@@ -130,6 +130,7 @@ public class GameBootstrap : MonoBehaviour
         Sound = gameObject.AddComponent<SoundFx>();
         Sound.Init(this);
         gameObject.AddComponent<RaceBursts>().Init(this,cam);
+        gameObject.AddComponent<ShotTrails>().Init(this,cam);
         if (Plan != null) StartRace();
     }
 

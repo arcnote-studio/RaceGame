@@ -335,7 +335,7 @@ public partial class RaceHUD
             Fill(new Rect(r.x,r.y,r.width*.034f,r.height),entry.color);
             if(sel) Fill(new Rect(r.x,r.yMax-Unit*.006f,r.width,Unit*.006f),Frost);
             Text(new Rect(r.x+r.width*.105f,r.y+r.height*.06f,r.width*.88f,r.height*.47f),entry.name,.043f,Color.white,true);
-            Text(new Rect(r.x+r.width*.105f,r.y+r.height*.53f,r.width*.88f,r.height*.35f),entry.line,.028f,Frost);
+            Text(new Rect(r.x+r.width*.105f,r.y+r.height*.53f,r.width*.88f,r.height*.35f),entry.Weapon.name,.028f,Frost);
         }
         string title = setup==Page.Single ? Track.Courses[course].name :
             setup==Page.Sets ? "SET "+(set==0?"A":"B")+"  /  "+RacePlan.Sets[set].Length+" RACES" :
@@ -344,17 +344,22 @@ public partial class RaceHUD
 
         if (details) Fill(Box(0,0,.487f,1),Panel);
         Text(Box(.037f,.029f,.411f,.101f),s.name,.085f,Color.white,true);
-        Text(Box(.041f,.137f,.414f,.054f),s.tip,.034f,Color.white,true);
+        Text(Box(.041f,.137f,.414f,.054f),gun.description,.034f,Color.white,true);
         if (details)
         {
             Row(0,"TOP SPEED",Mathf.RoundToInt(ship.maxSpeed*3.6f)+" km/h");
             Row(1,"BOOST SPEED",Mathf.RoundToInt(ship.boostMaxSpeed*3.6f)+" km/h");
             Row(2,"FULL BOOST",(ship.maxEnergy/ship.boostDrain).ToString("0.00")+" s");
-            Row(3,gun.name+"   /   POWER",gun.damage.ToString("0.0#")+" per hit");
-            Row(4,"HITS PER TARGET",Mathf.CeilToInt(TargetField.MaxHp/gun.damage).ToString());
+            string power=gun==WeaponSpec.Spread ? "5 x "+(gun.damage/gun.Pellets).ToString("0.##") :
+                gun.damage.ToString("0.0#")+(gun==WeaponSpec.Beam?" full":" / shot");
+            Row(3,gun.name+" POWER",power);
+            if (gun==WeaponSpec.Heavy) Row(4,"FIRE DELAY",WeaponSpec.Delay.ToString("0.00")+" s");
+            else if (gun==WeaponSpec.Beam) Row(4,"BEAM", "60% + 40% / 0.3 s");
+            else if (gun==WeaponSpec.Spread) Row(4,"HITS / TARGET","5 pellets");
+            else Row(4,"SHOTS / TARGET",Mathf.CeilToInt(TargetField.MaxHp/gun.damage).ToString());
             Row(5,"FIRE RATE",(1f/gun.interval).ToString("0.0")+" / s");
             Row(6,"GUN ENERGY",gun.energy.ToString("0.#")+" per shot");
-            Row(7,"AIM ASSIST",gun.assistCone+" deg  /  "+gun.assistRange+" m");
+            Row(7,gun.Missile?"LOCK":"AIM ASSIST",gun.assistCone+" deg  /  "+gun.assistRange+" m");
         }
         Text(Box(.04f,.695f,.255f,.09f),details?"NOVA-A  =  100":s.line+"   /   "+gun.name,.031f,details?Frost:Color.white,true);
         Button(DetailsRect,details?"VIEW SHIP":"DETAILS",true,.029f);
@@ -395,7 +400,7 @@ public partial class RaceHUD
         "Steer along the wall. The camera levels out at the exit.",
         "Tap on GO for a shield. Empty boost locks until full.\nGold gates give free speed, even during cooldown.",
         "Slow down and steer hard to drift through a turn.",
-        "Hold to fire. Green gates repair your hull. Zero costs 4 s.",
+        "Hold to fire. LANCE and SWARM track a locked rival.\nGreen gates repair your hull. Zero costs 4 s.",
         "Lead at checkpoints, hit targets and finish early."
     };
 

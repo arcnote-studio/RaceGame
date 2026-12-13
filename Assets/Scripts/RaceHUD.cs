@@ -612,14 +612,35 @@ public partial class RaceHUD : MonoBehaviour
                 if(sp.z>0) Icon(7,aim,u*(.069f+.021f*gun.ShotFlash),1);
                 DrawRoute(cam,ship,aim,w,h);
             }
-            if(gun.HasLock && game.Signal<0)
+            if(gun.HasLock && (game.Signal<0 || (game.Signal==0 && gun.weapon.Missile)))
             {
                 var tp=cam.WorldToScreenPoint(gun.LockPos);
                 if(tp.z>0)
                 {
                     float size=Mathf.Clamp(u*8.7f/tp.z,u*.048f,u*.144f);
+                    if (gun.weapon.Missile)
+                    {
+                        float latch=1-Mathf.SmoothStep(0,1,gun.LockAge/.16f);
+                        size=Mathf.Max(size,u*.077f)+u*.048f*latch;
+                    }
                     var rect=new Rect(tp.x-size*.5f,h-tp.y-size*.5f,size,size);
                     var col=gun.LockShip!=null?new Color(1,.25f,.17f,.95f):Lemon;
+                    if (gun.weapon.Missile)
+                    {
+                        float y=rect.y-u*.045f;
+                        if (y<h*.17f || game.Signal==0) y=rect.yMax+u*.008f;
+                        float wide=Mathf.Max(u*.216f,66f);
+                        var tag=new Rect(Mathf.Clamp(tp.x-wide*.5f,0,w-wide),y,wide,u*.037f);
+                        var ink=gun.LockShip!=null?new Color(1,.34f,.21f):Lemon;
+                        if (y<h*.67f)
+                        {
+                            Fill(tag,new Color(.032f,.056f,.115f,.86f));
+                            Fill(new Rect(tag.x,tag.y,u*.005f,tag.height),ink);
+                            int range=Mathf.RoundToInt(Vector3.Distance(ship.transform.position,gun.LockPos));
+                            Label(tag,(gun.LockShip!=null?"LOCK  ":"MARK  ")+range+" m",.0245f,middle,Color.white,true);
+                        }
+                        col=ink;
+                    }
                     float len=size*.27f;
                     for(int i=0;i<4;i++)
                     {

@@ -22,6 +22,7 @@ public class TargetField : MonoBehaviour
     public const int Points = 50;         // 1つ壊したときの点（1周分全部で、CP1回の1位と4～5位の差くらい）
     public const float MaxHp = 3f;
     int activeLap=1;
+    public int ActiveLap => activeLap;
     public bool Eligible(Racer racer) => !racer.finished && 1+racer.cp/GameBootstrap.CpPerLap==activeLap;
 
     public void BeginLap(int lap)
@@ -159,21 +160,6 @@ public class TargetField : MonoBehaviour
         }
     }
 
-    // 弾の通り道（a→b）がターゲットに当たったか
-    public AirTarget HitTest(Vector3 a, Vector3 b)
-    {
-        Vector3 ab = b - a;
-        float len2 = Mathf.Max(ab.sqrMagnitude, 0.0001f);
-        foreach (var t in targets)
-        {
-            if (!t.alive) continue;
-            Vector3 c = t.Position;
-            float k = Mathf.Clamp01(Vector3.Dot(c - a, ab) / len2);
-            if ((a + ab * k - c).sqrMagnitude < HitRadius * HitRadius) return t;
-        }
-        return null;
-    }
-
     // 得点は破壊した機体だけに入る。ブーストには影響させない。
     public void Damage(AirTarget t, float damage, Racer owner)
     {
@@ -236,7 +222,7 @@ public readonly struct HitCue
 // メイン砲。押している間、連射する。機体ごとに1つ。
 // 1発ごとにエネルギーを少し使い（射撃専用）、熱がたまりすぎるとオーバーヒートしてしばらく撃てない。
 // 弾は中立ターゲットと、ほかの機体に当たる（機体に当たると相手が少し失速する）。
-public class MainCannon : MonoBehaviour
+public partial class MainCannon : MonoBehaviour
 {
     public const float ShipHitRadius = 3.2f;
     public const float MaxGunEnergy = 100f;
@@ -279,7 +265,15 @@ public class MainCannon : MonoBehaviour
     public bool HasLock { get; private set; }
     public Vector3 LockPos { get; private set; }
     public Vector3 LockVel { get; private set; }
-    public HoverShip LockShip { get; private set; }
+    public HoverShip LockShip => lockedRacer?.ship;
+    public float LockAge => Time.time - lockStart;
+    public event System.Action RivalLocked;
+
+    Racer lockedRacer, pinged;
+    AirTarget lockedBeacon;
+    float lockStart, nextPing, lastContact;
+    float delay;
+    int bulletIndex;
 
     public float shotEnergy => weapon.energy;
 
@@ -347,172 +341,267 @@ public class MainCannon : MonoBehaviour
         if (!focused) bufferedShot = false;
     }
 
-    // 操縦・入力の取り込みが全機で終わってから、今フレームの発射を判定する。
+    void ClearShots()
+    {
+        bufferedShot=HasLock=false;
+        lockedRacer=pinged=null;
+        lockedBeacon=null;
+        delay=lightLeft=0;
+        foreach (var wave in waves) wave.active=false;
+        for (int i=0;i<Pool;i++)
+        {
+            if (bLife[i]<=0) continue;
+            bLife[i]=0;
+            bullets[i].gameObject.SetActive(false);
+        }
+    }
+
+    // 操縦入力の後で、全機が同じ処理を通る。時間停止中は発射予約も演出も進めない。
     void LateUpdate()
     {
-        if (Time.timeScale == 0) return;
-        if (ship == null) return;
-        float dt = Time.deltaTime;
-        ShotFlash = Mathf.MoveTowards(ShotFlash, 0f, dt * 9f);
+        if (Time.timeScale==0 || ship==null) return;
+        Tick(Time.deltaTime);
+    }
 
-        gunWait -= dt;
-        if (gunWait <= 0f) GunEnergy = Mathf.Min(MaxGunEnergy, GunEnergy + gunRegen * dt);
-        if (Overheated && GunEnergy >= RestartEnergy) Overheated = false;
-
-        if (ship.Recovering)
+    void Tick(float dt)
+    {
+        ShotFlash=Mathf.MoveTowards(ShotFlash,0,dt*9);
+        gunWait-=dt;
+        if (gunWait<=0) GunEnergy=Mathf.Min(MaxGunEnergy,GunEnergy+gunRegen*dt);
+        if (Overheated && GunEnergy>=RestartEnergy) Overheated=false;
+        if (ship.Recovering || owner.finished)
         {
-            bufferedShot = HasLock = false;
-            LockShip = null;
-            for (int i=0; i<Pool; i++)
-            {
-                if (bLife[i]<=0) continue;
-                bLife[i]=0;
-                bullets[i].gameObject.SetActive(false);
-            }
+            ClearShots();
             return;
         }
-        FindLock();
-        bool firing = cooldown > 0;
-        cooldown -= dt;
-        if (owner.finished || !ship.controlEnabled) bufferedShot = false;
-        else
+        if (ship.controlEnabled) FindLock();
+        else bufferedShot=false;
+        AdvanceLight(dt);
+        AdvanceWaves(dt);
+        if (delay>0)
         {
-            // 連射間隔中の押し直しを一発だけ保持。押しっぱなしでは予約を増やさない。
-            // 冷却中は終了直前のタップだけ受け取り、離して数秒後に勝手に撃つのを防ぐ。
+            delay-=dt;
+            if (delay<=0 && ship.controlEnabled) Fire();
+        }
+        bool firing=cooldown>0;
+        cooldown-=dt;
+        if (ship.controlEnabled)
+        {
             if (ship.usePlayerInput && ShipInput.FirePressed)
             {
-                if (!Overheated || RecoverySeconds <= .15f) bufferedShot = true;
+                if (!Overheated || RecoverySeconds<=.15f) bufferedShot=true;
                 else DryFires++;
             }
-            if (!Overheated && cooldown <= 0f && (bufferedShot || ship.input.fire))
+            if (!Overheated && cooldown<=0 && (bufferedShot || ship.input.fire))
             {
-                bufferedShot = false;
-                // 連射中のみ1フレーム未満の端数を繰り越す。冷却や押し直しでまとめ撃ちしない。
-                cooldown = weapon.interval + (firing ? Mathf.Max(cooldown, -weapon.interval * .5f) : 0);
-                if (GunEnergy >= weapon.energy)
+                bufferedShot=false;
+                cooldown=weapon.interval+(firing?Mathf.Max(cooldown,-weapon.interval*.5f):0);
+                if (GunEnergy>=weapon.energy)
                 {
-                    GunEnergy -= weapon.energy;
-                    gunWait = gunRegenDelay;
-                    Fire();
-                    ShotFlash = 1f;
-                    if (GunEnergy < weapon.energy) { Overheated = true; OverheatCount++; }
+                    GunEnergy-=weapon.energy;
+                    gunWait=gunRegenDelay;
+                    if (weapon==WeaponSpec.Heavy) delay=WeaponSpec.Delay;
+                    else Fire();
+                    if (GunEnergy<weapon.energy) { Overheated=true; OverheatCount++; }
                 }
                 else DryFires++;
             }
         }
-
-        for (int i = 0; i < Pool; i++)
-        {
-            if (bLife[i] <= 0f) continue;
-            Vector3 a = bPos[i];
-            bPos[i] += bVel[i] * dt;
-            bLife[i] -= dt;
-            if(owner.finished) { bLife[i]=0; bullets[i].gameObject.SetActive(false); continue; }
-            var hit = field.Eligible(owner) ? field.HitTest(a,bPos[i]) : null;
-            if (hit != null) { field.Damage(hit, weapon.damage, owner); bLife[i] = 0f; }
-            else
-            {
-                var hs = HitShip(a, bPos[i], dt);
-                if (hs != null)
-                {
-                    if (hs.ship.TakeHit(weapon.damage))
-                    {
-                        ShipHits++;
-                        if (owner.isPlayer)
-                            Confirm(new HitCue(hs.ship.transform.position, hs.ship.Velocity, hs.ship.spec.name, hs.ship.Recovering));
-                        if (!hs.ship.Recovering) field.Explode(hs.ship.transform.position, hs.ship.Velocity * 0.9f, 3);
-                    }
-                    bLife[i] = 0f;
-                }
-            }
-            if (bLife[i] <= 0f) { bullets[i].gameObject.SetActive(false); continue; }
-            // プレイヤーの光弾だけ、遠ざかるにつれて光跡を伸ばす。当たり判定は変えない。
-            if (owner.isPlayer)
-            {
-                float age = 1.4f - bLife[i];
-                float width = Mathf.Lerp(1.4f, 5.5f, Mathf.Clamp01(age * 3f));
-                bullets[i].localScale = new Vector3(width, width, Mathf.Min(5f, 1f + age * 60f));
-            }
-            bullets[i].position = bPos[i];
-            bullets[i].rotation = Quaternion.LookRotation(bVel[i] - ship.Velocity);
-        }
+        AdvanceShots(dt);
     }
 
-    // 弾の通り道がほかの機体に当たったか（機体も動いているので、機体から見た弾の動きで調べる）
-    Racer HitShip(Vector3 a, Vector3 b, float dt)
-    {
-        foreach (var r in racers)
-        {
-            if (r == owner || r.finished || r.ship == null || r.ship.Recovering) continue;
-            Vector3 p = r.ship.transform.position;
-            Vector3 a2 = a - (p - r.ship.Velocity * dt);
-            Vector3 b2 = b - p;
-            Vector3 ab = b2 - a2;
-            float k = Mathf.Clamp01(Vector3.Dot(-a2, ab) / Mathf.Max(ab.sqrMagnitude, 0.0001f));
-            if ((a2 + ab * k).sqrMagnitude < ShipHitRadius * ShipHitRadius) return r;
-        }
-        return null;
-    }
-
-    // 照準の補正: 機体の前方のゆるい範囲にいる、いちばん狙いやすい相手（中立ターゲットかほかの機体）
     void FindLock()
     {
-        Vector3 origin = ship.transform.position;
-        Vector3 dir = ship.MoveDir;
-        float minDot = Mathf.Cos(weapon.assistCone * Mathf.Deg2Rad);
-        float bestScore = float.MaxValue;
-        HasLock = false;
-        LockShip = null;
-        if (field.Eligible(owner)) foreach (var t in field.targets)
+        Vector3 origin=ship.transform.position, dir=ship.MoveDir;
+        float minDot=Mathf.Cos(weapon.assistCone*Mathf.Deg2Rad);
+        var oldRacer=lockedRacer;
+        var oldBeacon=lockedBeacon;
+        float best=float.MaxValue;
+        lockedRacer=null;
+        lockedBeacon=null;
+        void Consider(Vector3 pos,Vector3 vel,Racer other,AirTarget beacon)
         {
-            if (!t.alive) continue;
-            Consider(t.Position, t.Velocity, null, origin, dir, minDot, ref bestScore);
+            Vector3 d=pos-origin;
+            float dist=d.magnitude;
+            if (dist>assistRange || dist<8) return;
+            float dot=Vector3.Dot(d/dist,dir);
+            if (dot<minDot) return;
+            float score=(1-dot)*2000+dist*.05f;
+            // 隣り合う相手機間で枠や音が瞬時に往復しないよう、今の相手を少し優先する。
+            if (weapon.Missile && other==oldRacer && beacon==oldBeacon) score-=6;
+            if (score>=best) return;
+            best=score;
+            LockPos=pos; LockVel=vel;
+            lockedRacer=other;
+            lockedBeacon=beacon;
         }
+        if (field.Eligible(owner))
+            foreach (var t in field.targets)
+                if (t.alive) Consider(t.Position,t.Velocity,null,t);
         foreach (var r in racers)
         {
-            if (r == owner || r.finished || r.ship == null || r.ship.Recovering || r.ship.RocketActive) continue;
-            Consider(r.ship.transform.position, r.ship.Velocity, r.ship, origin, dir, minDot, ref bestScore);
+            if (r==owner || r.finished || r.ship==null || r.ship.Recovering || r.ship.RocketActive) continue;
+            Consider(r.ship.transform.position,r.ship.Velocity,r,null);
         }
+        HasLock=lockedRacer!=null || lockedBeacon!=null;
+        if (oldRacer!=lockedRacer || oldBeacon!=lockedBeacon) lockStart=Time.time;
+        if (!owner.isPlayer || !weapon.Missile) return;
+        if (Time.time-lastContact>.36f) pinged=null;
+        if (lockedRacer==null) return;
+        lastContact=Time.time;
+        if (pinged==lockedRacer || Time.time<nextPing) return;
+        pinged=lockedRacer;
+        nextPing=Time.time+.32f;
+        RivalLocked?.Invoke();
     }
 
-    void Consider(Vector3 pos, Vector3 vel, HoverShip s, Vector3 origin, Vector3 dir, float minDot, ref float bestScore)
-    {
-        Vector3 d = pos - origin;
-        float dist = d.magnitude;
-        if (dist > assistRange || dist < 8f) return;
-        float dot = Vector3.Dot(d / dist, dir);
-        if (dot < minDot) return;
-        float score = (1f - dot) * 2000f + dist * 0.05f;
-        if (score >= bestScore) return;
-        bestScore = score;
-        HasLock = true;
-        LockPos = pos;
-        LockVel = vel;
-        LockShip = s;
-    }
+    Vector3 Muzzle => ship.transform.position+ship.transform.forward*2.5f+
+        ship.transform.right*(side?.6f:-.6f)-ship.transform.up*.2f;
 
     void Fire()
     {
-        var t = ship.transform;
-        side = !side;
-        Vector3 muzzle = t.position + t.forward * 2.5f + t.right * (side ? 0.6f : -0.6f) - t.up * 0.2f;
-        Vector3 dir = ship.MoveDir;
+        ShotsFired++;
+        ShotFlash=1;
+        side=!side;
+        Vector3 muzzle=Muzzle;
+        if (weapon.Missile)
+        {
+            LaunchWave(muzzle);
+            return;
+        }
+        bool instant=weapon==WeaponSpec.Beam || weapon==WeaponSpec.Rail;
+        var dir=ship.MoveDir;
         if (HasLock)
         {
-            // 当たるように、相手の動きを見越して少し先を狙う
-            Vector3 rel = LockVel - ship.Velocity;
-            float tt = Vector3.Distance(LockPos, muzzle) / weapon.bulletSpeed;
-            Vector3 aim = LockPos + rel * tt;
-            dir = (aim - muzzle).normalized;
+            float lead=instant?0:Vector3.Distance(LockPos,muzzle)/weapon.bulletSpeed;
+            dir=(LockPos+(LockVel-ship.Velocity)*lead-muzzle).normalized;
         }
-        if (aimError > 0f)
-            dir = Quaternion.AngleAxis(Random.Range(-aimError, aimError), t.up) * Quaternion.AngleAxis(Random.Range(-aimError, aimError), t.right) * dir;
-        int i = ShotsFired % Pool;
-        ShotsFired++;
-        bPos[i] = muzzle;
-        bVel[i] = ship.Velocity + dir * weapon.bulletSpeed;
-        bLife[i] = 1.4f;
-        bullets[i].gameObject.SetActive(true);
-        bullets[i].position = muzzle;
+        var t=ship.transform;
+        if (aimError>0)
+            dir=Quaternion.AngleAxis(Random.Range(-aimError,aimError),t.up)*Quaternion.AngleAxis(Random.Range(-aimError,aimError),t.right)*dir;
+        if (instant)
+        {
+            StartLight(muzzle,dir);
+            return;
+        }
+        for (int j=0;j<weapon.Pellets;j++)
+        {
+            int i=bulletIndex++%Pool;
+            float fan=j-(weapon.Pellets-1)*.5f;
+            Vector3 direction=weapon==WeaponSpec.Spread?
+                (dir+t.right*(fan*.058f)+t.up*(.022f*fan*Mathf.Abs(fan))).normalized:dir;
+            bPos[i]=muzzle;
+            bVel[i]=ship.Velocity+direction*weapon.bulletSpeed;
+            bLife[i]=1.4f;
+            if (weapon!=WeaponSpec.Heavy && weapon!=WeaponSpec.Spread) bullets[i].gameObject.SetActive(true);
+            bullets[i].position=muzzle;
+        }
+    }
+
+    // 共通のゲーム内接触判定。先に触れたものが優先。貫通時は各相手を一度ずつ扱う。
+    static float Touch(Vector3 a,Vector3 b,Vector3 center,float radius)
+    {
+        Vector3 d=b-a;
+        float k=Mathf.Clamp01(Vector3.Dot(center-a,d)/Mathf.Max(.0001f,d.sqrMagnitude));
+        return (a+k*d-center).sqrMagnitude<=radius*radius ? k : 2f;
+    }
+
+    readonly struct Contact
+    {
+        public readonly Racer pilot;
+        public readonly AirTarget target;
+        public bool Found => pilot!=null || target!=null;
+        public Vector3 Point => pilot!=null ? pilot.ship.transform.position : target.Position;
+        public Contact(Racer pilot,AirTarget target) { this.pilot=pilot; this.target=target; }
+    }
+
+    Contact FirstTouch(Vector3 a,Vector3 b,float dt,bool through=false)
+    {
+        Contact nearest=default;
+        float best=2;
+        if (field.Eligible(owner))
+        {
+            foreach(var t in field.targets)
+            {
+                if (!t.alive) continue;
+                float k=Touch(a+t.Velocity*dt,b,t.Position,TargetField.HitRadius);
+                if (k>=2) continue;
+                var hit=new Contact(null,t);
+                if (through) Apply(hit,weapon.damage);
+                else if (k<best) { nearest=hit; best=k; }
+            }
+        }
+        foreach (var r in racers)
+        {
+            if (r==owner || r.finished || r.ship==null || r.ship.Recovering) continue;
+            float k=Touch(a+r.ship.Velocity*dt,b,r.ship.transform.position,ShipHitRadius);
+            if (k>=2) continue;
+            var hit=new Contact(r,null);
+            if (through) Apply(hit,weapon.damage);
+            else if (k<best) { nearest=hit; best=k; }
+        }
+        return nearest;
+    }
+
+    bool Apply(Contact hit,float power)
+    {
+        if (hit.target!=null)
+        {
+            if (!hit.target.alive || !field.Eligible(owner)) return false;
+            field.Damage(hit.target,power,owner);
+            return true;
+        }
+        if (hit.pilot==null || hit.pilot.finished) return false;
+        var other=hit.pilot.ship;
+        if (!other.TakeHit(power)) return false;
+        ShipHits++;
+        if (owner.isPlayer)
+            Confirm(new HitCue(other.transform.position,other.Velocity,other.spec.name,other.Recovering));
+        if (!other.Recovering) field.Explode(other.transform.position,other.Velocity*.9f,3);
+        return true;
+    }
+
+    void Splash(Contact direct,Vector3 point)
+    {
+        const float reach=16;
+        field.Explode(point,ship.Velocity*.48f,22,2.2f);
+        foreach (var r in racers)
+        {
+            if (r==owner || r==direct.pilot || r.ship==null || r.ship.Recovering || r.finished) continue;
+            if ((point-r.ship.transform.position).sqrMagnitude<reach*reach)
+                Apply(new Contact(r,null),weapon.damage*.45f);
+        }
+        if (field.Eligible(owner)) foreach (var t in field.targets)
+            if (t!=direct.target && t.alive && (point-t.Position).sqrMagnitude<reach*reach)
+                Apply(new Contact(null,t),weapon.damage*.45f);
+    }
+
+    void AdvanceShots(float dt)
+    {
+        float power=weapon.damage/weapon.Pellets;
+        for (int i=0;i<Pool;i++)
+        {
+            if (bLife[i]<=0) continue;
+            Vector3 a=bPos[i];
+            bPos[i]+=bVel[i]*dt;
+            bLife[i]-=dt;
+            var hit=FirstTouch(a,bPos[i],dt);
+            if (hit.Found)
+            {
+                var point=hit.Point;
+                if (Apply(hit,power) && weapon==WeaponSpec.Heavy) Splash(hit,point);
+                bLife[i]=0;
+            }
+            if (bLife[i]<=0) { bullets[i].gameObject.SetActive(false); continue; }
+            if (weapon==WeaponSpec.Heavy || weapon==WeaponSpec.Spread) continue;
+            if (owner.isPlayer)
+            {
+                float age=1.4f-bLife[i];
+                float width=Mathf.Lerp(1.4f,5.5f,Mathf.Clamp01(age*3));
+                bullets[i].localScale=new Vector3(width,width,Mathf.Min(5,1+age*60));
+            }
+            bullets[i].position=bPos[i];
+            bullets[i].rotation=Quaternion.LookRotation(bVel[i]-ship.Velocity);
+        }
     }
 }
