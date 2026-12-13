@@ -67,6 +67,27 @@ public partial class Track : MonoBehaviour
         new(1200,58,-510), new(949,70,-855), new(508,205,-960), new(141,180,-752)
     };
 
+    public const int NeonBayId = 3, JadeRiftId = 4;
+
+    // 港を横切り、高層街を縫って展望区まで上がり、再び水際へ降りる。
+    static readonly Vector3[] NeonBay =
+    {
+        new(0,116,-350), new(0,106,95), new(165,132,490), new(590,208,680),
+        new(890,252,1010), new(1300,202,1070), new(1610,136,810), new(1600,114,390),
+        new(1330,187,40), new(1350,330,-360), new(1640,357,-710), new(1610,284,-1100),
+        new(1200,148,-1350), new(735,104,-1210), new(255,156,-1130), new(12,138,-812)
+    };
+
+    // 川沿いの谷から尾根を越え、高い鞍部から長く降下。3本の筒は山腹を貫通。
+    static readonly Vector3[] JadeRift =
+    {
+        new(0,154,-420), new(0,129,85), new(-150,199,545), new(-555,333,840),
+        new(-1070,420,861), new(-1480,286,567), new(-1520,155,118), new(-1270,124,-290),
+        new(-1300,201,-704), new(-1660,325,-1010), new(-1810,393,-1460), new(-1640,315,-1900),
+        new(-1150,238,-2100), new(-730,321,-1930), new(-355,446,-1945), new(20,405,-1700),
+        new(63,220,-1270), new(-28,153,-842)
+    };
+
     public sealed class Course
     {
         public readonly string name, description;
@@ -90,7 +111,12 @@ public partial class Track : MonoBehaviour
             new[]{.045f,.244f,.452f,.678f,.922f}, new Vector2(.114f,.184f), new Vector2(.316f,.396f), new Vector2(.734f,.855f)),
         new("POLAR ARC", "Switchbacks and four tubes", PolarArc,
             new[]{.042f,.239f,.473f,.698f,.936f}, new Vector2(.093f,.177f), new Vector2(.315f,.405f),
-            new Vector2(.55f,.643f), new Vector2(.767f,.878f))
+            new Vector2(.55f,.643f), new Vector2(.767f,.878f)),
+        new("NEON BAY", "Skybridges and neon towers", NeonBay,
+            new[]{.044f,.251f,.414f,.578f,.855f}, new Vector2(.159f,.217f), new Vector2(.659f,.724f)),
+        new("JADE RIFT", "River gorge and mountain tunnels", JadeRift,
+            new[]{.041f,.235f,.432f,.625f,.918f}, new Vector2(.113f,.185f), new Vector2(.336f,.399f),
+            new Vector2(.778f,.845f))
     };
     public int CourseId { get; private set; }
     public Course Route => Courses[CourseId];

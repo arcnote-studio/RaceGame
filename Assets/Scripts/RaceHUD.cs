@@ -439,7 +439,7 @@ public partial class RaceHUD : MonoBehaviour
         string place=GameBootstrap.Ordinal(me.finishPos);
         Color ink=Lemon;
         ink.a=settle;
-        Label(new Rect(0,h*(.195f+.04f*(1-settle)),w,h*.09f),place+"    +"+me.finishBonus.ToString("N0")+" PTS",.054f,center,ink,true);
+        Label(new Rect(0,h*(.195f+.04f*(1-settle)),w,h*.09f),place+" PLACE    +"+me.finishBonus.ToString("N0")+" PTS",.054f,center,ink,true);
         Label(new Rect(.045f*w,h*.842f,.45f*w,.1f*h),game.ship.spec.name+"    "+LapTime(game.raceTime),.044f,
             TextAnchor.MiddleLeft,Color.white,true);
         if (game.FinishElapsed<1f) return;
@@ -585,6 +585,45 @@ public partial class RaceHUD : MonoBehaviour
         GUI.matrix=old;
     }
 
+    // 前方の機体のすぐ上に下向きの小さな印を置く。ロック枠や、壁越しの機体とは重ねない。
+    void DrawRivals(Camera cam,HoverShip ship,HoverShip locked)
+    {
+        float unit=Unit;
+        var tint=GUI.color;
+        foreach(var rival in game.racers)
+        {
+            var other=rival.ship;
+            if (rival.finished || other==null || other==ship || other==locked || other.Recovering) continue;
+            float ahead=game.track.Wrap(other.Progress-ship.Progress);
+            if (ahead<=0 || ahead>=620) continue;
+            var pt=cam.WorldToScreenPoint(other.transform.position);
+            if (pt.z<9 || pt.x<.02f*Screen.width || pt.x>.98f*Screen.width) continue;
+            float y=Screen.height-pt.y-unit*Mathf.Clamp(.021f+2.6f/pt.z,.028f,.106f);
+            if(y<.14f*unit || y>.89f*unit) continue;
+            bool hidden=false;
+            for(int j=1;j<5;j++)
+            {
+                float k=.2f*j,s=ship.Progress+k*ahead;
+                var q=Vector3.Lerp(ship.transform.position,other.transform.position,k);
+                game.track.Frame(s,out var p,out _,out var right,out var up);
+                var offset=new Vector2(Vector3.Dot(q-p,right),Vector3.Dot(q-p,up));
+                if(Track.BoundsRatio(offset,game.track.Bounds2D(s),game.track.BoundsPower(s))>1.04f)
+                { hidden=true; break; }
+            }
+            if(hidden) continue;
+            float size=Mathf.Max(11,unit*Mathf.Lerp(.039f,.026f,ahead/620));
+            float alpha=1-Mathf.SmoothStep(0,1,Mathf.InverseLerp(465,620,ahead));
+            // コース標識の山形を下に向け、照準の中央は開けておく。
+            Rect uv=new Rect(.54f,.365f,.422f,-.25f);
+            var marker=new Rect(pt.x-size*.5f,y-size*.29f,size,size*.58f);
+            GUI.color=new Color(.015f,.025f,.084f,alpha);
+            GUI.DrawTextureWithTexCoords(new Rect(marker.x-1,marker.y-1,size+2,marker.height+3),RaceArt.Signals,uv);
+            GUI.color=new Color(1,.38f,.18f,alpha);
+            GUI.DrawTextureWithTexCoords(marker,RaceArt.Signals,uv);
+        }
+        GUI.color=tint;
+    }
+
     void DrawRace()
     {
         var ship=game.ship;
@@ -611,6 +650,7 @@ public partial class RaceHUD : MonoBehaviour
             {
                 if(sp.z>0) Icon(7,aim,u*(.069f+.021f*gun.ShotFlash),1);
                 DrawRoute(cam,ship,aim,w,h);
+                DrawRivals(cam,ship,gun.LockShip);
             }
             if(gun.HasLock && (game.Signal<0 || (game.Signal==0 && gun.weapon.Missile)))
             {

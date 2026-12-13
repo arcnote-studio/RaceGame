@@ -57,6 +57,8 @@ public class SoundFx : MonoBehaviour
         engine.Stop(); wind.Stop(); boost.Stop(); skid.Stop();
         music.Stop(); radio.Stop(); oneShot.Stop(); gunSrc.Stop(); contact.Stop();
         hitDuckUntil=0;
+        impactMix=0;
+        blastUntil=0;
         StopSample();
         duckUntil = 0;
     }
@@ -139,7 +141,7 @@ public class SoundFx : MonoBehaviour
     bool wasBoosting, wasHot;
     int lastGate;
     AudioSource gunSrc, contact;
-    float hitDuckUntil;
+    float hitDuckUntil, blastUntil, impactMix;
     int hitFrame=-1, blastFrame=-1;
     AudioClip[] shots;
     AudioClip targetHitClip, explodeClip, overheatClip, dryClip, gateClip, readyClip;
@@ -208,22 +210,37 @@ public class SoundFx : MonoBehaviour
         contact.PlayOneShot(lockClip, .64f);
     }
 
-    // 命中した瞬間だけ発射音の後ろ側を抑える。ボイスや設定した音量には干渉しない。
+    // 短い間だけ発射音、走行音とBGMを引き、徐々に戻す。ユーザー設定と声のレベルは保つ。
+    void EmphasizeImpact(bool blast)
+    {
+        if (FxGain<=0) return;
+        impactMix=1;
+        hitDuckUntil=Mathf.Max(hitDuckUntil,Time.time+(blast ? .24f : .096f));
+        gunSrc.volume=Mathf.Min(gunSrc.volume,FxGain*.24f);
+    }
+
+    // 同時撃破や至近の被弾でも、大きい音の先頭を重ねない。命中の後に爆発の山を作る。
+    float ImpactRoom => Time.time<blastUntil ? .54f : 1f;
+
+    void PlayBlast(float gain)
+    {
+        if (FxGain<=0 || blastFrame==Time.frameCount) return;
+        blastFrame=Time.frameCount;
+        contact.PlayOneShot(explodeClip,gain*ImpactRoom);
+        blastUntil=Time.time+.23f;
+    }
+
     void PlayImpact(HitCue hit)
     {
         if (Blocked || game.Paused || game.ChangingScene || FxGain<=0) return;
         if (hitFrame != Time.frameCount)
         {
             hitFrame=Time.frameCount;
-            contact.PlayOneShot(hit.OnShip ? shipHitClip : targetHitClip, hit.OnShip ? .76f : .60f);
+            float gain=(hit.OnShip ? .97f : .86f)*(hit.destroyed ? .82f : 1f);
+            contact.PlayOneShot(hit.OnShip ? shipHitClip : targetHitClip,gain*ImpactRoom);
         }
-        if (hit.destroyed && blastFrame != Time.frameCount)
-        {
-            blastFrame=Time.frameCount;
-            contact.PlayOneShot(explodeClip, hit.OnShip ? .88f : .72f);
-        }
-        hitDuckUntil = Mathf.Max(hitDuckUntil, Time.time+(hit.destroyed ? .16f : .073f));
-        gunSrc.volume = Mathf.Min(gunSrc.volume, FxGain*.45f);
+        if (hit.destroyed) PlayBlast(hit.OnShip ? 1f : .93f);
+        EmphasizeImpact(hit.destroyed);
     }
 
     void UpdateWeapons()
@@ -244,7 +261,12 @@ public class SoundFx : MonoBehaviour
         if (me != null)
         {
             // 撃たれた
-            if (me.ship.HitsTaken != lastTaken) { lastTaken = me.ship.HitsTaken; oneShot.PlayOneShot(hitClip, 0.3f); }
+            if (me.ship.HitsTaken != lastTaken)
+            {
+                lastTaken=me.ship.HitsTaken;
+                EmphasizeImpact(false);
+                contact.PlayOneShot(hitClip,.63f*ImpactRoom);
+            }
             // チェックポイント通過（順位がよいほど高い音）
             if (me.cp != lastCp)
             {
@@ -267,8 +289,12 @@ public class SoundFx : MonoBehaviour
             float x = (float)rnd.NextDouble() * 2f - 1f;
             y += (x - y) * Mathf.Lerp(0.5f, 0.03f, Mathf.Clamp01(t * 2f));
             float boom = Mathf.Sin(2f * Mathf.PI * (70f - t * 40f) * t) * Mathf.Exp(-t * 5f);
-            float mix = y*1.54f*Mathf.Exp(-t*4.5f)+boom*.81f;
-            d[i] = .94f*mix/(1f+.70f*Mathf.Abs(mix));
+            // 小型スピーカーでも聞き取れる中域を、最初の命中音のすぐ後に重ねる。
+            float body = Mathf.Sin(2f*Mathf.PI*(241f-121f*t)*t)*Mathf.Exp(-t*7f);
+            float crack = (x-y)*Mathf.Exp(-t*9.5f);
+            float mix = y*1.8f*Mathf.Exp(-t*3.8f)+boom*.84f+body*.54f+crack*.35f;
+            float attack = Mathf.SmoothStep(.07f,1,Mathf.InverseLerp(.023f,.079f,t));
+            d[i] = attack*.82f*(float)System.Math.Tanh(1.88f*mix);
         }
         return Clip("Explosion", d);
     }
@@ -334,12 +360,13 @@ public class SoundFx : MonoBehaviour
 
         Announce();
         bool speaking = Time.time < duckUntil;
-        float bed = AmbienceGain * .78f * (finishPlayed ? .17f : speaking ? .43f : 1);
+        if (Time.time>=hitDuckUntil) impactMix=Mathf.MoveTowards(impactMix,0,dt*6.5f);
+        float bed = (1-impactMix*.57f) * AmbienceGain * .78f * (finishPlayed ? .17f : speaking ? .43f : 1);
         radio.volume = VoiceGain;
-        float mix = finishPlayed ? 1 : .54f;
+        float mix = finishPlayed ? 1 : .54f*(1-.48f*impactMix);
         music.volume = Mathf.MoveTowards(music.volume, MusicGain * mix * (speaking ? .48f : 1), dt*1.3f);
         oneShot.volume = FxGain * (finishPlayed ? .08f : speaking ? .56f : 1);
-        gunSrc.volume = oneShot.volume * (Time.time<hitDuckUntil ? .45f : 1);
+        gunSrc.volume = oneShot.volume * (1-impactMix*.76f);
         contact.volume = FxGain * (finishPlayed ? .08f : speaking ? .68f : 1);
 
         if (ship.Recovering) bed *= .11f;
@@ -360,7 +387,8 @@ public class SoundFx : MonoBehaviour
             lastLosses = ship.Losses;
             lastTaken = ship.HitsTaken;
             gunSrc.Stop();
-            oneShot.PlayOneShot(explodeClip,.81f);
+            EmphasizeImpact(true);
+            PlayBlast(1f);
         }
         if (ship.Recovering) { wasBoosting=false; return; }
         if (ship.Restarts != lastRestarts)
@@ -390,7 +418,8 @@ public class SoundFx : MonoBehaviour
         if (ship.WallHits != lastHits)
         {
             lastHits = ship.WallHits;
-            oneShot.PlayOneShot(hitClip, 0.5f + ship.Impact * 0.5f);
+            float room=impactMix>0 ? .46f : 1;
+            oneShot.PlayOneShot(hitClip,room*(.5f + ship.Impact * .5f));
         }
         if (ship.DriftBoosts != lastDriftBoosts)
         {

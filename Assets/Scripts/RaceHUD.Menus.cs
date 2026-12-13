@@ -10,7 +10,7 @@ public partial class RaceHUD
     int cursor, course, set;
     bool details, confirmExit;
     readonly List<int> order = new List<int>(RacePlan.MaxRounds);
-    static readonly Color[] RouteColor = { new(.32f,.95f,1), new(1,.64f,.27f), new(.77f,.65f,1) };
+    static readonly Color[] RouteColor = { new(.32f,.95f,1), new(1,.64f,.27f), new(.77f,.65f,1), new(1,.46f,.71f), new(.32f,1,.73f) };
     static readonly Color Panel = new(.016f,.071f,.153f,.94f), Highlight = new(.027f,.435f,.612f,.99f);
     static readonly string[] Modes = { "SINGLE RACE", "GRAND PRIX", "CUSTOM CUP" };
     static readonly string[] Summaries = { "Pick a course and beat your record", "Race a set on Easy or Hard", "Choose 2 to 5 races in any order" };
@@ -20,6 +20,7 @@ public partial class RaceHUD
     Rect DetailsRect => Box(.306f,.696f,.15f,.093f);
     Rect PauseRect => new(Screen.width*.5f-Unit*.089f,Unit*.024f,Unit*.178f,Unit*.088f);
     Rect ModeRect(int i) => Box(.524f,.185f+i*.201f,.437f,.172f);
+    Rect CourseRect(int i) => Box(.524f,.17f+i*.127f,.437f,.115f);
     Rect SetRect(int i) => Box(.524f,.19f+i*.314f,.437f,.284f);
     Rect ExtraRect(int i) => Box(.524f+.227f*i,.816f,.210f,.12f);
     Rect OrderRect(int i) => Box(.044f,.225f+.132f*i,.403f,.115f);
@@ -177,7 +178,7 @@ public partial class RaceHUD
         cursor = (cursor + dx + dy + count) % count;
         if (enter || (space && page != Page.Custom)) { Choose(cursor); return; }
         for (int i=0;i<count;i++)
-            if (Hit(page == Page.Sets ? SetRect(i) : ModeRect(i))) { Choose(i); return; }
+            if (Hit(page == Page.Sets ? SetRect(i) : page == Page.Home ? ModeRect(i) : CourseRect(i))) { Choose(i); return; }
     }
 
     void TogglePause()
@@ -216,6 +217,22 @@ public partial class RaceHUD
         Text(new Rect(r.x+r.width*.19f,r.y+r.height*.065f,r.width*.78f,r.height*.52f),
             title,.046f,Color.white,true);
         Text(new Rect(badge.x,r.y+r.height*.56f,r.width*.93f,r.height*.34f),summary,.0305f,Frost);
+    }
+
+    void CourseList(bool enabled)
+    {
+        for(int i=0;i<Track.Courses.Length;i++)
+        {
+            Rect r=CourseRect(i);
+            var route=Track.Courses[i];
+            Color color=enabled?RouteColor[i]:Color.gray;
+            Fill(r,menuHeld && r.Contains(menuOrigin) ? Highlight : cursor==i ? new Color(.023f,.234f,.38f,.96f) : Tint);
+            Fill(new Rect(r.x,r.y,Unit*.009f,r.height),color);
+            Text(new Rect(r.x+r.width*.045f,r.y,r.width*.105f,r.height),(i+1).ToString("00"),.035f,color,true);
+            Text(new Rect(r.x+r.width*.16f,r.y,r.width*.52f,r.height*.56f),route.name,.040f,Color.white,true);
+            Text(new Rect(r.x+r.width*.66f,r.y,r.width*.29f,r.height*.56f),route.tunnels.Length+" TUBES",.025f,color,false,TextAnchor.MiddleRight);
+            Text(new Rect(r.x+r.width*.16f,r.y+r.height*.51f,r.width*.82f,r.height*.43f),route.description,.028f,Frost);
+        }
     }
 
     void DrawSelect()
@@ -258,9 +275,7 @@ public partial class RaceHUD
             }
             Text(Box(.044f,.899f,.418f,.06f),order.Count==RacePlan.MaxRounds?"Full. Use DEL to replace a race.":"UP  Move earlier       DEL  Remove",.029f,Frost);
             Header("ADD COURSE");
-            for(int i=0;i<Track.Courses.Length;i++)
-                Banner(ModeRect(i),i+1,Track.Courses[i].name,Track.Courses[i].description,
-                    order.Count<RacePlan.MaxRounds?RouteColor[i]:Color.gray,cursor==i);
+            CourseList(order.Count<RacePlan.MaxRounds);
             Button(StartRect,order.Count<2?"ADD "+(2-order.Count)+" MORE": "SELECT SHIP     /     "+order.Count+" RACES",
                 true,.039f,order.Count>=2);
             return;
@@ -272,19 +287,14 @@ public partial class RaceHUD
         Header(single?"COURSE":"CHOOSE SET");
         if (single)
         {
-            for(int i=0;i<Track.Courses.Length;i++)
-            {
-                var route=Track.Courses[i];
-                Banner(ModeRect(i),i+1,route.name,route.description,RouteColor[i],cursor==i);
-                Text(Box(.79f,.194f+.201f*i,.148f,.086f),route.tunnels.Length+" TUBES",.025f,RouteColor[i],false,TextAnchor.MiddleRight);
-            }
-            Fill(Box(.028f,.73f,.432f,.232f),Panel);
-            Text(Box(.04f,.739f,.116f,.05f),"RECORDS",.027f,Frost,true);
+            CourseList(true);
+            Fill(Box(.028f,.626f,.432f,.336f),Panel);
+            Text(Box(.04f,.635f,.116f,.05f),"RECORDS",.027f,Frost,true);
             for (int col=0;col<3;col++)
-                Text(Box(.156f+.098f*col,.739f,.092f,.05f),col==0?"TIME":col==1?"LAP":"PTS",.026f,Frost,false,TextAnchor.MiddleRight);
+                Text(Box(.156f+.098f*col,.635f,.092f,.05f),col==0?"TIME":col==1?"LAP":"PTS",.026f,Frost,false,TextAnchor.MiddleRight);
             for (int i=0;i<Track.Courses.Length;i++)
             {
-                float y=.796f+i*.052f;
+                float y=.692f+i*.052f;
                 Text(Box(.04f,y,.116f,.047f),Track.Courses[i].name,.027f,RouteColor[i]);
                 float time=RaceRecords.Time(i),lap=RaceRecords.Lap(i);
                 int pts=RaceRecords.Score(i);
@@ -334,8 +344,10 @@ public partial class RaceHUD
             Fill(r,sel?Highlight:Tint);
             Fill(new Rect(r.x,r.y,r.width*.034f,r.height),entry.color);
             if(sel) Fill(new Rect(r.x,r.yMax-Unit*.006f,r.width,Unit*.006f),Frost);
-            Text(new Rect(r.x+r.width*.105f,r.y+r.height*.06f,r.width*.88f,r.height*.47f),entry.name,.043f,Color.white,true);
-            Text(new Rect(r.x+r.width*.105f,r.y+r.height*.53f,r.width*.88f,r.height*.35f),entry.Weapon.name,.028f,Frost);
+            var brief=Brief(entry.hull);
+            Text(new Rect(r.x+r.width*.08f,r.y+r.height*.055f,r.width*.56f,r.height*.44f),entry.name,.037f,Color.white,true);
+            Text(new Rect(r.x+r.width*.55f,r.y+r.height*.085f,r.width*.395f,r.height*.40f),entry.Weapon.name,.022f,Frost,false,TextAnchor.MiddleRight);
+            Caption(new Rect(r.x+r.width*.08f,r.y+r.height*.51f,r.width*.88f,r.height*.43f),brief.role,brief.shortEnglish,.028f,Color.white);
         }
         string title = setup==Page.Single ? Track.Courses[course].name :
             setup==Page.Sets ? "SET "+(set==0?"A":"B")+"  /  "+RacePlan.Sets[set].Length+" RACES" :
@@ -343,8 +355,16 @@ public partial class RaceHUD
         Button(StartRect,"START     /     "+title,true,.039f);
 
         if (details) Fill(Box(0,0,.487f,1),Panel);
-        Text(Box(.037f,.029f,.411f,.101f),s.name,.085f,Color.white,true);
-        Text(Box(.041f,.137f,.414f,.054f),gun.description,.034f,Color.white,true);
+        Text(Box(.037f,.009f,.411f,.096f),s.name,.080f,Color.white,true);
+        if(!details)
+        {
+            var info=Brief(s.hull);
+            Fill(Box(.031f,.107f,.425f,.113f),Panel);
+            Fill(Box(.031f,.107f,.005f,.113f),s.color);
+            Caption(Box(.047f,.113f,.396f,.05f),info.flight,s.tip,.033f,Color.white);
+            Caption(Box(.047f,.164f,.396f,.05f),info.weapon,gun.description,.033f,Frost);
+        }
+        else Text(Box(.041f,.137f,.414f,.054f),gun.description,.034f,Color.white,true);
         if (details)
         {
             Row(0,"TOP SPEED",Mathf.RoundToInt(ship.maxSpeed*3.6f)+" km/h");
@@ -401,7 +421,7 @@ public partial class RaceHUD
         "Tap on GO for a shield. Empty boost locks until full.\nGold gates give free speed, even during cooldown.",
         "Slow down and steer hard to drift through a turn.",
         "Hold to fire. LANCE and SWARM track a locked rival.\nGreen gates repair your hull. Zero costs 4 s.",
-        "Lead at checkpoints, hit targets and finish early."
+        "Targets +"+TargetField.Points+"    /    Rival KOs +"+Racer.KnockoutPoints+"\nLead at checkpoints. Finish 1st for "+GameBootstrap.FinishBonus[0].ToString("N0")+" pts."
     };
 
     void DrawGuide()
@@ -460,9 +480,9 @@ public partial class RaceHUD
         Button(PauseItem(3),"MAIN MENU");
     }
 
-    static readonly float[] CupColumns={0f,.092f,.279f,.382f,.50f,.62f,.74f,.858f,1f};
-    static readonly float[] SoloColumns={0f,.092f,.337f,.44f,.558f,.678f,.822f,.822f,1f};
-    static readonly string[] Headings={"RANK","SHIP","FINISH","CP","TARGET","BONUS","RACE","TOTAL"};
+    static readonly float[] CupColumns={0f,.078f,.256f,.422f,.526f,.66f,.79f,.887f,1f};
+    static readonly float[] SoloColumns={0f,.09f,.287f,.465f,.57f,.721f,.863f,.863f,1f};
+    static readonly string[] Headings={"RANK","SHIP","FINISH   PTS","CP PTS","TARGETS","RIVAL KO","RACE","TOTAL"};
 
     void DrawResults()
     {
@@ -496,20 +516,25 @@ public partial class RaceHUD
                 string value=i<0?Headings[k]:k switch {
                     0 => GameBootstrap.Ordinal(i+1),
                     1 => (me?"YOU  ":"")+racer.ship.spec.name,
-                    2 => racer.finished?GameBootstrap.Ordinal(racer.finishPos):"--",
+                    2 => racer.finished?GameBootstrap.Ordinal(racer.finishPos)+"  +"+racer.finishBonus.ToString("N0"):"--",
                     3 => racer.cpScore.ToString("N0"),
-                    4 => racer.targetScore.ToString("N0"),
-                    5 => racer.finished?racer.finishBonus.ToString("N0"):"--",
+                    4 => racer.targetsDestroyed+"  +"+racer.targetScore.ToString("N0"),
+                    5 => racer.Knockouts+"  +"+racer.KnockoutScore.ToString("N0"),
                     6 => racer.Score.ToString("N0"),
                     _ => p.Points(racer).ToString("N0")
                 };
                 float a=columns[k], b=columns[k+1];
                 Rect cell=Box(.062f+.885f*a,y,.885f*(b-a)-.009f,.066f);
-                Text(cell,value,i<0?.027f:k==7?.04f:me && k==1?.03f:.034f,
+                bool compact=(k==1 && me) || k==2 || k==4 || k==5;
+                Text(cell,value,i<0?.026f:k==7?.038f:compact?.0295f:.033f,
                     i<0?Frost:k==7?Lemon:Color.white,k==7 && i>=0,
                     k<2?TextAnchor.MiddleLeft:k==2?TextAnchor.MiddleCenter:TextAnchor.MiddleRight);
             }
         }
+        var finish=GameBootstrap.FinishBonus;
+        Caption(Box(.058f,.784f,.89f,.042f),
+            $"ゴール順位点　1位 {finish[0]:N0}点 ～ 8位 {finish[7]:N0}点　　的1個 {TargetField.Points}点　　撃墜1機 {Racer.KnockoutPoints}点",
+            $"Finish {finish[7]} - {finish[0]:N0} pts   /   Target {TargetField.Points} pts each   /   Rival KO {Racer.KnockoutPoints} pts each",.028f,Frost);
         for (int i=0;i<2;i++)
         {
             float x=.055f+i*.212f;

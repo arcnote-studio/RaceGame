@@ -19,7 +19,7 @@ public class TargetField : MonoBehaviour
 {
     public const float HitRadius = 4.5f;
     public const int Count = 10;          // 1周に置く数
-    public const int Points = 50;         // 1つ壊したときの点（1周分全部で、CP1回の1位と4～5位の差くらい）
+    public const int Points = 200;
     public const float MaxHp = 3f;
     int activeLap=1;
     public int ActiveLap => activeLap;
@@ -174,7 +174,7 @@ public class TargetField : MonoBehaviour
         if (t.hp > 0.01f) return;
         t.alive = false;
         t.tf.gameObject.SetActive(false);
-        owner.AddTargetPoints(Points);
+        owner.DestroyTarget();
         if (owner.isPlayer) PlayerDestroyed++;
         Explode(t.Position, owner.ship.Velocity * 0.6f, 14);
     }
@@ -551,13 +551,15 @@ public partial class MainCannon : MonoBehaviour
             field.Damage(hit.target,power,owner);
             return true;
         }
-        if (hit.pilot==null || hit.pilot.finished) return false;
+        if (hit.pilot==null || hit.pilot==owner || hit.pilot.finished || owner.finished) return false;
         var other=hit.pilot.ship;
         if (!other.TakeHit(power)) return false;
         ShipHits++;
         if (owner.isPlayer)
             Confirm(new HitCue(other.transform.position,other.Velocity,other.spec.name,other.Recovering));
-        if (!other.Recovering) field.Explode(other.transform.position,other.Velocity*.9f,3);
+        // TakeHit は既に墜落中の相手やバリアに対して false。最後の一撃だけを数える。
+        if (other.Recovering) owner.KnockOutRival();
+        else field.Explode(other.transform.position,other.Velocity*.9f,3);
         return true;
     }
 

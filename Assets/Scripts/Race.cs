@@ -10,9 +10,13 @@ public class Racer
     public bool isPlayer;
 
     public int cp;              // 通過したチェックポイントの数（1周4つ×3周=12でゴール）
-    public int cpScore, targetScore, finishBonus;
-    public int Score => cpScore + targetScore + finishBonus;
-    public int targetsDestroyed;
+    public const int KnockoutPoints = 600;
+    public int cpScore, finishBonus;
+    public int targetsDestroyed { get; private set; }
+    public int Knockouts { get; private set; }
+    public int targetScore => targetsDestroyed * TargetField.Points;
+    public int KnockoutScore => Knockouts * KnockoutPoints;
+    public int Score => cpScore + targetScore + KnockoutScore + finishBonus;
     public bool finished;
     public int finishPos;       // ゴールした順（1から）
     public float finishTime;
@@ -24,11 +28,22 @@ public class Racer
     public int smallPopupPoints;
     public float smallPopupTime;
 
-    public void AddTargetPoints(int p)
+    public void DestroyTarget()
     {
-        targetScore += p;
         targetsDestroyed++;
-        smallPopupPoints = p;
+        ShowPoints(TargetField.Points);
+    }
+
+    public void KnockOutRival()
+    {
+        Knockouts++;
+        ShowPoints(KnockoutPoints);
+    }
+
+    void ShowPoints(int points)
+    {
+        // 貫通・範囲攻撃で同時に得た分は一度に見せる。
+        smallPopupPoints = (smallPopupTime>1f ? smallPopupPoints : 0) + points;
         smallPopupTime = 1.2f;
     }
 }

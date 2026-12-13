@@ -1,0 +1,66 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+// 近くの地形・建物を区画ごとに結合。色のαは Landscape.shader の材質番号。
+sealed class LandscapeBatch : MeshBuilder
+{
+    public const float Sea = -85f;
+    public const byte Metal = 0, Windows = 50, Sign = 100, Rock = 150, Water = 200, Falls = 250;
+    readonly List<Color32> colors = new List<Color32>();
+    readonly Material material;
+    readonly Transform parent;
+
+    public LandscapeBatch(Track track,Transform parent)
+    {
+        this.parent=parent;
+        material=RaceArt.Own(new Material(Resources.Load<Shader>("Landscape")));
+        material.SetFloat("_Route",track.CourseId);
+        Bounds bounds=track.GetBounds();
+        Vector3 c=bounds.center;
+        float w=bounds.extents.x+2400, d=bounds.extents.z+2400;
+        c.y=Sea;
+        Face(c+new Vector3(-w,0,-d),c+new Vector3(-w,0,d),c+new Vector3(w,0,d),c+new Vector3(w,0,-d),
+            new Color32(255,255,255,Water));
+        Flush("Water");
+    }
+
+    public void Face(Vector3 a,Vector3 b,Vector3 c,Vector3 d,Color32 color)
+    {
+        AddQuad(a,b,c,d,Vector3.Cross(b-a,d-a).normalized);
+        for (int i=0;i<4;i++) colors.Add(color);
+        if (color.a!=Windows && color.a!=Falls) return;
+        // 単位はm。異なる幅の壁でも窓の間隔と滝の速さを保つ。
+        int v=uvs.Count-4;
+        float w=Vector3.Distance(a,d), h=Vector3.Distance(a,b);
+        uvs[v+1]=new Vector2(0,h);
+        uvs[v+2]=new Vector2(w,h);
+        uvs[v+3]=new Vector2(w,0);
+    }
+
+    public void Triangle(Vector3 a,Vector3 b,Vector3 c,Color32 color)
+    {
+        int v=verts.Count;
+        Vector3 n=Vector3.Cross(b-a,c-a).normalized;
+        verts.Add(a); verts.Add(b); verts.Add(c);
+        for (int i=0;i<3;i++)
+        {
+            normals.Add(n); colors.Add(color); uvs.Add(Vector2.zero); tris.Add(v+i);
+        }
+    }
+
+    public void Box(Vector3 center,Quaternion rotation,Vector3 size,Color32 color)
+    {
+        AddBox(center,rotation,size);
+        while(colors.Count<verts.Count) colors.Add(color);
+    }
+
+    public void Flush(string name)
+    {
+        if(verts.Count==0) return;
+        Mesh mesh=RaceArt.Own(ToMesh(name));
+        mesh.SetColors(colors);
+        AeroMesh.Put(parent,mesh,material);
+        mesh.UploadMeshData(true);
+        verts.Clear(); tris.Clear(); uvs.Clear(); normals.Clear(); colors.Clear();
+    }
+}

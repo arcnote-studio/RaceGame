@@ -67,6 +67,12 @@ Shader "RaceGame/AeroSurface"
                     (_Route<1.5 ? half3(.84,.38,.22) : half3(.13,.16,.36));
                 if (mode<.85)
                     rgb *= _Route<.5 ? half3(1,1,1) : (_Route<1.5 ? half3(1.08,.81,.71) : half3(.67,.72,1.03));
+                if (_Route>2.5)
+                {
+                    hazeColor=Horizon(_Route);
+                    cloud=0;
+                    if(mode<.85) rgb*= _Route<3.5 ? half3(1.37,1.12,1) : half3(1.39,1.39,.95);
+                }
                 rgb = lerp(rgb,hazeColor,haze*.91);
                 // 雲より下は空の同じ方角をサンプルし、塔の足元を背景へつなぐ。
                 if(cloud>0)

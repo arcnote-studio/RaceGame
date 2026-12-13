@@ -153,11 +153,18 @@ def cues():
     t = clock(.292)
     chime = (np.sin(TAU*740*t) + .42*np.sin(TAU*1483*t))*env(t,.002,.044)
     write("Ready",chime+.83*later(np.sin(TAU*1109*t)*env(t,.002,.062),.067),.64)
+    impacts()
+
+
+def impacts():
+    # Keep the short hit easy to distinguish from the engine on a phone speaker.
     for name, hz, seed in [("Contact",1260,117), ("Tag",2020,341)]:
         t = clock(.096 if name == "Contact" else .081)
         tick = band(t,seed,820,5650)*env(t,.0004,.009)
         shimmer = (np.sin(TAU*hz*t)+.52*np.sin(TAU*1.47*hz*t))*env(t,.0004,.016)
-        write(name,.69*tick+.74*shimmer+.24*later(tick,.014),.71)
+        body = np.sin(TAU*(hz*.64*t+1.6*(1-np.exp(-180*t))))*env(t,.001,.036)
+        snap = band(t,seed+1,1140,3980)*env(t,.0016,.022)
+        write(name,.64*tick+.84*shimmer+.82*body+.43*snap+.27*later(tick,.014),.82)
 
 
 if __name__ == "__main__":

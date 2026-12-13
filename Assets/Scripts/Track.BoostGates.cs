@@ -18,12 +18,20 @@ public partial class Track
             Vector2 bottom = new Vector2(Mathf.Sin(a),-Mathf.Cos(a)) * (TubeR-.54f);
             return new Gate(this, Mathf.Lerp(tube.x,tube.y,.58f), bottom);
         }
+        var (firstOpen, secondOpen, roll, lastOpen) = CourseId switch
+        {
+            0 => (.313f, .561f, 78, .882f),
+            1 => (.511f, .646f, -104, .89f),
+            Track.NeonBayId => (.323f, .531f, 90, .901f),
+            Track.JadeRiftId => (.218f, .463f, -135, .886f),
+            _ => (.275f, .442f, 180, .901f)
+        };
         BoostGates = new[] {
             InTunnel(tubes[0],0),
-            new Gate(this,CourseId==0 ? .313f : CourseId==1 ? .511f : .275f, 28, 12),
-            new Gate(this,CourseId==0 ? .561f : CourseId==1 ? .646f : .442f, -34,-18),
-            InTunnel(tubes[tubes.Count-1], CourseId==0 ? 78 : CourseId==1 ? -104 : 180),
-            new Gate(this,CourseId==0 ? .882f : CourseId==1 ? .89f : .901f, 4,-24)
+            new Gate(this,firstOpen,28,12),
+            new Gate(this,secondOpen,-34,-18),
+            InTunnel(tubes[tubes.Count-1],roll),
+            new Gate(this,lastOpen,4,-24)
         };
         foreach (var gate in BoostGates) BuildBoostGate(gate);
     }
