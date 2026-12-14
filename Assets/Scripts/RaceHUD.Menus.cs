@@ -5,8 +5,8 @@ using Mode = RacePlan.Mode;
 // メニューも飛行中と同じタッチ経路を使う。1回の押下で進めるのは1画面だけ。
 public partial class RaceHUD
 {
-    enum Page { Home, Single, Sets, Custom, Hangar, Audio, Guide }
-    Page page, setup;
+    enum Page { Home, Title, Single, Sets, Custom, Hangar, Options, Guide }
+    Page page, setup, returnPage;
     int cursor, course, set;
     bool details, confirmExit;
     readonly List<int> order = new List<int>(RacePlan.MaxRounds);
@@ -14,7 +14,8 @@ public partial class RaceHUD
     static readonly Color Panel = new(.016f,.071f,.153f,.94f), Highlight = new(.027f,.435f,.612f,.99f);
     static readonly string[] Modes = { "SINGLE RACE", "GRAND PRIX", "CUSTOM CUP" };
     static readonly string[] Summaries = { "Pick a course and beat your record", "Race a set on Easy or Hard", "Choose 2 to 5 races in any order" };
-    float Fit => Mathf.Min(1, Screen.width / (Screen.height * 1.68f));
+    bool TallMenu => Screen.height>Screen.width && (page==Page.Options || page==Page.Guide);
+    float Fit => TallMenu ? .84f : Mathf.Min(1, Screen.width / (Screen.height * 1.68f));
     static Rect Box(float x,float y,float w,float h) => new(Screen.width*x,Screen.height*y,Screen.width*w,Screen.height*h);
     Rect BackRect => Box(.836f,.042f,.125f,.101f);
     Rect DetailsRect => Box(.306f,.696f,.15f,.093f);
@@ -33,7 +34,9 @@ public partial class RaceHUD
     Rect OrderRect(int i) => Box(.044f,.225f+.132f*i,.403f,.115f);
     Rect UpRect(int i) => Box(.295f,.225f+.132f*i,.068f,.115f);
     Rect DeleteRect(int i) => Box(.371f,.225f+.132f*i,.076f,.115f);
-    Rect VolumeRect(int row,int k) => Box(.42f+.097f*k,.232f+.146f*row,.088f,.111f);
+    Rect VolumeRect(int row,int k) => TallMenu
+        ? Box(.334f+.128f*k,.225f+.123f*row,.116f,.102f)
+        : Box(.42f+.097f*k,.232f+.146f*row,.088f,.111f);
     Rect PauseItem(int i) => Box(.328f,.33f+.142f*i,.344f,.118f);
     Rect HomeRect => Box(.488f,.827f,.157f,.123f);
     Rect ContinueRect => Box(.66f,.827f,.29f,.123f);
@@ -41,7 +44,11 @@ public partial class RaceHUD
 
     void Open(Page target)
     {
-        if (page == Page.Audio) game.Sound.StopSample();
+        if (target == Page.Options || target == Page.Guide) returnPage = page;
+        if (page == Page.Options) game.Sound.StopSample();
+        if (target == Page.Title) LoadTitle();
+        if (page == Page.Title && target == Page.Home) ReleaseTitle();
+        controlsTab = false;
         page = target;
         cursor = 0;
         details = false;
@@ -114,21 +121,16 @@ public partial class RaceHUD
             else if (enter || Hit(ContinueRect)) game.ContinueSeries();
             return;
         }
-        if (page == Page.Audio)
+        if (page == Page.Options || page == Page.Guide)
         {
-            if (back || Hit(BackRect) || enter) { Open(Page.Home); return; }
-            for (int i=0;i<SoundFx.Channels.Length;i++)
-                for (int k=0;k<=4;k++)
-                    if (Hit(VolumeRect(i,k))) { game.Sound.SetLevel(i,k); return; }
-            for(int i=0;i<SoundFx.Samples.Length;i++)
-                if(Hit(SampleRect(i))) { game.Sound.PreviewEffect(i); return; }
-            if (Hit(RestoreAudioRect)) game.Sound.RestoreAudio();
+            if (back || Hit(BackRect) || enter || (page == Page.Guide && space)) Open(returnPage);
+            else if (page == Page.Options) HandleOptions();
             return;
         }
         if (game.Paused)
         {
             if (back || pause || enter || Hit(PauseItem(0))) { TogglePause(); return; }
-            if (Hit(PauseItem(1))) { Open(Page.Audio); return; }
+            if (Hit(PauseItem(1))) { Open(Page.Options); return; }
             if (Hit(PauseItem(2))) { game.RetryRound(); return; }
             if (Hit(PauseItem(3))) confirmExit = true;
             return;
@@ -138,21 +140,24 @@ public partial class RaceHUD
             if (back || pause || Hit(PauseRect)) TogglePause();
             return;
         }
-        if (page != Page.Home && (back || Hit(BackRect)))
+        if (page != Page.Title && (back || Hit(BackRect)))
         {
             if (back && details) { details = false; return; }
-            Open(page == Page.Hangar ? setup : Page.Home);
+            Open(page == Page.Hangar ? setup : page == Page.Home ? Page.Title : Page.Home);
             if (page == Page.Single) cursor = course;
             if (page == Page.Sets) cursor = set;
             return;
         }
-        if (page == Page.Guide) { if (enter || space) Open(Page.Home); return; }
-
         int dx=0, dy=0;
         if (Input.GetKeyDown(KeyCode.RightArrow) || Input.GetKeyDown(KeyCode.D)) dx++;
         if (Input.GetKeyDown(KeyCode.LeftArrow) || Input.GetKeyDown(KeyCode.A)) dx--;
         if (Input.GetKeyDown(KeyCode.DownArrow) || Input.GetKeyDown(KeyCode.S)) dy++;
         if (Input.GetKeyDown(KeyCode.UpArrow) || Input.GetKeyDown(KeyCode.W)) dy--;
+        if (page == Page.Title)
+        {
+            HandleTitle(dx+dy,enter || space);
+            return;
+        }
         if (page == Page.Hangar)
         {
             if (Hit(DetailsRect) || Input.GetKeyDown(KeyCode.Tab)) { details = !details; game.Sound.Click(); return; }
@@ -166,7 +171,7 @@ public partial class RaceHUD
         if (page == Page.Home)
         {
             if (Hit(ExtraRect(0))) { Open(Page.Guide); return; }
-            if (Hit(ExtraRect(1))) { Open(Page.Audio); return; }
+            if (Hit(ExtraRect(1))) { Open(Page.Options); return; }
         }
         if (page == Page.Custom)
         {
@@ -208,7 +213,9 @@ public partial class RaceHUD
         bool pressed=menuHeld && r.Contains(menuOrigin);
         Fill(r,!enabled ? Tint : pressed ? Highlight : active ? new Color(.014f,.603f,.781f) : Panel);
         if (active && enabled) Fill(new Rect(r.x,r.yMax-Unit*.006f,r.width,Unit*.006f),Frost);
-        Text(r,title,size,enabled?Color.white:new Color(.58f,.69f,.79f),true,TextAnchor.MiddleCenter);
+        r.x+=r.width*.045f;
+        r.width*=.91f;
+        Label(r,title,size*Fit,TextAnchor.MiddleCenter,enabled?Color.white:new Color(.58f,.69f,.79f),true,true);
     }
 
     void Header(string label)
@@ -256,6 +263,7 @@ public partial class RaceHUD
 
     void DrawSelect()
     {
+        if (page==Page.Title) { DrawTitle(); return; }
         if (page==Page.Guide) { DrawGuide(); return; }
         Fill(Box(.487f,0,.513f,1),Navy);
         if (page==Page.Hangar) { DrawHangar(); return; }
@@ -263,16 +271,16 @@ public partial class RaceHUD
         if (page==Page.Home)
         {
             Text(Box(.044f,.03f,.405f,.066f),"AERIAL  RACING",.035f,Frost,true);
-            Text(Box(.038f,.081f,.423f,.139f),"RACEGAME",.114f,Color.white,true);
+            Label(Box(.041f,.081f,.423f,.139f),GameTitle,.091f*Fit,TextAnchor.MiddleLeft,Color.white,true,true);
             Fill(Box(.04f,.78f,.413f,.149f),Navy);
             Fill(Box(.04f,.78f,.006f,.149f),s.color);
             Text(Box(.062f,.792f,.35f,.06f),s.name+"    /    "+s.line,.038f,Color.white,true);
             Text(Box(.062f,.856f,.36f,.045f),s.tip,.030f,Frost);
-            Text(Box(.524f,.048f,.437f,.095f),"RACE MODE",.057f,Color.white,true);
+            Header("RACE MODE");
             for(int i=0;i<Modes.Length;i++)
                 Banner(ModeRect(i),i+1,Modes[i],Summaries[i],RouteColor[i],cursor==i);
             Button(ExtraRect(0),"HOW TO PLAY");
-            Button(ExtraRect(1),"AUDIO");
+            Button(ExtraRect(1),"OPTIONS");
             return;
         }
 
@@ -445,13 +453,23 @@ public partial class RaceHUD
 
     void DrawGuide()
     {
+        if (backdrop!=null) DrawTitleArt();
         Fill(Box(0,0,1,1),Panel);
-        Text(Box(.056f,.04f,.65f,.105f),"HOW TO PLAY",.061f,Color.white,true);
+        Text(Box(.056f,TallMenu?.019f:.04f,.65f,.105f),"HOW TO PLAY",.061f,Color.white,true);
+        Text(TallMenu ? Box(.056f,.1f,.76f,.056f) : Box(.389f,.04f,.421f,.105f),
+            "3 LAPS   /   HIGHEST SCORE WINS",.031f,Lemon,true);
         Button(BackRect,"BACK");
         for(int i=0;i<Tips.Length;i++)
         {
             float y=.19f+.128f*i;
             Fill(Box(.047f,y,.905f,.117f),Tint);
+            if (TallMenu)
+            {
+                Text(Box(.072f,y,.55f,.042f),Topics[i],.041f,Lemon,true);
+                Text(Box(.65f,y,.27f,.042f),Keys[i],.035f,Frost,false,TextAnchor.MiddleRight);
+                Label(Box(.072f,y+.039f,.855f,.071f),Tips[i],.033f,TextAnchor.MiddleLeft,Color.white,false,true);
+                continue;
+            }
             if (i!=1 && i!=5)
                 Icon(i==0?3:i==2?1:i==3?2:0,new Vector2(.091f*Screen.width,(y+.059f)*Screen.height),Unit*.097f);
             Text(Box(.14f,y+.004f,.128f,.061f),Topics[i],.035f,Lemon,true);
@@ -460,25 +478,25 @@ public partial class RaceHUD
         }
     }
 
-    Rect SampleRect(int i) => i<4 ? Box(.256f+.136f*i,.042f,i==3?.146f:.125f,.101f)
-        : Box(.097f+.177f*(i-4),.835f,.166f,.11f);
-    Rect RestoreAudioRect => Box(.63f,.835f,.266f,.11f);
+    Rect SampleRect(int i) => TallMenu ? Box(.031f+.238f*(i%4),.74f+.11f*(i/4),.224f,.093f)
+        : Box(.035f+.111f*i,.835f,.104f,.113f);
+    Rect RestoreAudioRect => TallMenu ? SampleRect(7) : Box(.812f,.835f,.153f,.113f);
 
     void DrawAudio()
     {
-        Fill(Box(0,0,1,1),Panel);
-        Text(Box(.067f,.04f,.47f,.1f),"AUDIO",.066f,Color.white,true);
         for(int i=0;i<SoundFx.Samples.Length;i++)
-            Button(SampleRect(i),SoundFx.Samples[i],false,.028f);
-        Button(BackRect,"BACK");
+            Button(SampleRect(i),SoundFx.Samples[i],false,TallMenu?.035f:.026f);
         for(int i=0;i<SoundFx.Channels.Length;i++)
         {
-            Text(Box(.097f,.232f+i*.146f,.287f,.111f),SoundFx.Channels[i],.049f,Frost,true);
+            var row=VolumeRect(i,0);
+            row.x=Screen.width*(TallMenu?.047f:.097f);
+            row.width=Screen.width*.269f;
+            Text(row,SoundFx.Channels[i],.049f,Frost,true);
             for(int k=0;k<=4;k++)
                 Button(VolumeRect(i,k),k==0?"OFF":(25*k)+"%",game.Sound.Level(i)==k,.032f);
         }
-        Button(RestoreAudioRect,"RESTORE AUDIO",false,.034f);
-        Text(Box(.097f,.153f,.799f,.062f),game.Sound.SampleMessage,.03f,Frost);
+        Button(RestoreAudioRect,TallMenu?"RESTORE\nAUDIO":"RESTORE AUDIO",false,TallMenu?.035f:.026f);
+        Label(Box(.097f,.153f,.799f,.062f),game.Sound.SampleMessage,.03f*Fit,TextAnchor.MiddleLeft,Frost,false,true);
     }
 
     void DrawPause()
@@ -498,7 +516,7 @@ public partial class RaceHUD
         Text(sub,game.Interrupted || game.Sound.Blocked ? "Tap RESUME to restore sound and flight" :
             game.Plan.Name+"    /    "+game.track.Route.name,.038f,Frost,true,TextAnchor.MiddleCenter);
         Button(PauseItem(0),"RESUME",true);
-        Button(PauseItem(1),"AUDIO");
+        Button(PauseItem(1),"OPTIONS");
         Button(PauseItem(2),"RESTART RACE");
         Button(PauseItem(3),"MAIN MENU");
     }

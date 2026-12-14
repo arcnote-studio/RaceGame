@@ -196,13 +196,22 @@ public static class ProjectSetup
             .Replace("user-scalable=no, shrink-to-fit=yes", "user-scalable=no")
             .Replace("/iPhone|iPad|iPod|Android/i.test(navigator.userAgent)",
                 "/iPhone|iPad|iPod|Android/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)");
+        // 端末上の既存の保存先を保つため、productName はそのままで表示名だけ変更する。
+        string title = System.Net.WebUtility.HtmlEncode(RaceHUD.GameTitle);
+        File.Copy("Assets/Resources/Title/Wordmark.png", Path.Combine(BuildDir, "TemplateData/Wordmark.png"), true);
         html = html.Replace("</head>", @"    <style>
-      html,body{margin:0;overflow:hidden;overscroll-behavior:none;}
-      #unity-canvas{touch-action:none;display:block;}
+      html,body{margin:0;overflow:hidden;overscroll-behavior:none;background:#061329;}
+      #unity-container.unity-desktop{box-shadow:0 12px 64px #0009;}
+      .unity-desktop #unity-footer{background:#eef6fc;height:38px;}
+      #unity-build-title{font-weight:bold;font-style:italic;color:#09264b;}
+      #unity-canvas{touch-action:none;display:block;background:#061329;}
+      #unity-logo{width:min(68vw,320px);height:min(34vw,160px);background:url('TemplateData/Wordmark.png?v=" + buildId + @"') no-repeat center/contain;}
+      #unity-progress-bar-empty{margin:14px auto 0;}
       #unity-container.unity-mobile{inset:0;width:100%;height:100%;width:100dvw;height:100dvh;}
     </style>
   </head>");
-        html = html.Replace("<title>Unity Web Player | RaceGame</title>", "<title>RaceGame - Hover Race Prototype</title>");
+        html = html.Replace("<title>Unity Web Player | RaceGame</title>", "<title>" + title + "</title>")
+            .Replace("id=\"unity-build-title\">RaceGame<", "id=\"unity-build-title\">" + title + "<");
         File.WriteAllText(path, html);
     }
 }

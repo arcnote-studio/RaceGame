@@ -3,12 +3,17 @@
   <head>
     <meta charset="utf-8">
     <meta http-equiv="Content-Type" content="text/html; charset=utf-8">
-    <title>RaceGame - Hover Race Prototype</title>
+    <title>SKY GUN RACE</title>
     <link rel="shortcut icon" href="TemplateData/favicon.ico">
     <link rel="stylesheet" href="TemplateData/style.css">
       <style>
-      html,body{margin:0;overflow:hidden;overscroll-behavior:none;}
-      #unity-canvas{touch-action:none;display:block;}
+      html,body{margin:0;overflow:hidden;overscroll-behavior:none;background:#061329;}
+      #unity-container.unity-desktop{box-shadow:0 12px 64px #0009;}
+      .unity-desktop #unity-footer{background:#eef6fc;height:38px;}
+      #unity-build-title{font-weight:bold;font-style:italic;color:#09264b;}
+      #unity-canvas{touch-action:none;display:block;background:#061329;}
+      #unity-logo{width:min(68vw,320px);height:min(34vw,160px);background:url('TemplateData/Wordmark.png?v=2419cb4cc2d843eb9f7ba662867f0641') no-repeat center/contain;}
+      #unity-progress-bar-empty{margin:14px auto 0;}
       #unity-container.unity-mobile{inset:0;width:100%;height:100%;width:100dvw;height:100dvh;}
     </style>
   </head>
@@ -25,7 +30,7 @@
       <div id="unity-footer">
         <div id="unity-logo-title-footer"></div>
         <div id="unity-fullscreen-button"></div>
-        <div id="unity-build-title">RaceGame</div>
+        <div id="unity-build-title">SKY GUN RACE</div>
       </div>
     </div>
     <script>
@@ -57,12 +62,12 @@
       }
 
       var buildUrl = "Build";
-      var loaderUrl = buildUrl + "/docs.loader.js?v=53aab0003e534d5f864ed1f6867026b9";
+      var loaderUrl = buildUrl + "/docs.loader.js?v=2419cb4cc2d843eb9f7ba662867f0641";
       var config = {
         arguments: [],
-        dataUrl: buildUrl + "/docs.data.unityweb?v=53aab0003e534d5f864ed1f6867026b9",
-        frameworkUrl: buildUrl + "/docs.framework.js.unityweb?v=53aab0003e534d5f864ed1f6867026b9",
-        codeUrl: buildUrl + "/docs.wasm.unityweb?v=53aab0003e534d5f864ed1f6867026b9",
+        dataUrl: buildUrl + "/docs.data.unityweb?v=2419cb4cc2d843eb9f7ba662867f0641",
+        frameworkUrl: buildUrl + "/docs.framework.js.unityweb?v=2419cb4cc2d843eb9f7ba662867f0641",
+        codeUrl: buildUrl + "/docs.wasm.unityweb?v=2419cb4cc2d843eb9f7ba662867f0641",
         streamingAssetsUrl: "StreamingAssets",
         companyName: "ArcNote",
         productName: "RaceGame",

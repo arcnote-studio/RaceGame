@@ -1,13 +1,13 @@
-# RaceGame
+# SKY GUN RACE
 
-近未来3Dホバーレース（射撃メイン・8機・スマホ向け）の試作プロジェクト。
+スマホ向けの3D空中シューティングレース。チェックポイントとゴールの着順に、的の破壊やライバル撃墜の得点を加え、合計点で勝敗を決めます。
 
 - エンジン: Unity 6 (6000.3.25f1) / URP
 - テスト: WebGL ビルドを GitHub Pages（`docs/` フォルダ）で公開し、スマホのブラウザで確認
 
 ## 遊び方
 
-タイトルでモードを選び、コースやセットを指定してから機体を選択します。いずれも自機とCPU7機で、1レースは3周です。
+タイトルで START を押してモードを選び、コースやセットを指定してから機体を選択します。いずれも自機とCPU7機で、1レースは3周です。モード選択の BACK でタイトルに戻ります。タイトルでは矢印キーまたは WASD で項目を選び、Enter またはスペースで決定できます。
 
 | モード | 内容 |
 | --- | --- |
@@ -42,7 +42,9 @@ SINGLE RACE と CUSTOM CUP では次の13コースを選べます。飛べる幅
 
 - 連戦は全員が同じ機体を使い続けます。各戦の得点（RACE）を加算し、合計（TOTAL）で順位が決まります。同点なら各戦の着順の合計が小さい方を上位とし、それも同じなら直近の着順を使います。順位確定後に NEXT RACE で続行します。
 - 画面上部の PAUSE または P キーで一時停止できます。RESTART RACE でそのレースだけをやり直せます。メインメニューに戻る、ページを再読み込みする、アプリを閉じると連戦の途中経過は失われます。記録、最後に選んだ機体と音量は端末のアプリまたはブラウザに保存します。
-- HOW TO PLAY で遊び方を確認できます。AUDIO で音楽・アナウンス・効果音・エンジン音を OFF / 25 / 50 / 75 / 100% から個別に選びます。設定は端末に保存され、選んだ種類の音だけを試聴できます。
+- HOW TO PLAY で遊び方を確認できます。OPTIONS はタイトル、モード選択、ポーズから開けます。設定は端末に保存します。BACK で元の画面へ戻ります。
+- OPTIONS の AUDIO で音楽・アナウンス・効果音・エンジン音を OFF / 25 / 50 / 75 / 100% から個別に選び、試聴できます。
+- CONTROLS でタッチ感度を 75 / 100 / 125% から選べます。数値が大きいほど短い操作で大きく曲がります。VERTICAL AXIS を INVERTED にすると、下へドラッグ、S、下矢印で上昇します。RESET CONTROLS は操作設定だけを初期値（100%、NORMAL）に戻します。
 - 自機の耐久が残り25%以下になると、HULL が赤くなり、低めの音が2回鳴ります。25%以下の間は約3秒ごとに繰り返し、回復して25%を超えるか撃墜されると止まります。
 - 銃のオーバーヒート時には高い音から下がる短い2音、ブーストのオーバーヒート時には空気が抜けるような下降音がそれぞれ一度鳴ります。複数の警告が同時に出たときは、初回の耐久警告を優先し、音を重ねず順番に鳴らします。
 - AUDIO 画面下の LOW HULL（耐久低下）、GUN HOT（銃の過熱）、BOOST HOT（ブーストの過熱）で警告音を試聴できます。音量は EFFECTS で調整します。
@@ -142,6 +144,10 @@ SINGLE RACE と CUSTOM CUP では次の13コースを選べます。飛べる幅
 英語の音声7点とゴール曲「Afterglow」は `Assets/Resources/RaceAudio/` に収録しました。音声は [Kokoro-82M](https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX) の [af_heart](https://huggingface.co/hexgrad/Kokoro-82M/blob/main/VOICES.md) でローカル合成しました。ゴール曲の譜面と音源合成、発音、生成手順は `Tools/RaceAudio.py` にあります。再生時はUnityの音源だけを使います。
 
 ## グラフィックの構成
+
+タイトル背景はアプリの起動やWebページの再読み込みごとに雲海 → ビル街 → 隕石帯の順で切り替えます。背景だけを差し替える場合は `Assets/Resources/Title/` の `Skyline.jpg`、`Highrise.jpg`、`Meteor.jpg` を置き換えます。各画像は文字なしの生成原画を 1672×940 に切り出したものです。表示中の1枚とロゴだけを読み込み、モード選択で解放します。
+
+タイトル文字の変更は同じフォルダの `Name.txt` を上下2行で編集し、Windows で `pwsh -File Tools/TitleLettering.ps1` を実行します。Arial Black の文字を透過PNGの `Wordmark.png` に組みます。Webの読み込み画面もビルド時に同じロゴを参照します。モード選択とブラウザの表題には2行をつなげた名前が出ます。セーブの保存先に関わる Unity の productName は維持します。
 
 雲海、操作アイコン、コース標識、峡谷の岩肌の生成原画は `Assets/Resources/` の `CloudSea.png`、`PilotAtlas.png`、`FlightSignals.png`、`ReverseThrust.png`、`JadeGneiss.png` です。岩肌は画像生成で灰色の片麻岩と花崗岩の縦割れを正面から均一な光で描きました。Unity で最大1,024ピクセル、ミップマップありで取り込み、岩壁と棚に三方向から投影しています。機体は `HullBuilder.cs` で機種ごとに組み立てます。`Airframe.cs` が本体と噴射のメッシュを切り替え、`Jet.shader` が噴射の長さと方向を制御します。`AeroSurface.shader` で塗装やキャノピーに空の反射を加えます。軌道塔と通信衛星は `OrbitalLift.cs`、洋上風車と島は `WindFarm.cs`、ミニマップは `CourseMap.cs` でコースの形状に合わせて生成します。都市は `NeonCity.cs`、渓谷と坑口は `MountainValley.cs` で生成し、`LandscapeBatch.cs` が区画ごとに結合します。窓明かりや川、岩と草木の表現は `Landscape.shader`、滝の流れと飛び込む瞬間の透け方は `RiftWater.shader`、地平線と空は `RouteLight.hlsl` が担当します。コースの中心線および誘導灯・筒の位置は `Track.cs`、空中標識の配置と点灯は `FlightGuide.cs` と `FlightGuide.shader`、進路の矢印は `RaceHUD.cs` が担当します。
 

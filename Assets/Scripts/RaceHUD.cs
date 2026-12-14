@@ -37,7 +37,7 @@ public partial class RaceHUD : MonoBehaviour
     Vector2 BrakeCenter => new Vector2(Screen.width - Unit * 0.38f, Unit * 0.159f);
     float BrakeR => Unit * 0.082f;
     Rect BrakeLabelRect => new Rect(BrakeCenter.x-Unit*.084f,Screen.height-Unit*.072f,Unit*.168f,Unit*.046f);
-    float StickRange => Unit * 0.15f;
+    float StickRange => Unit * 0.15f / (.75f + .25f*sensitivity);
     const float StickDead = 0.15f;
 
 #if UNITY_WEBGL && !UNITY_EDITOR
@@ -59,7 +59,8 @@ public partial class RaceHUD : MonoBehaviour
         Input.simulateMouseWithTouches = false;
         white = Texture2D.whiteTexture;
         debugInfo = Application.absoluteURL.Contains("debug");
-
+        sensitivity = Mathf.Clamp(PlayerPrefs.GetInt(SensitivityKey,1),0,2);
+        inverted = PlayerPrefs.GetInt(InvertKey,0) == 1;
     }
 
     void ResetPointers()
@@ -141,7 +142,7 @@ public partial class RaceHUD : MonoBehaviour
         keyStick = Vector2.MoveTowards(keyStick, k, 5f * dt);
 
         ShipInput.Steer = Mathf.Clamp(touchStick.x + keyStick.x, -1f, 1f);
-        ShipInput.Lift = Mathf.Clamp(touchStick.y + keyStick.y, -1f, 1f);
+        ShipInput.Lift = Mathf.Clamp(touchStick.y + keyStick.y, -1f, 1f) * (inverted ? -1 : 1);
         ShipInput.Boost = touchBoost || Input.GetKey(KeyCode.Space);
         ShipInput.Brake = touchBrake || Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift);
         ShipInput.FirePressed = firePressed || Input.GetKeyDown(KeyCode.J) || Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.K);
@@ -324,7 +325,7 @@ public partial class RaceHUD : MonoBehaviour
         GUI.color=c; GUI.DrawTexture(r,white); GUI.color=old;
     }
 
-    void Label(Rect r,string message,float size,TextAnchor align,Color color,bool italic=false,bool fitWidth=false)
+    void Label(Rect r,string message,float size,TextAnchor align,Color color,bool italic=false,bool fitWidth=false,bool outline=true)
     {
         if(style==null) style=new GUIStyle(GUI.skin.label) { padding=new RectOffset(),wordWrap=false,clipping=TextClipping.Overflow };
         style.fontSize=Mathf.Max(8,Mathf.RoundToInt(Unit*size));
@@ -334,6 +335,12 @@ public partial class RaceHUD : MonoBehaviour
         {
             float width=style.CalcSize(new GUIContent(message)).x;
             if(width>r.width) style.fontSize=Mathf.Max(1,Mathf.FloorToInt(style.fontSize*r.width/width));
+        }
+        if (!outline)
+        {
+            style.normal.textColor=color;
+            GUI.Label(r,message,style);
+            return;
         }
         float d=Mathf.Max(1,Unit*size*.048f);
         var shade=r;
@@ -355,13 +362,13 @@ public partial class RaceHUD : MonoBehaviour
     {
         if(Event.current.type!=EventType.Repaint || game==null || game.ship==null) return;
         if(confirmExit) DrawPause();
-        else if(page==Page.Audio) DrawAudio();
+        else if(page==Page.Options) DrawOptions();
         else if(game.Paused) DrawPause();
         else if(game.phase==GameBootstrap.Phase.Select) DrawSelect();
         else if(game.phase==GameBootstrap.Phase.Finish) DrawFinish();
         else if(game.phase==GameBootstrap.Phase.Results) DrawResults();
         else { DrawRace(); Button(PauseRect,"PAUSE",false,.031f); }
-        if(Screen.height>Screen.width)
+        if(Screen.height>Screen.width && page!=Page.Title && page!=Page.Options && page!=Page.Guide)
         {
             var r=new Rect(0,Screen.height*.42f,Screen.width,Screen.height*.12f);
             Fill(r,Navy);
