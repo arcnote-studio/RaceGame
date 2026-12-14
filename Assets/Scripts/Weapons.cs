@@ -22,7 +22,8 @@ public class TargetField : MonoBehaviour
     public const float MaxHp = 3f;
     int activeLap=1;
     public int ActiveLap => activeLap;
-    public bool Eligible(Racer racer) => !racer.finished && 1+racer.cp/GameBootstrap.CpPerLap==activeLap;
+    // 先頭の周回で一斉補充。後続も表示中の的をその場で狙える。
+    public bool Eligible(Racer racer) => !racer.finished;
 
     public void BeginLap(int lap)
     {

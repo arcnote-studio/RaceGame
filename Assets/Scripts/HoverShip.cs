@@ -43,6 +43,8 @@ public partial class HoverShip : MonoBehaviour
     public float orbitRate = 2.12f; // 周方向の最大角速度（rad/s）
 
     [HideInInspector] public Track track;
+    public int LapLimit { get; set; } = GameBootstrap.Laps;
+    float FinishDistance => track.Length * LapLimit;
     [HideInInspector] public bool controlEnabled;
 
     // レース用
@@ -87,6 +89,7 @@ public partial class HoverShip : MonoBehaviour
     public bool GateActive => Time.time < gateEnd;
     public int GatePasses { get; private set; }
     public int GateStreak { get; private set; }
+    public int BestGateStreak { get; private set; }
     int lastGateIndex=-1;
     public const float RocketDuration = 1.5f;
     float rocketEnd = -1f, rocketLength = RocketDuration;
@@ -116,9 +119,11 @@ public partial class HoverShip : MonoBehaviour
         threatUntil=Time.time+Mathf.Max(.075f,Time.deltaTime*1.5f);
     }
 
+    public int Blocks { get; private set; }
     public bool BlockRear(Vector3 approach)
     {
         if (!RearGuard || Vector3.Dot(approach,MoveDir)<=0) return false;
+        Blocks++;
         blockedAt=Time.time;
         return true;
     }
@@ -197,7 +202,7 @@ public partial class HoverShip : MonoBehaviour
     // バリアで吸収した場合は、失速・振動・命中の通知を発生させない。
     public bool TakeHit(float damage)
     {
-        if (RocketActive || Recovering || damage <= 0 || Progress >= track.Length*GameBootstrap.Laps) return false;
+        if (RocketActive || Recovering || damage <= 0 || Progress >= FinishDistance) return false;
         Speed = Mathf.Max(0f, Speed - HitSlow * damage / Armor);
         HitsTaken++;
         HitFlash = 1f;
@@ -321,11 +326,12 @@ public partial class HoverShip : MonoBehaviour
 
     void CheckGate(float from, Vector2 previous)
     {
-        if (!controlEnabled || from >= track.Length * GameBootstrap.Laps) return;
+        if (!controlEnabled || from >= FinishDistance) return;
         int index=track.CrossedBoostIndex(from,Progress,previous,new Vector2(X,Y));
         if(index<0) return;
         if(input.brake && !track.BoostGates[index].apex) return;
         GateStreak=GateActive && lastGateIndex+1==index && track.BoostGates[index].step>1 ? GateStreak+1:1;
+        BestGateStreak=Mathf.Max(BestGateStreak,GateStreak);
         lastGateIndex=index;
         if(track.BoostGates[index].apex)
         {
@@ -414,9 +420,12 @@ public partial class HoverShip : MonoBehaviour
                 if(Time.time>DriftExitUntil+1.6f && Speed<maxSpeed*1.12f)
                     Speed=Mathf.Min(maxSpeed*1.12f,Speed+maxSpeed*.12f*Mathf.Clamp01(driftArc*2));
                 DriftExitUntil=Time.time+.57f;
-                DriftBoosts++;
+                if (Progress<FinishDistance) DriftBoosts++;
             }
-            else if (driftTime > 0.8f && !brake && !Boosting) { Speed += driftExitBoost; DriftBoosts++; }
+            else if (driftTime > 0.8f && !brake && !Boosting) {
+                Speed += driftExitBoost;
+                if (Progress<FinishDistance) DriftBoosts++;
+            }
         }
         if (Drifting)
         {

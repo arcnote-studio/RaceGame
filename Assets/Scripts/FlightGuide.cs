@@ -126,7 +126,8 @@ public sealed class FlightGuide
         foreach (var arc in arches)
         {
             float ahead=course.Wrap(arc.s-progress);
-            bool show=visible && (ahead<720 || ahead>course.Length-18);
+            // カメラが上枠・下枠を横切る前に消す。通過後や周回直後に再表示しない。
+            bool show=visible && ahead>46 && ahead<720;
             if (arc.pair.enabled!=show) arc.pair.enabled=show;
         }
         renderer.enabled = visible;

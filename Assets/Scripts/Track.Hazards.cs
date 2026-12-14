@@ -142,7 +142,7 @@ public partial class HoverShip
     void ObstacleImpact(int damage,float loss,Vector2 away)
     {
         if(RocketActive || Recovering || !controlEnabled || Time.time<ObstacleUntil ||
-            Progress>=track.Length*GameBootstrap.Laps) return;
+            Progress>=FinishDistance) return;
         recoil=away*17;
         RemoveOutward(-away);
         Speed*=1-loss;

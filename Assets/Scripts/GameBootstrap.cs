@@ -43,7 +43,22 @@ public class GameBootstrap : MonoBehaviour
     bool readyToLaunch, rocketUsed;
     int startFrame;
     float lapStart;
-    public int CpTotal => Laps * CpPerLap;
+    public bool Practice => Plan!=null && Plan.Practice;
+    public int LapCount => Practice ? 1 : Laps;
+    public int CpTotal => LapCount * CpPerLap;
+    // 単戦の得点順位を求めるとき、結果画面で使う連戦の並びは変更しない。
+    public int ScorePlace
+    {
+        get
+        {
+            int place=1, score=player.Score;
+            foreach (var other in racers)
+                if (other.Score>score || (other.Score==score && other.position<player.position)) place++;
+            return place;
+        }
+    }
+    public long NewAwards { get; private set; }
+    public bool ProgressSaved { get; private set; }
 
     public const int Laps = 3, CpPerLap = 4, ShipCount = 8, PlayerSlot = 4;
     public const float StartProgress = -25f;
@@ -64,6 +79,7 @@ public class GameBootstrap : MonoBehaviour
 
     void Awake()
     {
+        FlightLog.Load();
         Plan = pending;
         pending = null;
         automatic = Application.absoluteURL.Contains("autotest");
@@ -89,10 +105,12 @@ public class GameBootstrap : MonoBehaviour
 
         for (int i = 0; i < ShipCount; i++)
         {
-            var slot=GridSlot(i);
+            if (Practice && i!=PlayerSlot) continue;
+            var slot=Practice ? new Vector2(0,StartProgress) : GridSlot(i);
             var go = new GameObject(i == PlayerSlot ? "Player" : "CPU" + i);
             var s = go.AddComponent<HoverShip>();
             var r = new Racer { ship = s, isPlayer = i == PlayerSlot };
+            s.LapLimit=LapCount;
             s.Init(track, slot.y, slot.x);
             s.Effects = targets;
             s.usePlayerInput = r.isPlayer;
@@ -110,7 +128,7 @@ public class GameBootstrap : MonoBehaviour
             }
             racers.Add(r);
         }
-        player = racers[PlayerSlot];
+        player = racers[Practice?0:PlayerSlot];
         UpdatePositions();
         ship = player.ship;
         cannon = player.gun;
@@ -156,7 +174,7 @@ public class GameBootstrap : MonoBehaviour
     public void Begin(RacePlan plan)
     {
         if (phase != Phase.Select || ChangingScene) return;
-        if (plan.Course != track.CourseId) { Reload(plan); return; }
+        if (plan.Practice || plan.Round>0 || plan.Course != track.CourseId) { Reload(plan); return; }
         Plan = plan;
         StartRace();
     }
@@ -307,7 +325,7 @@ public class GameBootstrap : MonoBehaviour
             lastLap = Time.time - lapStart;
             if (bestLap < 0f || lastLap < bestLap) bestLap = lastLap;
             lapStart = Time.time;
-            if (lap < Laps)
+            if (lap < LapCount)
             {
                 lap++;
                 lapFlash = 3f;
@@ -330,8 +348,18 @@ public class GameBootstrap : MonoBehaviour
         {
             UpdatePositions();
             Plan.Complete(racers);
-            if (!automatic && !quickResult && Plan.mode != RacePlan.Mode.Single)
-                NewRecord = RaceRecords.Save(Plan, raceTime, bestLap, Plan.Points(player));
+            if (Plan.Counted && !Practice && !automatic && !quickResult)
+            {
+                if (Plan.Count>1)
+                {
+                    NewRecord=RaceRecords.Save(Plan,raceTime,bestLap,Plan.Points(player));
+                    Plan.SaveProgress();
+                    ProgressSaved=Plan.HasNext;
+                }
+                int place=ScorePlace;
+                int overall=SeriesRanking().IndexOf(player)+1;
+                NewAwards=FlightLog.Record(Plan,player,place,overall,rocketUsed);
+            }
         }
     }
 
@@ -350,12 +378,12 @@ public class GameBootstrap : MonoBehaviour
                     targets.BeginLap(1+r.cp/CpPerLap);
                     track.RestoreMeteors(racers);
                 }
-                int pts = CpPoints[Mathf.Min(rank, CpPoints.Length - 1)];
+                int pts = Practice ? 0 : CpPoints[Mathf.Min(rank, CpPoints.Length - 1)];
                 r.cpScore += pts;
                 if (r.cp >= CpTotal) Finish(r);
                 else if (r.isPlayer)
                 {
-                    r.popup = string.Format("CP {0}/{1}   {2}   +{3}", r.cp, CpTotal, Ordinal(rank + 1), pts);
+                    r.popup = Practice ? $"CP {r.cp}/{CpTotal}":string.Format("CP {0}/{1}   {2}   +{3}", r.cp, CpTotal, Ordinal(rank + 1), pts);
                     r.popupTime = 2.2f;
                 }
             }
@@ -369,7 +397,7 @@ public class GameBootstrap : MonoBehaviour
         r.ship.input.fire=false;
         r.finishPos = ++finishedCount;
         r.finishTime = Time.time;
-        r.finishBonus = FinishBonus[Mathf.Min(r.finishPos - 1, FinishBonus.Length - 1)];
+        r.finishBonus = Practice ? 0 : FinishBonus[Mathf.Min(r.finishPos - 1, FinishBonus.Length - 1)];
         if (r.isPlayer)
         {
             // 単独戦の自己記録は後続を待たず、メニューへ戻る前に確定する。
@@ -476,15 +504,6 @@ public class GameBootstrap : MonoBehaviour
     {
         string suf = (n % 100 >= 11 && n % 100 <= 13) ? "th" : (n % 10 == 1 ? "st" : n % 10 == 2 ? "nd" : n % 10 == 3 ? "rd" : "th");
         return n + suf;
-    }
-
-    // 点数の高い順（同点ならゴール順）
-    public List<Racer> ScoreRanking()
-    {
-        var list = scoreOrder;
-        list.Clear(); list.AddRange(racers);
-        list.Sort((a, b) => a.Score != b.Score ? b.Score.CompareTo(a.Score) : a.position.CompareTo(b.position));
-        return list;
     }
 
     public List<Racer> SeriesRanking()

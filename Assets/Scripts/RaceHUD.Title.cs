@@ -28,6 +28,7 @@ public partial class RaceHUD
     {
         difficulty = game.Plan?.difficulty ?? (RaceDifficulty)Mathf.Clamp(
             PlayerPrefs.GetInt(DifficultyKey,(int)RaceDifficulty.Normal),0,CpuSettings.Levels.Length-1);
+        if (game.phase==GameBootstrap.Phase.Select) ReadSaves();
         // シーン再読込（レース終了、リトライ、連戦）は起動に数えない。
         if (game.phase != GameBootstrap.Phase.Select || bootArt >= 0 ||
             Application.absoluteURL.Contains("autotest")) return;

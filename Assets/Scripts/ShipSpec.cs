@@ -34,7 +34,7 @@ public sealed class WeaponSpec
 
     // 威力・消費は1回分。ミサイルの編隊は1回の命中、拡散弾は5個で表記の威力になる。
     public static readonly WeaponSpec Rapid = new("BLASTER", "機関銃", "RAPID", .10f,1f,3.5f,520,11,750,1f);
-    public static readonly WeaponSpec Long = new("LANCE", "長距離ミサイル", "PULSE", .64f,3f,16f,0,7,850,1f);
+    public static readonly WeaponSpec Long = new("LANCE", "長距離ミサイル", "PULSE", .64f,3f,16f,0,7,750,1f);
     public static readonly WeaponSpec Wide = new("SWARM", "広角ミサイル", "HEAVY", .72f,2f,11f,0,22,460,1f);
     public static readonly WeaponSpec Spread = new("SPREAD", "拡散弾", "WIDE", .34f,3.25f,10f,510,13,450,.92f);
     public static readonly WeaponSpec Heavy = new("CANNON", "爆発弾", "FLUX", .67f,4.2f,14f,695,8,630,2.4f);
@@ -75,9 +75,9 @@ public sealed class ShipSpec
             100, 100, 100, 100, 100, WeaponSpec.Rapid, new Color(.97f, .13f, .09f)),
         new(HullType.NovaB, "NOVA-B", "加速型", "加速1位　／　ブースト短め",
             99, 116, 96, 106, 91, WeaponSpec.Wide, new Color(.2f, .45f, 1f)),
-        new(HullType.BoltA, "BOLT-A", "直線型", "最高速1位　／　ブースト最短",
-            106, 94, 92, 90, 84, WeaponSpec.Long, new Color(1f, .85f, .15f)),
-        new(HullType.BoltB, "BOLT-B", "高速型", "最高速2位　／　耐久低め",
+        new(HullType.BoltA, "BOLT-A", "直線型", "最高速同率1位　／　ブースト最短",
+            104, 94, 92, 90, 84, WeaponSpec.Long, new Color(1f, .85f, .15f)),
+        new(HullType.BoltB, "BOLT-B", "高速型", "最高速同率1位　／　耐久低め",
             104, 99, 93, 88, 98, WeaponSpec.Rail, new Color(1f, .5f, .1f)),
         new(HullType.WispA, "WISP-A", "旋回型", "旋回1位　／　最高速8位",
             96, 106, 118, 92, 96, WeaponSpec.Spread, new Color(.3f, 1f, .45f)),

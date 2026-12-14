@@ -103,7 +103,7 @@ public class AIPilot : MonoBehaviour
         var track=ship.track;
         if(ship.spec==null || ship.Progress<0) return false;
         int lap=(int)(ship.Progress/track.Length);
-        if(lap>=GameBootstrap.Laps) return false;
+        if(lap>=ship.LapLimit) return false;
         float s=ship.Progress-lap*track.Length;
         for(int i=0;i<track.BoostGates.Length;i++)
         {

@@ -102,7 +102,7 @@ public partial class HoverShip
                 if(Yaw*side<0) Yaw=0;
             }
         }
-        if(!controlEnabled || from>=track.Length*GameBootstrap.Laps ||
+        if(!controlEnabled || from>=FinishDistance ||
            !track.NearFeature(from,Progress-from,0,out var entry,out float d) || d<=0) return;
 
         PassageUntil=Time.time+.84f;

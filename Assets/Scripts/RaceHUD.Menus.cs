@@ -5,7 +5,8 @@ using Mode = RacePlan.Mode;
 // メニューも飛行中と同じタッチ経路を使う。1回の押下で進めるのは1画面だけ。
 public partial class RaceHUD
 {
-    enum Page { Home, Title, Difficulty, Single, Series, Sets, Custom, Hangar, Options, Guide }
+    enum Page { Home, Title, Difficulty, Single, Series, Sets, Custom, Hangar, Options, Guide, Practice, Saves, Replace }
+    bool CoursePicker => page==Page.Single || page==Page.Practice;
     Page page, setup, returnPage;
     const string DifficultyKey = "race.difficulty";
     RaceDifficulty difficulty;
@@ -70,6 +71,7 @@ public partial class RaceHUD
         if (target == Page.Options || target == Page.Guide) returnPage = page;
         if (page == Page.Options) game.Sound.StopSample();
         if (target == Page.Title) LoadTitle();
+        if (target == Page.Home) ReadSaves();
         if (page == Page.Title && target == Page.Difficulty) ReleaseTitle();
         controlsTab = false;
         page = target;
@@ -91,10 +93,12 @@ public partial class RaceHUD
         }
         if (page == Page.Home)
         {
-            Open(i switch { 0=>Page.Single, 1=>Page.Series, 2=>Page.Custom, _=>Page.Sets });
+            if (i==5) { OpenBook(0); return; }
+            Open(i switch { 0=>Page.Single, 1=>Page.Series, 2=>Page.Custom, 3=>Page.Sets,
+                4=>Page.Practice, _=>Page.Saves });
             return;
         }
-        if (page==Page.Single || page==Page.Custom) i=CoursesInClass[i];
+        if (CoursePicker || page==Page.Custom) i=CoursesInClass[i];
         if (page == Page.Custom)
         {
             if (order.Count >= RacePlan.MaxRounds) return;
@@ -102,7 +106,7 @@ public partial class RaceHUD
             game.Sound.Click();
             return;
         }
-        if (page == Page.Single) course = i;
+        if (CoursePicker) course = i;
         else set = i;
         setup = page;
         Open(Page.Hangar);
@@ -112,10 +116,17 @@ public partial class RaceHUD
     {
         game.Sound.Click(true);
         int ship = game.selected;
-        game.Begin(setup == Page.Custom ? new RacePlan(Mode.Custom,ship,difficulty,order.ToArray()) :
+        var plan=setup == Page.Custom ? new RacePlan(Mode.Custom,ship,difficulty,order.ToArray()) :
             setup == Page.Series ? new RacePlan(RacePlan.ClassMode(flight),ship,difficulty) :
             setup == Page.Sets ? new RacePlan(set==0?Mode.CupA:Mode.CupB,ship,difficulty) :
-            new RacePlan(Mode.Single,ship,difficulty,course));
+            new RacePlan(setup==Page.Practice?Mode.Practice:Mode.Single,ship,difficulty,course);
+        previousRun=plan.Count>1?RacePlan.LoadProgress(plan.mode):null;
+        if (previousRun!=null)
+        {
+            replacement=plan;
+            Open(Page.Replace);
+        }
+        else game.Begin(plan);
     }
 
     void AskToLeave()
@@ -131,6 +142,17 @@ public partial class RaceHUD
         bool pause = Input.GetKeyDown(KeyCode.P);
         bool space = Input.GetKeyDown(KeyCode.Space);
         if (game.ChangingScene) return;
+        int dx=0, dy=0;
+        if (Input.GetKeyDown(KeyCode.RightArrow) || Input.GetKeyDown(KeyCode.D)) dx++;
+        if (Input.GetKeyDown(KeyCode.LeftArrow) || Input.GetKeyDown(KeyCode.A)) dx--;
+        if (Input.GetKeyDown(KeyCode.DownArrow) || Input.GetKeyDown(KeyCode.S)) dy++;
+        if (Input.GetKeyDown(KeyCode.UpArrow) || Input.GetKeyDown(KeyCode.W)) dy--;
+        if (bookOpen) { HandleBook(back,enter || space,dx,dy); return; }
+        if (game.phase==GameBootstrap.Phase.Select && (page==Page.Saves || page==Page.Replace))
+        {
+            HandleSaves(back,enter || space,dx+dy);
+            return;
+        }
         if (confirmExit)
         {
             if (Input.GetKeyDown(KeyCode.DownArrow) || Input.GetKeyDown(KeyCode.S)) exitSelected = true;
@@ -141,7 +163,7 @@ public partial class RaceHUD
         }
         if (Input.GetKeyDown(KeyCode.R) && game.phase != GameBootstrap.Phase.Select)
         {
-            if (game.Plan.Count == 1 || (game.phase == GameBootstrap.Phase.Results && !game.Plan.HasNext))
+            if (game.player.finished ? game.Plan.Counted && !game.Plan.HasNext : game.Plan.Count == 1)
                 game.Restart();
             else
             {
@@ -158,9 +180,10 @@ public partial class RaceHUD
         }
         if (game.phase == GameBootstrap.Phase.Results)
         {
+            if (game.NewAwards!=0 && (Hit(AwardRect) || Input.GetKeyDown(KeyCode.Tab))) { OpenBook(2); return; }
             if (Hit(HomeRect) || back)
             {
-                if (game.Plan.HasNext) AskToLeave();
+                if (!game.Plan.Counted || (game.Plan.HasNext && !game.ProgressSaved)) AskToLeave();
                 else game.Restart();
             }
             else if (enter || Hit(ContinueRect)) game.ContinueSeries();
@@ -195,16 +218,11 @@ public partial class RaceHUD
                 Page.Difficulty => Page.Title,
                 _ => Page.Home
             });
-            if (page == Page.Single) cursor = Mathf.Max(0,System.Array.IndexOf(CoursesInClass,course));
+            if (CoursePicker) cursor = Mathf.Max(0,System.Array.IndexOf(CoursesInClass,course));
             if (page == Page.Sets) cursor = set;
-            if (page == Page.Home) cursor=previous switch { Page.Series=>1,Page.Custom=>2,Page.Sets=>3,_=>0 };
+            if (page == Page.Home) cursor=previous switch { Page.Series=>1,Page.Custom=>2,Page.Sets=>3,Page.Practice=>4,Page.Saves=>6,_=>0 };
             return;
         }
-        int dx=0, dy=0;
-        if (Input.GetKeyDown(KeyCode.RightArrow) || Input.GetKeyDown(KeyCode.D)) dx++;
-        if (Input.GetKeyDown(KeyCode.LeftArrow) || Input.GetKeyDown(KeyCode.A)) dx--;
-        if (Input.GetKeyDown(KeyCode.DownArrow) || Input.GetKeyDown(KeyCode.S)) dy++;
-        if (Input.GetKeyDown(KeyCode.UpArrow) || Input.GetKeyDown(KeyCode.W)) dy--;
         if (page == Page.Title)
         {
             HandleTitle(dx+dy,enter || space);
@@ -230,6 +248,9 @@ public partial class RaceHUD
         }
         if (page == Page.Home)
         {
+            if (Hit(PracticeRect)) { Choose(4); return; }
+            if (Hit(LogRect)) { Choose(5); return; }
+            if (saves.Count>0 && Hit(ResumeRect)) { Choose(6); return; }
             if (Hit(ExtraRect(0))) { Open(Page.Guide); return; }
             if (Hit(ExtraRect(1))) { Open(Page.Options); return; }
         }
@@ -260,7 +281,7 @@ public partial class RaceHUD
             if(dx+dy!=0) SelectClass(flight+dx+dy);
             return;
         }
-        if(page==Page.Single || page==Page.Custom)
+        if(CoursePicker || page==Page.Custom)
         {
             for(int i=0;i<Tabs.Length;i++)
                 if(Hit(ClassTab(i))) { SelectClass(i); return; }
@@ -269,7 +290,8 @@ public partial class RaceHUD
         }
         int count = page == Page.Home ? Modes.Length :
             page == Page.Sets ? RacePlan.Sets.Length : CoursesInClass.Length;
-        cursor = (cursor + dx + dy*(page==Page.Custom || page==Page.Single?2:1) + count) % count;
+        int choices=page==Page.Home?count+(saves.Count>0?3:2):count;
+        cursor = (cursor + dx + dy*(page==Page.Custom || CoursePicker?2:1) + choices) % choices;
         if (enter || (space && page != Page.Custom)) { Choose(cursor); return; }
         for (int i=0;i<count;i++)
             if (Hit(page == Page.Sets ? SetRect(i) : page == Page.Home ? ModeRect(i) : CourseRect(i))) { Choose(i); return; }
@@ -378,22 +400,19 @@ public partial class RaceHUD
     {
         if (page==Page.Title) { DrawTitle(); return; }
         if (page==Page.Guide) { DrawGuide(); return; }
+        if (page==Page.Saves || page==Page.Replace) { DrawSaves(); return; }
         Fill(Box(.487f,0,.513f,1),Navy);
         // 雲の明るさにかかわらず、左上の見出しも同じ濃さで読めるようにする。
-        if (page==Page.Home || page==Page.Single || page==Page.Sets || page==Page.Difficulty)
+        if (page==Page.Home || CoursePicker || page==Page.Sets || page==Page.Difficulty)
             Fill(Box(.026f,.022f,.437f,.204f),Navy);
         if (page==Page.Difficulty) { DrawDifficulty(); return; }
         if (page==Page.Hangar) { DrawHangar(); return; }
         if (page==Page.Series) { DrawSeries(); return; }
-        var s=game.ship.spec;
         if (page==Page.Home)
         {
             Text(Box(.044f,.03f,.405f,.066f),"むずかしさ　"+LevelName,.035f,Frost,true);
             Label(Box(.041f,.081f,.423f,.139f),GameTitle,.091f*Fit,TextAnchor.MiddleLeft,Color.white,true,true);
-            Fill(Box(.04f,.78f,.413f,.149f),Navy);
-            Fill(Box(.04f,.78f,.006f,.149f),s.color);
-            Text(Box(.062f,.792f,.35f,.06f),"ゴールと射撃で得点！",.038f,Color.white,true);
-            Text(Box(.062f,.856f,.36f,.045f),"合計点がいちばん高い人が勝ち",.033f,Frost);
+            DrawHomeExtras();
             Header("どれで遊ぶ？");
             for(int i=0;i<Modes.Length;i++)
                 Banner(ModeRect(i),i+1,Modes[i],Summaries[i],RouteColor[i],cursor==i);
@@ -426,13 +445,21 @@ public partial class RaceHUD
             return;
         }
 
-        bool single=page==Page.Single;
-        Text(Box(.042f,.037f,.422f,.105f),single?"１コースで遊ぶ":"短いセット",.078f,Color.white,true);
-        Text(Box(.045f,.142f,.427f,.06f),LevelName+(single?"　　３周":"　　合計点で勝負"),.035f,Frost,true);
+        bool single=CoursePicker, practice=page==Page.Practice;
+        Text(Box(.042f,.037f,.422f,.105f),practice?"練習":single?"１コースで遊ぶ":"短いセット",.078f,Color.white,true);
+        Text(Box(.045f,.142f,.427f,.06f),practice?"１機で１周　／　記録・実績の対象外":LevelName+(single?"　　３周":"　　合計点で勝負"),.035f,Frost,true);
         Header(single?"コースをえらぶ":"セットをえらぶ");
         if (single)
         {
             CourseList(true);
+            if (practice)
+            {
+                Fill(Box(.04f,.713f,.414f,.226f),Navy);
+                Text(Box(.057f,.728f,.38f,.077f),"ライバルなし・全24コース",.037f,Color.white,true);
+                Text(Box(.057f,.803f,.38f,.053f),"的の破壊、リング、ドリフトを練習",.031f,Frost);
+                Text(Box(.057f,.856f,.38f,.053f),"「休む」から何度でもやり直せます",.031f,Frost);
+                return;
+            }
             Fill(Box(.028f,.467f,.432f,.5f),Panel);
             Text(Box(.04f,.469f,.116f,.045f),"自己ベスト",.027f,Frost,true);
             for (int col=0;col<3;col++)
@@ -528,11 +555,12 @@ public partial class RaceHUD
             Caption(new Rect(r.x+r.width*.075f,r.y+r.height*.51f,r.width*.89f,r.height*.43f),
                 entry.role+"・"+entry.Weapon.label,.030f,Color.white);
         }
-        string title = setup==Page.Single ? Track.Courses[course].name :
+        string title = setup==Page.Practice ? "練習　"+Track.Courses[course].name :
+            setup==Page.Single ? Track.Courses[course].name :
             setup==Page.Series ? RacePlan.Classes[flight]+" ６連戦" :
             setup==Page.Sets ? "セット"+(set==0?"Ａ":"Ｂ")+"　全"+RacePlan.Sets[set].Length+"戦" :
             "自由に組む　全"+order.Count+"戦";
-        Button(StartRect,"スタート　　"+title+"　／　"+LevelName,true,.039f);
+        Button(StartRect,"スタート　　"+title+(setup==Page.Practice?"　１周":"　／　"+LevelName),true,.039f);
 
         Fill(details ? Box(0,0,.487f,1) : Box(.031f,.009f,.425f,.211f),Panel);
         Fill(Box(.031f,.009f,.005f,details?.19f:.211f),s.color);
@@ -660,14 +688,20 @@ public partial class RaceHUD
         if (confirmExit)
         {
             Text(head,"レースをやめる？",.071f,Color.white,true,TextAnchor.MiddleCenter);
-            Text(sub,game.Plan.Count>1?"ここまでの連戦の点数は消えます":"今のレースの記録は残りません",.036f,Lemon,false,TextAnchor.MiddleCenter);
+            string warning=game.Practice?"練習を終了してメニューへ":
+                game.player.finished && !game.Plan.Counted?"集計中です。今やめると順位や実績が残りません":
+                game.ProgressSaved?"次のレースから再開できます":
+                game.Plan.Counted?"今回の結果は保存済み":
+                game.Plan.Round>0?"直前のレースまで保存済み。今のレースは最初から":
+                "今のレースの記録は残りません";
+            Text(sub,warning,.034f,Lemon,false,TextAnchor.MiddleCenter);
             Button(PauseItem(0),"やめない",!exitSelected);
             Button(PauseItem(1),"やめてメニューへ",exitSelected);
             return;
         }
         Text(head,"ひと休み",.075f,Color.white,true,TextAnchor.MiddleCenter);
         Text(sub,game.Interrupted || game.Sound.Blocked ? "「つづける」で音もレースも再開" :
-            game.Plan.Name+"　　"+game.track.Route.name+"　　"+Levels[(int)game.Plan.difficulty],.038f,Frost,true,TextAnchor.MiddleCenter);
+            game.Plan.Name+"　　"+game.track.Route.name+(game.Practice?"　１周":"　　"+Levels[(int)game.Plan.difficulty]),.038f,Frost,true,TextAnchor.MiddleCenter);
         Button(PauseItem(0),"つづける",true);
         Button(PauseItem(1),"オプション");
         Button(PauseItem(2),"このレースをやり直す");
@@ -676,10 +710,11 @@ public partial class RaceHUD
 
     static readonly float[] CupColumns={0f,.078f,.256f,.422f,.526f,.66f,.79f,.887f,1f};
     static readonly float[] SoloColumns={0f,.09f,.287f,.465f,.57f,.721f,.863f,.863f,1f};
-    static readonly string[] Headings={"順位","機体","ゴール","通過点","的","撃墜","今回","合計"};
+    static readonly string[] Headings={"得点順","機体","着順・得点","通過点","的","撃墜","今回","合計"};
 
     void DrawResults()
     {
+        if (game.Practice) { DrawPracticeResults(); return; }
         var p=game.Plan;
         bool cup=p.Count>1;
         var columns=cup ? CupColumns : SoloColumns;
@@ -688,7 +723,13 @@ public partial class RaceHUD
         string title = !p.Counted ? "集計中" : cup && !p.HasNext ? "最終結果" :
             cup ? "ここまでの順位" : "レース結果";
         Fill(Box(0,0,1,1),new Color(.009f,.035f,.091f,.89f));
-        Text(Box(.053f,.012f,.52f,.08f),title,.06f,Color.white,true);
+        Text(Box(.053f,.012f,.289f,.08f),title,.054f,Color.white,true);
+        int place=game.ScorePlace;
+        if (p.Counted && place<=3)
+        {
+            int medal=4-place;
+            Text(Box(.354f,.02f,.205f,.069f),"今回　"+MedalName(medal)+"メダル",.036f,MedalColor(medal),true);
+        }
         Label(Box(.053f,.09f,.525f,.054f),p.Name+"   /   "+game.track.Route.name+
             (cup ? "　"+(p.Round+1)+" / "+p.Count+"戦" : "")+"　　"+Levels[(int)p.difficulty],
             .029f*Fit,TextAnchor.MiddleLeft,Frost,false,true);
@@ -696,7 +737,7 @@ public partial class RaceHUD
             .054f,Lemon,true,TextAnchor.MiddleRight);
         if (game.NewRecord) Text(Box(.64f,.093f,.307f,.045f),"自己ベスト！",.031f,Frost,true,TextAnchor.MiddleRight);
         else if (cup && p.HasNext)
-            Text(Box(.58f,.093f,.366f,.045f),"次は　"+Track.Courses[p.NextCourse].name,.029f,Frost,true,TextAnchor.MiddleRight);
+            Text(Box(.58f,.093f,.366f,.045f),(game.ProgressSaved?"保存済み　":"")+"次は　"+Track.Courses[p.NextCourse].name,.029f,Frost,true,TextAnchor.MiddleRight);
 
         for(int i=-1;i<rank.Count;i++)
         {
@@ -729,7 +770,14 @@ public partial class RaceHUD
         var finish=GameBootstrap.FinishBonus;
         Caption(Box(.058f,.784f,.89f,.042f),
             $"ゴール順位点　1位 {finish[0]:N0}点 ～ 8位 {finish[7]:N0}点　　的1個 {TargetField.Points}点　　撃墜1機 {Racer.KnockoutPoints}点",.028f,Frost);
-        for (int i=0;i<2;i++)
+        if (game.NewAwards!=0)
+        {
+            int n=0, first=-1;
+            for(int i=0;i<FlightLog.Awards.Length;i++) if (NewAward(i)) { if (first<0) first=i; n++; }
+            Button(AwardRect,$"実績 {n}件　{FlightLog.Awards[first].name}　›",true,.033f);
+            Text(Box(.054f,.944f,.416f,.047f),"タイム "+LapTime(game.raceTime)+"　最速の１周 "+LapTime(game.bestLap),.027f,Frost);
+        }
+        else for (int i=0;i<2;i++)
         {
             float x=.055f+i*.212f;
             Text(Box(x,.821f,.196f,.046f),i==0?"タイム":"最速の１周",.027f,Frost);

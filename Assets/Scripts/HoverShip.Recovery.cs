@@ -75,7 +75,7 @@ public partial class HoverShip
             OnWall = track.InTube(Progress);
             X = returnX; Y = returnY;
             regenWait = 0;
-            if (controlEnabled && Progress < track.Length*GameBootstrap.Laps)
+            if (controlEnabled && Progress < FinishDistance)
                 IgniteRocket(RelaunchDuration);
             UpdateTransform();
             return;

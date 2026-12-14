@@ -130,7 +130,7 @@ public partial class HoverShip
     // 線分と球で一度だけ判定。高速時やフレーム落ちで岩の縁を飛び越えても拾う。
     void PassMeteors(float from,Vector2 previous)
     {
-        if(!controlEnabled || Progress>=track.Length*GameBootstrap.Laps) return;
+        if(!controlEnabled || Progress>=FinishDistance) return;
         float at=track.Wrap(from);
         foreach(var rock in track.Meteors)
         {

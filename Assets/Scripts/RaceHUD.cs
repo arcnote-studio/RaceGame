@@ -369,7 +369,8 @@ public partial class RaceHUD : MonoBehaviour
     void OnGUI()
     {
         if(Event.current.type!=EventType.Repaint || game==null || game.ship==null) return;
-        if(confirmExit) DrawPause();
+        if(bookOpen) DrawBook();
+        else if(confirmExit) DrawPause();
         else if(page==Page.Options) DrawOptions();
         else if(game.Paused) DrawPause();
         else if(game.phase==GameBootstrap.Phase.Select) DrawSelect();
@@ -469,10 +470,21 @@ public partial class RaceHUD : MonoBehaviour
         }
         Label(new Rect(0,y-h*.075f,w,h*.15f),"FINISH",.122f+.067f*pop,center,Color.white,true);
         float settle=Mathf.SmoothStep(0,1,(t-.12f)*4f);
-        string place=GameBootstrap.Ordinal(me.finishPos);
-        Color ink=Lemon;
-        ink.a=settle;
-        Label(new Rect(0,h*(.195f+.04f*(1-settle)),w,h*.09f),place+" PLACE    +"+me.finishBonus.ToString("N0")+" PTS",.054f,center,ink,true);
+        if (game.Practice)
+            Label(new Rect(0,h*.192f,w,h*.09f),"練習完了",.057f,center,Frost,true);
+        else
+        {
+            // 着順と得点順が違うときも両方を表示。集計前の順位はレース終了まで変動する。
+            float x=mid-u*.318f, gap=u*(.01f+(1-settle)*.48f);
+            Rect finish=new Rect(x-gap,h*.205f,.318f*u,.084f*u);
+            Rect score=new Rect(mid+gap,finish.y,finish.width,finish.height);
+            Fill(finish,Navy);
+            Fill(score,Navy);
+            Label(finish,$"走行 {me.finishPos}位",.049f,center,Frost,true,true);
+            Label(score,(game.StandingsFinal?"得点 ":"暫定得点 ")+game.ScorePlace+"位",.049f,center,Lemon,true,true);
+            Label(new Rect(mid-u*.36f,h*.293f,u*.72f,h*.061f),
+                $"+{me.finishBonus:N0} PTS   /   {me.Score:N0} PTS",.036f,center,Color.white,true,true);
+        }
         Label(new Rect(.045f*w,h*.842f,.45f*w,.1f*h),game.ship.spec.name+"    "+LapTime(game.raceTime),.044f,
             TextAnchor.MiddleLeft,Color.white,true);
         if (game.FinishElapsed<1f) return;
@@ -905,18 +917,26 @@ public partial class RaceHUD : MonoBehaviour
         }
 
         // レース情報は画面の上端に集約し、飛ぶ先と機体を空ける。
-        float l=.058f*u;
-        Label(new Rect(l,.018f*u,u*.15f,.115f*u),me.position.ToString(),.107f,left,Lemon,true);
-        Label(new Rect(l+.071f*u,.062f*u,.106f*u,.07f*u),"/ "+game.racers.Count,.049f,left,Color.white,true);
+        float l=.054f*u;
+        float hudFit=Mathf.Min(1,w/(1.68f*u));
+        float unit=u*hudFit;
+        var line=new Rect(l,.019f*u,.284f*unit,.056f*u);
+        var scoreBox=new Rect(l,.08f*u,line.width,line.height);
+        Fill(line,Navy);
+        Fill(scoreBox,Navy);
+        Label(line,game.Practice?"練習　1周":$"走行　{me.position}位",.038f*hudFit,middle,Frost,true,true);
+        string standing=game.Practice?"的　"+me.targetsDestroyed+"個":
+            game.Signal>0?"得点　―":$"得点　{game.ScorePlace}位";
+        Label(scoreBox,standing,.038f*hudFit,middle,Lemon,true,true);
+        float leftX=line.xMax+.016f*unit;
+        float available=Mathf.Max(.23f*unit,w*.5f-.105f*u-leftX);
+        string lap=game.Practice?"TIME":$"LAP {Mathf.Clamp(game.lap,1,game.LapCount)}/{game.LapCount}";
+        if (game.phase==GameBootstrap.Phase.Race && !me.finished)
+            lap+="  "+LapTime(game.CurrentLapTime);
+        Label(new Rect(leftX,line.y,available,line.height),lap,.034f*hudFit,left,Color.white,true,true);
+        string points=game.Practice?"GATES  "+ship.GatePasses:me.Score.ToString("N0")+" PTS";
+        Label(new Rect(leftX,scoreBox.y,available,scoreBox.height),points,.038f*hudFit,left,Color.white,true,true);
         bool narrow=w<1.58f*h;
-        float hudFit=Mathf.Min(1,w/(1.62f*u));
-        string lap="LAP  "+Mathf.Clamp(game.lap,1,GameBootstrap.Laps)+(narrow?"/":" / ")+GameBootstrap.Laps;
-        if(game.phase==GameBootstrap.Phase.Race && !me.finished)
-            lap+="   "+LapTime(game.CurrentLapTime);
-        Label(new Rect(l+.195f*u,.029f*u,.57f*u,.052f*u),lap,.035f*hudFit,left,Frost,true);
-        string points=me.Score.ToString("N0")+" PTS";
-        if(me.Score>0) points+="  ("+GameBootstrap.Ordinal(game.ScoreRanking().IndexOf(me)+1)+")";
-        Label(new Rect(l+.184f*u,.077f*u,.57f*u,.056f*u),points,.04f*hudFit,left,Color.white,true);
         DrawHull(ship,cam);
         DrawFeature(ship);
         if(game.lapFlash>0 && game.lastLap>0 && !me.finished)

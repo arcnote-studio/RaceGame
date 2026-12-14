@@ -1,0 +1,175 @@
+using System;
+using UnityEngine;
+
+// レースの点数とは別に、達成した条件とコース・機体の個人記録を端末に残す。
+public static class FlightLog
+{
+    public readonly struct Award
+    {
+        public readonly string name, condition;
+        public readonly int goal;
+        public Award(string name,string condition,int goal=1)
+        {
+            this.name=name; this.condition=condition; this.goal=goal;
+        }
+    }
+
+    public static readonly string[] Groups={"飛行","順位","得点","射撃","操縦","連戦"};
+    public const int PerGroup=6;
+    // 保存済みの番号と対応するので並べ替えない。
+    public static readonly Award[] Awards={
+        new("初フライト","初めて完走"),
+        new("常連パイロット","通算10レース完走",10),
+        new("空のベテラン","通算50レース完走",50),
+        new("遠征隊","6コースを完走",6),
+        new("世界一周","全24コースを完走",24),
+        new("乗りこなし","全8機で完走",8),
+
+        new("表彰台","得点3位以内"),
+        new("得点王","得点1位"),
+        new("一番乗り","走行1位でゴール"),
+        new("二冠","走行・得点ともに1位"),
+        new("逆転勝利","走行2位以下で得点1位"),
+        new("大逆転","着順より得点順位が3つ以上上",3),
+
+        new("好スタート","1レースで8,000点",8000),
+        new("高得点","1レースで12,000点",12000),
+        new("スコアマスター","1レースで16,000点",16000),
+        new("十万点突破","通算100,000点",100000),
+        new("オールラウンダー","4機でそれぞれ10,000点",4),
+        new("メダルコレクター","全24コースでメダル獲得",24),
+
+        new("最初の一撃","的を1個破壊"),
+        new("狙い撃ち","1レースで的を10個破壊",10),
+        new("百個突破","通算で的を100個破壊",100),
+        new("初撃墜","ライバルを1機撃墜"),
+        new("ハットトリック","1レースで3機撃墜",3),
+        new("エース","通算で20機撃墜",20),
+
+        new("発進成功","ロケットスタートに成功"),
+        new("リング収集","1レースで加速リングを10回通過",10),
+        new("連続加速","加速リングを3連続で通過",3),
+        new("切り返し","ドリフト後の加速に成功"),
+        new("イン攻め","カーブ内側の加速リングを通過"),
+        new("鉄壁","後方バリアで攻撃を防ぐ"),
+
+        new("クルーズ制覇","クルーズ6連戦を完走"),
+        new("スラローム制覇","スラローム6連戦を完走"),
+        new("テクニカル制覇","テクニカル6連戦を完走"),
+        new("極限飛行","エクストリーム6連戦を完走"),
+        new("全クラス完走","4クラスの6連戦を完走",4),
+        new("総合チャンピオン","クラス6連戦で総合1位")
+    };
+
+    const string Key="flight.log.1";
+    [Serializable]
+    sealed class Data
+    {
+        public int[] scores, medals, ships, values;
+    }
+    static Data data;
+    static int Levels => CpuSettings.Levels.Length;
+    static int Index(int id,RaceDifficulty difficulty) => id*Levels+(int)difficulty;
+    public static int Value(int i) => data.values[i];
+    public static bool Earned(int i) => Value(i)>=Awards[i].goal;
+    public static int EarnedCount { get; private set; }
+    public static int BestScore(int course,RaceDifficulty level) => data.scores[Index(course,level)];
+    // 1=銅、2=銀、3=金。確定した1レースごとの得点順位が基準。
+    public static int Medal(int course,RaceDifficulty level) => data.medals[Index(course,level)];
+    public static int ShipScore(int ship,RaceDifficulty level) => data.ships[Index(ship,level)];
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    static void Reset() => data=null;
+
+    public static void Load()
+    {
+        if (data!=null) return;
+        var json=PlayerPrefs.GetString(Key,"");
+        if (json.Length>0)
+        {
+            try { data=JsonUtility.FromJson<Data>(json); }
+            catch (ArgumentException) { data=null; }
+        }
+        data??=new Data();
+        Array.Resize(ref data.scores,Track.Courses.Length*Levels);
+        Array.Resize(ref data.medals,data.scores.Length);
+        Array.Resize(ref data.ships,ShipSpec.All.Length*Levels);
+        Array.Resize(ref data.values,Awards.Length);
+        // 旧シングルには機体・着順の情報がないため、点数で確認できる条件だけ引き継ぐ。
+        for (int i=0;i<data.scores.Length;i++)
+        {
+            data.scores[i]=Math.Max(data.scores[i],RaceRecords.Score(i/Levels,(RaceDifficulty)(i%Levels)));
+            PersonalBest(data.scores[i]);
+        }
+        Recount();
+    }
+
+    static void Best(int i,int amount) => data.values[i]=Math.Max(Value(i),Math.Min(amount,Awards[i].goal));
+    static void Add(int i,int amount=1) => Best(i,Value(i)+amount);
+    static void PersonalBest(int pts)
+    {
+        if (pts>0) Best(0,1);
+        Best(12,pts); Best(13,pts); Best(14,pts);
+    }
+
+    static int Qualified(int[] values,int minimum)
+    {
+        int count=0;
+        for (int i=0;i<values.Length;i+=Levels)
+            for (int level=0;level<Levels;level++)
+                if (values[i+level]>=minimum) { count++; break; }
+        return count;
+    }
+
+    static void Recount()
+    {
+        int courses=Qualified(data.scores,1);
+        Best(3,courses); Best(4,courses);
+        Best(5,Qualified(data.ships,1));
+        Best(16,Qualified(data.ships,10000));
+        Best(17,Qualified(data.medals,1));
+        EarnedCount=0;
+        for (int i=0;i<Awards.Length;i++) if (Earned(i)) EarnedCount++;
+    }
+
+    // レース完了時だけ集計。今回の実績をビットで返し、結果画面でまとめて確認できる。
+    public static long Record(RacePlan plan,Racer player,int place,int overall,bool rocket)
+    {
+        if (plan.Practice || !plan.Counted) return 0;
+        Load();
+        long before=0;
+        for (int i=0;i<Awards.Length;i++) if (Earned(i)) before|=1L<<i;
+        int c=Index(plan.Course,plan.difficulty), h=Index(plan.shipIndex,plan.difficulty);
+        data.scores[c]=Math.Max(data.scores[c],player.Score);
+        data.ships[h]=Math.Max(data.ships[h],player.Score);
+        data.medals[c]=Math.Max(data.medals[c],4-place);
+
+        Add(0); Add(1); Add(2);
+        if (place<=3) Best(6,1);
+        if (place==1) Best(7,1);
+        if (player.finishPos==1) Best(8,1);
+        if (place==1) Best(player.finishPos==1?9:10,1);
+        Best(11,player.finishPos-place);
+        PersonalBest(player.Score);
+        Add(15,player.Score);
+
+        Best(18,player.targetsDestroyed); Best(19,player.targetsDestroyed); Add(20,player.targetsDestroyed);
+        Best(21,player.Knockouts); Best(22,player.Knockouts); Add(23,player.Knockouts);
+        var s=player.ship;
+        if (rocket) Best(24,1);
+        Best(25,s.GatePasses); Best(26,s.BestGateStreak);
+        Best(27,s.DriftBoosts); Best(28,s.ApexPasses); Best(29,s.Blocks);
+        if (plan.ClassSeries && !plan.HasNext)
+        {
+            Best(30+(int)plan.mode-(int)RacePlan.Mode.Cruise,1);
+            Best(34,Value(30)+Value(31)+Value(32)+Value(33));
+            if (overall==1) Best(35,1);
+        }
+        Recount();
+        long added=0;
+        for (int i=0;i<Awards.Length;i++) if (Earned(i)) added|=1L<<i;
+        PlayerPrefs.SetString(Key,JsonUtility.ToJson(data));
+        PlayerPrefs.Save();
+        return added & ~before;
+    }
+}

@@ -37,10 +37,10 @@ public readonly struct CpuSettings
 }
 
 // 機体とコース順を確定した後だけ生成。集計はグリッドの並びに依存しない。
-public sealed class RacePlan
+public sealed partial class RacePlan
 {
     // 先頭4モードの値は保存済みの記録と互換。クラス別の連戦は独立して記録する。
-    public enum Mode { Single, CupA, CupB, Custom, Cruise, Slalom, Technical, Extreme }
+    public enum Mode { Single, CupA, CupB, Custom, Cruise, Slalom, Technical, Extreme, Practice }
     public static readonly int[][] Flights = {
         new[]{0,1,8,11,13,14}, new[]{2,6,4,3,15,16},
         new[]{7,9,17,18,19,20}, new[]{5,10,12,21,22,23}
@@ -64,13 +64,15 @@ public sealed class RacePlan
     public int Course => route[Round];
     public int NextCourse => route[Round + 1];
     public bool HasNext => Round + 1 < Count;
-    public string Name => (int)mode>=(int)Mode.Cruise ? Classes[(int)mode-(int)Mode.Cruise] : Names[(int)mode];
+    public bool Practice => mode==Mode.Practice;
+    public bool ClassSeries => (int)mode>=(int)Mode.Cruise && (int)mode<=(int)Mode.Extreme;
+    public string Name => Practice ? "練習" : ClassSeries ? Classes[(int)mode-(int)Mode.Cruise] : Names[(int)mode];
     public RacePlan(Mode mode, int ship, RaceDifficulty difficulty, params int[] courses)
     {
         this.mode = mode;
         this.difficulty = difficulty;
         shipIndex = ship;
-        var stages = (int)mode >= (int)Mode.Cruise ? Flights[(int)mode-(int)Mode.Cruise] :
+        var stages = ClassSeries ? Flights[(int)mode-(int)Mode.Cruise] :
             mode == Mode.CupA ? Sets[0] : mode == Mode.CupB ? Sets[1] : courses;
         route = (int[])stages.Clone();
     }
@@ -79,7 +81,7 @@ public sealed class RacePlan
 
     public void Complete(List<Racer> racers)
     {
-        if (Counted || racers.Count != GameBootstrap.ShipCount || racers.Exists(r => !r.finished)) return;
+        if (Counted || racers.Count != (Practice ? 1 : GameBootstrap.ShipCount) || racers.Exists(r => !r.finished)) return;
         foreach (var r in racers)
         {
             int id = (int)r.ship.spec.hull;
@@ -128,7 +130,7 @@ public static class RaceRecords
 
     public static bool Save(RacePlan plan, float time, float lap, int score)
     {
-        if (plan.mode == RacePlan.Mode.Custom) return false;
+        if (plan.Practice || plan.mode == RacePlan.Mode.Custom) return false;
         bool improved = false;
         var level = plan.difficulty;
         if (plan.mode == RacePlan.Mode.Single)
