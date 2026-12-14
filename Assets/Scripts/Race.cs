@@ -109,11 +109,11 @@ public class AIPilot : MonoBehaviour
         {
             var gate=track.BoostGates[i];
             bool meteor=track.CourseId==Track.MeteorId;
-            if(gate.total==1 && !meteor && track.CourseId!=Track.JadeRiftId) continue;
+            if(gate.total==1 && !gate.apex && !meteor && track.CourseId!=Track.JadeRiftId) continue;
             float ahead=gate.s-s;
             if(ahead<=0 || ahead>660f || ship.OnWall!=track.InTube(gate.s)) continue;
             int lane=((int)ship.spec.hull+2*lap+(i-gate.step+1)*5)%8;
-            if(lane>=(meteor?5:ship.OnWall?3:2)) continue;
+            if(lane>=(meteor?5:gate.apex?4:ship.OnWall?3:2)) continue;
             if(ship.OnWall)
             {
                 wallAngle=gate.RollDegrees+(lane-1)*12;
@@ -121,7 +121,7 @@ public class AIPilot : MonoBehaviour
             }
             if(track.RideWeight(ship.Progress)>0) continue;
             float aim=Mathf.SmoothStep(0,1,(660-ahead)/175);
-            float spacing=meteor ? (lane-2)*6 : (lane-.5f)*10;
+            float spacing=meteor ? (lane-2)*6 : gate.apex ? (lane-1.5f)*5 : (lane-.5f)*10;
             tx=Mathf.Lerp(tx,gate.offset.x+spacing,aim);
             ty=Mathf.Lerp(ty,gate.offset.y,aim);
             break;
@@ -156,6 +156,16 @@ public class AIPilot : MonoBehaviour
             var safe=track.AvoidMeteor(ship,new Vector2(tx,ty));
             tx=safe.x; ty=safe.y;
         }
+        // HUDに入る範囲で反応。操縦が苦手なCPUは回避入力を少し遅く始める。
+        float caution=Mathf.InverseLerp(.86f,1.16f,response);
+        float range=Mathf.Clamp(ship.Speed*Mathf.Lerp(1.12f,2.38f,caution),178,520);
+        var hazard=track.Approach(ship.Progress,range,out float gap);
+        if(hazard!=null)
+        {
+            var target=new Vector2(tx,ty);
+            var safe=Vector2.Lerp(target,hazard.Passage(ship,gap,target),Mathf.SmoothStep(0,1,(range-gap)/121));
+            tx=safe.x; ty=safe.y;
+        }
 
         // --- 通り道に向かう速さを、スティックの量に直す ---
         Vector2 err = new Vector2(tx - ship.X, ty - ship.Y);
@@ -163,8 +173,9 @@ public class AIPilot : MonoBehaviour
         float ex = Vector2.Dot(err, rc), ey = Vector2.Dot(err, uc);
         // 通り道へ向かう横・縦の速さを決め、それに必要な機首の向きへスティックを倒す（コースの曲がりの分も先回りして足す）
         float sp = Mathf.Max(ship.Speed, 30f);
-        float wantYaw = Mathf.Asin(Mathf.Clamp(ex * 1.0f / sp, -0.5f, 0.5f));
-        float wantPitch = Mathf.Asin(Mathf.Clamp(ey * 1.0f / sp, -0.5f, 0.5f));
+        float seek=hazard!=null ? Mathf.Lerp(1.12f,1.84f,caution) : 1.05f;
+        float wantYaw = Mathf.Asin(Mathf.Clamp(ex * seek / sp, -0.5f, 0.5f));
+        float wantPitch = Mathf.Asin(Mathf.Clamp(ey * seek / sp, -0.5f, 0.5f));
         float correction = 4f * response;
         ship.input.steer = Mathf.Clamp((wantYaw - ship.Yaw) * correction - ship.CurveYawRate / ship.turnRate, -1f, 1f);
         ship.input.lift = Mathf.Clamp((wantPitch - ship.Pitch) * correction - ship.CurvePitchRate / ship.pitchRate, -1f, 1f);
@@ -176,12 +187,18 @@ public class AIPilot : MonoBehaviour
             ship.input.steer = Mathf.Clamp(Mathf.DeltaAngle(ship.ControlRoll*Mathf.Rad2Deg,targetAngle)*.012f*response,-limit,limit);
             ship.input.lift=0;
         }
-        ship.input.brake = Defend();
+        // 内側の小さい半径では、現在の速度で曲がりきれない短い区間だけドリフトを使う。
+        float bend=track.CurvatureH(ship.Progress+sp*.055f)*sp*ship.ArcFactor/ship.turnRate;
+        bool corner=!ship.OnWall && !ship.RocketActive && !ship.ApexQueued && ship.Speed>95 &&
+                    Mathf.Abs(bend)>1.01f && Mathf.Abs(ship.input.steer)>.62f && bend*ship.input.steer>0;
+        ship.input.brake=corner || Defend();
+        if(ship.input.brake && !ship.OnWall && Mathf.Abs(ship.input.steer)>.60f)
+            ship.input.steer=Mathf.Sign(ship.input.steer)*Mathf.Clamp(Mathf.Abs(bend)/ship.driftSideBonus,.64f,1);
 
         // --- ブースト（エネルギーに余裕があるとき、ときどき） ---
         boostCooldown -= dt;
         if (boostTimer > 0f) boostTimer -= dt;
-        else if (!ship.input.brake && boostCooldown <= 0f && ship.BoostReady && !ship.GateActive && ship.Energy > 55f && Random.value < dt * 0.6f)
+        else if (!ship.input.brake && hazard==null && Mathf.Abs(bend)<.66f && boostCooldown <= 0f && ship.BoostReady && !ship.GateActive && ship.Energy > 55f && Random.value < dt * 0.6f)
         {
             boostTimer = Random.Range(1f, 2.2f);
             boostCooldown = Random.Range(3f, 7f);

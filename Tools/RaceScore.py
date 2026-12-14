@@ -395,4 +395,323 @@ C#m7   E5 G#5 B5:4 G#5:4 E5 C#5
 Dmaj7  F#5:3 E5:1 D5 A4 F#4 A4 D5 F#5
 C#7    G#5:4 E#5 C#5 G#4:4 -:4
 """),
+    Theme("HeatHaze", 151, "sky", "prism", "guitar", """
+G       - G4 B4 D5:4 G4 B4 D5
+Em7     G5:4 E5:3 D5:1 E5:4 D5 B4
+Cmaj7   D5 E5:4 D5 E5 D5 B4:4
+D       A4 G4 -:4 G4 -:4 B4
+Bm7     B4 D5 E5 F#5:3 E5:1 D5:3 E5:1 F#5
+C       E5:3 G5:1 D5 B4 G5:4 D5 B4
+Am7     A4 C5 D5 B4 C5 D5 B4:4
+D7      A4:4 G4 - G4 -:4 B4
+
+Bm7     G4 G4 D5 G5 G5 G5 D5 G5
+C       E5 E5 G5 D5:6 B4 D5
+Am7     D5:4 D5 E5 G5:4 G5 G5
+D7      E5:6 E5 D5 B4 A4 B4
+G       E5 E5 F#5 G5:4 E5 G5 F#5
+Em7     G5:4 G5:3 E5:1 D5:4 B4 D5
+Cmaj7   G4 G4:4 B4 A4 G4 A4:4
+D       B4 B4 A4:4 - D5:4 -
+
+G       D5 B4 G4 B4:3 G4:1 B4:3 G4:1 B4
+Em7     -:3 D5:1 F#5 G5 D5:4 F#5 G5
+Cmaj7   E5 D5 D5 B4 D5 D5 B4:4
+D       -:4 A4 B4 A4 B4:4 G4
+Bm7     G5 D5 E5 B4 E5 D5 E5 B4
+C       D5 B4 A4 B4:6 A4 G4
+Am7     D5:4 C5 B4 C5:4 B4 A4
+D7      G4:6 - G4 - G4 D5
+
+"""),
+    Theme("Lagoon", 149, "island", "flute", "pan", """
+F       F4 C5 F5:4 C5 F5:4 C5
+C       D5 C5 A4 G4:3 A4:1 C5:3 A4:1 G4
+Dm7     A4:3 C5:1 F5 F4 C5:4 F5 F4
+A#m7    G4 A4 G4 F4 A4 G4 F4:4
+F       C5:4 F5 G5 F5 G5:4 F5
+Gm7     D5 C5 A4 G4 A4 C5 A4 G4
+C7      A4 D5 C5 D5:6 C5 A4
+F       F4:4 G4 - G4:4 - F4
+
+F       A4:6 A4 C5 A4 G4 A4
+Gm7     G5 G5 F5 D5:4 C5 D5 F5
+C7      D5:4 D5:3 C5:1 F5:4 A5 F5
+F       F5 F5:4 C5 F5 G5 F5:4
+F       G5 G5 F5:4 D5 C5:4 D5
+C       A4 A4 C5 D5:3 C5:1 D5:3 C5:1 C5
+Dm7     G4:3 G4:1 A4 C5 -:4 C5 A4
+A#m7    G4 G4 F4 F4 G4 F4 F4:4
+
+F       C5:4 D5 F5 D5 F5:4 G5
+C       A5 F5 C5 A4 C5 F5 C5 A4
+Dm7     D5 C5 A4 C5:6 A4 C5
+A#m7    A4:4 C5 F5 C5:4 F5 G5
+F       G4:6 C5 A4 C5 A4 C5
+Gm7     A4 G4 F4 F5:4 G4 F4 F5
+C7      C5:4 A4:3 G4:1 A4:4 G4 F4
+F       G4 F4:4 - F4 - C5:4
+
+"""),
+    Theme("PetalRush", 162, "orbit", "crystal", "prism", """
+Dmaj7   E5 F#5 C#5 B4 F#5 C#5 B4:4
+E       C#5:4 E5 F#5 E5 F#5:4 E5
+A       C#5 B4 A4 C#5 A4 B4 A4 C#5
+F#m7    E5 F#5 E5 F#5:6 E5 C#5
+D       A5:4 F#5 E5 F#5:4 E5 C#5
+A       E5:6 F#5 C#5 F#5 C#5 B4
+Bm7     - A4 B4 C#5:4 A4 B4 C#5
+E       B4:4 C#5:3 A4:1 C#5:4 A4 B4
+
+D       D5 D5:4 E5 F#5 D5 F#5:4
+A       A5 A5 G#5:4 F#5 E5:4 F#5
+Bm7     F#5 F#5 E5 C#5:3 A5:1 C#5:3 E5:1 A5
+E       G#5:3 G#5:1 F#5 E5 C#5:4 E5 F#5
+Dmaj7   F#5 F#5 E5 F#5 A5 F#5 E5:4
+E       G#5:4 G#5 A5 F#5 E5:4 F#5
+A       D5 D5 E5 C#5 B4 C#5 E5 B4
+F#m7    G#5 G#5 A5 F#5:6 E5 F#5
+
+Dmaj7   A4:4 B4 C#5 B4:4 C#5 E5
+E       A5:6 F#5 E5 F#5 E5 C#5
+A       A5 G#5 F#5 E5:4 G#5 F#5 E5
+F#m7    C#5:4 E5:3 F#5:1 E5:4 F#5 E5
+D       D5 B4:4 C#5 B4 C#5 B4:4
+A       D5 E5 F#5:4 E5 F#5:4 C#5
+Bm7     B4 A4 A5 G#5:3 A5:1 A4:3 A5:1 G#5
+E       F#5:3 E5:1 - A4 E5:4 - A4
+
+"""),
+    Theme("CraneDance", 157, "city", "horn", "guitar", """
+Gm7     G4 G4 D5 G4:6 D5 -
+Eb      Bb4:4 C5 Bb4 C5:4 Bb4 A4
+F       G4:6 D5 D5 D5 D5 -
+D7      G5 F5 Bb4 D5:4 F5 Bb4 D5
+Gm7     F5:4 G4:3 D5:1 G4:4 D5 D5
+Bb      Bb4 G4:4 Bb4 G4 Bb4 -:4
+Cm7     A4 G4 C5:4 G4 C5:4 Bb4
+D7      A4 F5 D5 -:3 D5:1 F5:3 D5:1 -
+
+Gm7     D5:3 D5:1 Eb5 G5 G5:4 G5 Eb5
+Bb      F5 F5 G5 Eb5 D5 Eb5 G5:4
+Cm7     D5:4 D5 C5 Bb4 D5:4 Bb4
+D7      Bb4 Bb4 Bb4 C5 Eb5 C5 Bb4 Eb5
+Gm7     D5 D5 Eb5 D5:6 F5 D5
+Eb      G5:4 G5 F5 G5:4 D5 G5
+F       C5:6 C5 A4 Bb4 D5 Bb4
+D7      G4 G4 D5 -:4 Bb4 - D5
+
+Gm7     G5:4 F5:3 Eb5:1 F5:4 Eb5 D5
+Eb      A4 Bb4:4 C5 Bb4 C5 A4:4
+F       G4 D5 G4:4 D5 G4:4 D5
+D7      Bb4 G4 Bb4 A4:3 Bb4:1 G4:3 Bb4:1 A4
+Gm7     C5:3 D5:1 F5 G5 D5:4 F5 G5
+Bb      A4 Bb4 C5 D5 Bb4 C5 D5:4
+Cm7     G4:4 Bb4 G4 Bb4 G4:4 D5
+D7      - A4 - G4 - A4 - G4
+
+"""),
+    Theme("Spillway", 165, "deep", "stack", "tide", """
+Bbmaj7  D4 A4 D5 F5:4 A4 D5 F5
+C       A4:4 C5:3 D5:1 C5:4 D5 D5
+Dm7     C5 F5:4 D5 F5 D5 D5:4
+F       C5 C5 A4:4 C5 A4:4 F4
+Gm7     F4 A4 C5 A4:3 C5:1 A4:3 C5:1 A4
+Dm7     D5:3 F5:1 G5 F5 F5:4 G5 F5
+Bb      A4 D5 C5 A4 D5 C5 A4:4
+A7      A4:4 F4 G4 F4 G4:4 -
+
+Gm7     F5 F5 A5 G5 F5 G5 A5 F5
+Dm7     G5 G5 D5 F5:6 D5 F5
+Bb      F5:4 F5 A5 C5:4 D5 C5
+A7      C5:6 C5 F5 D5 F5 D5
+Bbmaj7  D5 D5 C5 F5:4 D5 F5 C5
+C       C5:4 C5:3 F5:1 D5:4 F5 D5
+Dm7     G5 G5:4 C5 A4 G4 A4:4
+F       A4 A4 G4:4 F4 A4:4 F4
+
+Bbmaj7  D4 F5 D5 A4:3 D5:1 F5:3 D5:1 A4
+C       C5:3 A4:1 A4 F4 A4:4 A4 F4
+Dm7     C5 D5 F5 A4 D5 F5 A4:4
+F       D5:4 G5 C5 G5 C5:4 D5
+Gm7     F5 G5 A5 G5 A5 G5 A5 G5
+Dm7     D5 F5 A4 F5:6 A4 D5
+Bb      C5:4 F5 C5 F5:4 C5 D5
+A7      A4:6 D5 A4 D5 A4 -
+
+"""),
+    Theme("Whiteout", 176, "ice", "prism", "crystal", """
+Am7     A5 C5 E5:4 C5 E5:4 F5
+F       A4 A5 G5 E5:3 G5:1 A5:3 G5:1 E5
+C       C5:3 B4:1 A4 D5 B4:4 A4 D5
+G       E5 F5 D5 B4 F5 D5 B4:4
+Am7     A5:4 E5 C5 E5 C5:4 E5
+Dm7     F5 A5 E5 C5 E5 A5 E5 C5
+F       D5 E5 C5 E5:6 C5 E5
+E7      E5:4 C5 B4 C5:4 B4 A4
+
+Am7     F5:6 F5 G5 F5 E5 F5
+Dm7     C5 C5 E5 G5:4 A5 G5 E5
+F       A5:4 A5:3 G5:1 C5:4 E5 C5
+E7      F5 F5:4 E5 F5 D5 F5:4
+Am7     G5 G5 A5:4 F5 G5:4 F5
+F       E5 E5 F5 E5:3 D5:1 E5:3 F5:1 D5
+C       C5:3 C5:1 E5 C5 A4:4 C5 E5
+G       B4 B4 C5 B4 A4 B4 C5:4
+
+Am7     A4:4 E5 A5 E5 A5:4 E5
+F       G5 E5 D5 C5 D5 E5 D5 C5
+C       E5 F5 E5 F5:6 E5 D5
+G       E5:4 D5 C5 D5:4 C5 B4
+Am7     E5:6 F5 G5 F5 G5 A5
+Dm7     E5 C5 E5 C5:4 C5 E5 C5
+F       D5:4 E5:3 A5:1 E5:4 A5 G5
+E7      E5 F5:4 - F5 - A4:4
+
+"""),
+    Theme("LanternRun", 168, "city", "bamboo", "silk", """
+G       A4 D5 G5 A5 D5 G5 A5:4
+Em7     G5:4 E5 D5 E5 D5:4 G5
+Cmaj7   D5 E5 B4 A4 B4 E5 B4 A4
+D       D5 B4 G4 B4:6 G4 A4
+G       A4:4 D5 G5 D5:4 G5 A5
+Bm7     G5:6 B5 A5 B5 A5 D5
+Am7     E5 D5 G5 D5:4 D5 G5 D5
+D7      B4:4 A4:3 -:1 A4:4 - D5
+
+G       D5 D5:4 B4 D5 B4 D5:4
+Bm7     A4 A4 D5:4 E5 G5:4 E5
+Am7     D5 D5 G5 D5:3 G5:1 D5:3 G5:1 G5
+D7      E5:3 E5:1 G5 B4 A4:4 B4 G5
+G       E5 E5 D5 E5 D5 E5 D5:4
+Em7     A5:4 A5 G5 A5 G5:4 A5
+Cmaj7   E5 E5 D5 G5 D5 G5 D5 D5
+D       B4 B4 A4 G4:6 A4 G4
+
+G       D5:4 G5 A5 G5:4 A5 B5
+Em7     A5:6 G5 D5 G5 D5 G5
+Cmaj7   E5 D5 B4 D5:4 D5 B4 D5
+D       B4:4 A4:3 G4:1 A4:4 G4 A4
+G       G5 D5:4 E5 D5 E5 G5:4
+Bm7     A5 G5 D5:4 G5 D5:4 G5
+Am7     E5 D5 B4 A4:3 B4:1 D5:3 B4:1 A4
+D7      G4:3 A4:1 D5 D5 A4:4 D5 D5
+
+"""),
+    Theme("Cleared", 158, "summit", "stack", "horn", """
+F       F4 F4 C5 F4:6 C5 D5
+Dm7     E5:4 F5 F5 F5:4 F5 D5
+Bb      C5:6 Bb4 A4 Bb4 A4 G4
+C       A4 C5 D5 C5:4 C5 D5 C5
+Am7     A4:4 A4:3 C5:1 A4:4 C5 D5
+Dm7     C5 D5:4 E5 D5 E5 F5:4
+Gm7     F5 D5 C5:4 D5 C5:4 Bb4
+C7      A4 G4 F4 C5:3 F4:1 G4:3 F4:1 C5
+
+Am7     F5:3 F5:1 D5 E5 F5:4 E5 D5
+Dm7     D5 D5 C5 Bb4 A4 Bb4 C5:4
+Gm7     G4:4 G4 A4 Bb4 G4:4 Bb4
+C7      A4 A4 C5 D5 C5 D5 C5 C5
+F       Bb4 Bb4 G4 A4:6 C5 A4
+Dm7     D5:4 D5 E5 F5:4 D5 F5
+Bb      F5:6 F5 D5 E5 C5 E5
+C       C5 C5 D5 C5:4 A4 C5 D5
+
+F       F4:4 A4:3 D5:1 A4:4 D5 C5
+Dm7     A4 G4:4 F4 G4 F4 C5:4
+Bb      Bb4 A4 A4:4 A4 A4:4 G4
+C       F4 C5 D5 E5:3 D5:1 C5:3 D5:1 E5
+Am7     F5:3 D5:1 E5 D5 D5:4 E5 D5
+Dm7     C5 A4 G4 F4 A4 G4 F4:4
+Gm7     C5:4 Bb4 A4 Bb4 A4:4 G4
+C7      F4 C5 - F4 - C5 - F4
+
+"""),
+    Theme("Gyroscope", 171, "orbit", "pulse", "prism", """
+Bm7     B4 F#5 D5 F#5:4 F#5 D5 F#5
+A       D5:4 B5:3 F#5:1 B5:4 F#5 G5
+Gmaj7   A5 F#5:4 D5 F#5 D5 F#5:4
+F#7     E5 D5 C#5:4 D5 C#5:4 B4
+D       B5 F#5 D5 F#5:3 D5:1 F#5:3 D5:1 F#5
+A       D5:3 F#5:1 A5 B5 F#5:4 A5 B5
+Em7     B4 D5 F#5 D5 D5 F#5 D5:4
+F#7     F#5:4 E5 D5 E5 D5:4 C#5
+
+D       A5 A5 G5 F#5 D5 F#5 G5 D5
+A       E5 E5 G5 B5:6 A5 B5
+Em7     A5:4 A5 G5 F#5:4 D5 F#5
+F#7     C#5:6 C#5 D5 E5 F#5 E5
+Bm7     A5 A5 B5 G5:4 F#5 G5 B5
+A       G5:4 G5:3 F#5:1 E5:4 C#5 E5
+Gmaj7   D5 D5:4 G5 F#5 D5 F#5:4
+F#7     D5 D5 C#5:4 F#5 D5:4 F#5
+
+Bm7     B4 D5 F#5 A5:3 F#5:1 D5:3 F#5:1 A5
+A       B5:3 -:1 A5 F#5 -:4 A5 F#5
+Gmaj7   G5 F#5 D5 F#5 F#5 D5 F#5:4
+F#7     E5:4 D5 E5 D5 E5:4 F#5
+D       B5 A5 F#5 G5 F#5 A5 F#5 G5
+A       F#5 E5 D5 E5:6 D5 C#5
+Em7     B4:4 D5 F#5 D5:4 F#5 B4
+F#7     F#5:6 A5 - A5 - F#5
+
+"""),
+    Theme("Magma", 173, "rock", "guitar", "reed", """
+Em      B4 E4 E5:4 E4 E5:4 E5
+C       E5 B4 D5 B4:3 D5:1 B4:3 D5:1 B4
+D       G4:3 F#4:1 E4 G4 F#4:4 E4 G4
+B7      B4 B4 B4 E5 B4 B4 E5:4
+Em      E4:4 B4 D5 B4 D5:4 E5
+G       E5 B4 D5 B4 D5 B4 D5 B4
+Am      A4 G4 B4 G4:6 B4 G4
+B7      E4:4 G4 F#4 G4:4 F#4 B4
+
+Em      E5:6 E5 E5 C5 D5 C5
+G       C5 C5 B4 B4:4 C5 B4 B4
+Am      G4:4 G4:3 A4:1 B4:4 G4 B4
+B7      E5 E5:4 D5 C5 B4 C5:4
+Em      E5 E5 D5:4 C5 D5:4 C5
+C       C5 C5 B4 C5:3 B4:1 C5:3 B4:1 B4
+D       A4:3 A4:1 B4 E4 B4:4 E4 B4
+B7      G4 G4 F#4 E4 B4 E4 F#4:4
+
+Em      E4:4 B4 E4 B4 E4:4 B4
+C       B4 G4 D5 E5 D5 G4 D5 E5
+D       E5 E5 C5 E5:6 C5 B4
+B7      G4:4 B4 C5 B4:4 C5 B4
+Em      D5:6 C5 D5 C5 D5 B4
+G       B4 G4 A4 B4:4 G4 A4 B4
+Am      E4:4 G4:3 E4:1 G4:4 E4 F#4
+B7      E4 B4:4 - B4 - B4:4
+
+"""),
+    Theme("Fulminate", 180, "ice", "reed", "stack", """
+Dm7     D5 E5 B4 E5 E5 B4 E5:4
+E7      G#5:4 A5 A5 A5 A5:4 E5
+Am7     E5 C5 A4 A4 A4 C5 A4 A4
+C       B4 C5 E5 C5:6 E5 A5
+Fmaj7   A5:4 F5 E5 F5:4 E5 D5
+Bm7b5   F5:6 G#5 E5 G#5 E5 C5
+E7      B4 D5 B4 G#5:4 D5 B4 G#5
+Am      E5:4 C5:3 A4:1 C5:4 A4 E5
+
+Fmaj7   F5 F5:4 C5 E5 F5 E5:4
+Bm7b5   G#5 G#5 A5:4 F5 E5:4 F5
+E7      F5 F5 E5 A5:3 G#5:1 A5:3 E5:1 G#5
+Am      E5:3 E5:1 C5 B4 A4:4 B4 C5
+Dm7     A5 A5 G#5 E5 E5 E5 G#5:4
+E7      C5:4 C5 G#5 F5 E5:4 F5
+Am7     E5 E5 D5 B4 E5 B4 D5 E5
+C       G#5 G#5 A5 G#5:6 E5 G#5
+
+Dm7     A4:4 B4 E5 B4:4 E5 A5
+E7      G#5:6 A5 E5 A5 E5 F5
+Am7     E5 D5 C5 B4:4 D5 C5 B4
+C       D5:4 B4:3 E5:1 B4:4 E5 C5
+Fmaj7   A5 F5:4 E5 F5 E5 G#5:4
+Bm7b5   A5 G#5 E5:4 G#5 E5:4 C5
+E7      E5 D5 C5 B4:3 C5:1 D5:3 C5:1 B4
+Am      A4:3 E5:1 - A4 E5:4 - A4
+
+"""),
 )

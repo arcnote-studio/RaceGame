@@ -71,6 +71,7 @@ public partial class Track
 
     void Update()
     {
+        AnimateHazards();
         foreach(var rock in Meteors)
             if(rock.Flying) rock.Animate();
     }

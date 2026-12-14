@@ -93,6 +93,19 @@ public partial class Track
                 Single(.321f,24,7); Single(.548f,-21,10);
                 Series(.802f,225,new(28,14),new(24,10),new(20,6)); break;
         }
+        if(NewCircuit)
+        {
+            // 新コースもチューブ外に連続ゲートを持つ。急旋回直前には連鎖を置かない。
+            float line=OpenStation(Length*.407f,225);
+            Series(line/Length,225,new(0,6),new(10,2));
+            foreach(float f in new[]{.057f,.555f,.839f})
+            {
+                float at=OpenStation(f*Length);
+                if(gates.Exists(g=>Mathf.Abs(g.s-at)<140)) continue;
+                gates.Add(new Gate(this,at,new Vector2(f<.6f?-29:29,-4)));
+            }
+        }
+        AddApexGates(gates);
         BoostGates=gates.ToArray();
         foreach (var gate in BoostGates) BuildBoostGate(gate);
     }
@@ -154,6 +167,12 @@ public partial class Track
                     mesh.Face(k==0?glow:Gold,new Vector3(x,0,-2),new Vector3(x+side*6,half*11,0),
                         new Vector3(x+side*11,half*11,0),new Vector3(x+side*5,0,-2));
             }
+        }
+        // 内側のゲートは金の輪と二重の白い縁。ブレーキを離すまで加速を予約できる。
+        if(gate.apex)
+        {
+            mesh.Arc(Ivory,48,0,360,R(-2.6f,r+5.5f),R(-2.6f,r+7),R(1,r+6));
+            mesh.Arc(glow,48,0,360,R(-2.7f,r+7),R(-2.7f,r+8),R(1,r+7));
         }
         mesh.Attach("Boost gate",transform);
     }

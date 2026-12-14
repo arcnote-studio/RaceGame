@@ -506,6 +506,12 @@ public partial class RaceHUD : MonoBehaviour
             else offset.y=feature.TargetY(ship,d)*Mathf.SmoothStep(0,1,(515-d)/128);
         }
         if(t.Meteors.Length!=0) offset=t.AvoidMeteor(ship,offset);
+        var hazard=t.Approach(s,530,out float gap);
+        if(hazard!=null)
+        {
+            offset=Vector2.Lerp(offset,hazard.Passage(ship,gap,offset),Mathf.SmoothStep(0,1,(530-gap)/155));
+            look=Mathf.Clamp(gap,88,look);
+        }
         var sp=cam.WorldToScreenPoint(t.Point(s+look,offset.x,offset.y));
         var pt=new Vector2(sp.x,h-sp.y);
         var center=new Vector2(w*.5f,h*.48f);
@@ -534,10 +540,23 @@ public partial class RaceHUD : MonoBehaviour
     void DrawFeature(HoverShip ship)
     {
         var track=game.track;
-        if((track.Features.Length==0 && track.Meteors.Length==0) || game.player.finished || game.Signal>=0 || ship.Recovering) return;
+        if(game.player.finished || game.Signal>=0 || ship.Recovering) return;
         float u=Unit;
         var plate=new Rect(Screen.width*.5f-.266f*u,.21f*u,.532f*u,.065f*u);
         var center=TextAnchor.MiddleCenter;
+        if(Time.time<ship.ObstacleUntil)
+        {
+            Fill(plate,Navy);
+            Label(plate,"IMPACT    -"+ship.ObstacleDamage+" HULL",.034f,center,new Color(1,.52f,.33f),true);
+            return;
+        }
+        var h=track.Approach(ship.Progress,525,out float distance);
+        if(h!=null)
+        {
+            Fill(plate,Navy);
+            Label(plate,h.Cue+"    "+Mathf.CeilToInt(distance)+" m",.033f,center,Lemon,true);
+            return;
+        }
         if(track.Meteors.Length!=0)
         {
             var rock=track.NextMeteor(ship.Progress,480,out float gap);
@@ -629,7 +648,7 @@ public partial class RaceHUD : MonoBehaviour
             if(rect.Overlaps(MapArea)) continue;
             Fill(rect,Navy);
             string counter=gate.total>1?" "+gate.step+"/"+gate.total:"";
-            Label(rect,kind+counter+"  "+Mathf.CeilToInt(ahead)+" m",.026f,TextAnchor.MiddleCenter,color);
+            Label(rect,(gate.apex?"APEX":kind)+counter+"  "+Mathf.CeilToInt(ahead)+" m",.026f,TextAnchor.MiddleCenter,color);
             return;
         }
     }
@@ -906,7 +925,9 @@ public partial class RaceHUD : MonoBehaviour
         string next = me.cp+1==game.CpTotal?"FINISH":"NEXT CP";
         if(!me.finished) Label(new Rect(r-.58f*u,.105f*u,.58f*u,.053f*u),next+"   "+distance+" m",.034f*speedFit,right,Color.white,true);
         if(ship.slip>.6f) Label(new Rect(r-.55f*u,.158f*u,.55f*u,.046f*u),"SLIPSTREAM",.032f*speedFit,right,Frost,true);
-        if(ship.Drifting) Label(new Rect(w*.33f,h*.67f,w*.34f,u*.067f),"DRIFT",.053f,middle,Lemon,true);
+        if(ship.ApexQueued || ship.Drifting || Time.time<ship.DriftExitUntil)
+            Label(new Rect(w*.33f,h*.642f,w*.34f,u*.058f),ship.ApexQueued?"RELEASE  /  BOOST":ship.Drifting?"DRIFT":"CLEAN EXIT",
+                .041f,middle,Lemon,true,true);
         if(debugInfo)
             Label(new Rect(w*.15f,h*.25f,w*.7f,u*.06f),string.Format("FPS {0:0}  {1:0}m  X {2:0}  Y {3:0}  ROLL {4:0}  WALL {5}",fps,ship.Progress,ship.X,ship.Y,ship.ControlRoll*Mathf.Rad2Deg,ship.OnWall),.033f,middle,Color.white,true);
         DrawSignal(ship,w,h,u);

@@ -6,6 +6,7 @@ public static class Scenery
 {
     public static void Build(Track track, Transform parent)
     {
+        if (track.NewCircuit) { ExpansionScenery.Build(track,parent); return; }
         if (track.CourseId == Track.MeteorId) { MeteorBelt.Build(track,parent); return; }
         if (track.CourseId == Track.StardockId) { Stardock.Build(track,parent); return; }
         if (track.CourseId == Track.HighriseId || track.CourseId == Track.FoundryId)

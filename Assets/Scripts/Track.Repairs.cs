@@ -10,12 +10,14 @@ public partial class Track
         public readonly Vector2 offset;
         public readonly Vector3 world;
         public readonly int step, total;
+        public readonly bool apex;
         public float RollDegrees => Mathf.Atan2(offset.x,-offset.y)*Mathf.Rad2Deg;
         public Gate(Track track,float fraction,float x,float y)
             : this(track, track.Length * fraction, new Vector2(x,y)) { }
 
-        public Gate(Track track,float distance,Vector2 location,int step=1,int total=1)
+        public Gate(Track track,float distance,Vector2 location,int step=1,int total=1,bool apex=false)
         {
+            this.apex=apex;
             this.step=step; this.total=total;
             s = distance;
             offset = location;
@@ -32,6 +34,9 @@ public partial class Track
             new Gate(this,CourseId==2?.478f:.60f,31,CourseId==HighriseId?1:-14),
             new Gate(this,.934f,-8,CourseId==HighriseId?2:-5)
         };
+        if(NewCircuit)
+            for(int i=0;i<Repairs.Length;i++)
+                Repairs[i]=new Gate(this,OpenStation(Repairs[i].s,avoidRepairs:false),Repairs[i].offset);
         foreach (var gate in Repairs)
         {
             Frame(gate.s,out _,out var f,out _,out var u);

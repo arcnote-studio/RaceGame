@@ -149,7 +149,15 @@ public partial class HoverShip : MonoBehaviour
     float entryAngle, exitRoll, exitElapsed, exitDuration, exitBankYaw;
     float regenWait, boostTapLeft;
     bool queuedBoost;
-    float driftDir, driftTime;
+    float driftDir, driftTime, driftEntry, driftArc;
+    float apexUntil=-1;
+    public bool ApexQueued => Time.time<apexUntil;
+    public int ApexPasses { get; private set; }
+    public float DriftExitUntil { get; private set; }
+
+    // 旋回半径が小さいほど中心線の同じ角度を短い距離で回れる。
+    // 極小半径やコース外の異常値で進行が発散しないよう、倍率を制限する。
+    public float ArcFactor => OnWall ? 1 : 1/(1-Mathf.Clamp(track.CurvatureH(Progress)*X,-.34f,.38f));
     float pitchVisual;
     Airframe model;
 
@@ -313,16 +321,24 @@ public partial class HoverShip : MonoBehaviour
 
     void CheckGate(float from, Vector2 previous)
     {
-        if (!controlEnabled || input.brake || from >= track.Length * GameBootstrap.Laps) return;
+        if (!controlEnabled || from >= track.Length * GameBootstrap.Laps) return;
         int index=track.CrossedBoostIndex(from,Progress,previous,new Vector2(X,Y));
         if(index<0) return;
+        if(input.brake && !track.BoostGates[index].apex) return;
         GateStreak=GateActive && lastGateIndex+1==index && track.BoostGates[index].step>1 ? GateStreak+1:1;
         lastGateIndex=index;
+        if(track.BoostGates[index].apex)
+        {
+            ApexPasses++;
+            // イン側のリングは、通過と同時にブレーキを離せなくても立ち上がりに使える。
+            if(input.brake) { apexUntil=Time.time+.65f; return; }
+        }
         IgniteGate();
     }
 
     void IgniteGate()
     {
+        apexUntil=-1;
         // 連続通過でも最高速は1回分。ブレーキで加速を解除できる。
         GatePasses++;
         launchTime=Time.time;
@@ -374,6 +390,7 @@ public partial class HoverShip : MonoBehaviour
         float steer = controlEnabled ? Mathf.Clamp(input.steer, -1f, 1f) : 0f;
         float lift = controlEnabled ? Mathf.Clamp(input.lift, -1f, 1f) : 0f;
         bool brake = controlEnabled && input.brake;
+        if(ApexQueued && !brake && controlEnabled && !RocketActive) IgniteGate();
         bool wasActive=manualBoost;
         UpdateBoost(dt);
         if (manualBoost && !wasActive) launchTime=Time.time;
@@ -384,19 +401,36 @@ public partial class HoverShip : MonoBehaviour
             Drifting = true;
             driftDir = Mathf.Sign(steer);
             driftTime = 0f;
+            driftEntry=Speed;
+            driftArc=0;
         }
         if (Drifting && (!brake || Mathf.Abs(steer) < 0.3f || Speed < 40f))
         {
             Drifting = false;
-            if (driftTime > 0.8f && !brake) { Speed += driftExitBoost; DriftBoosts++; }
+            // 内側で機首を出口に合わせて離す。短い連打で同じカーブの加速を重ねない。
+            if (!brake && driftArc>.24f && Mathf.Abs(Yaw)<.39f && driftEntry>Speed && !Boosting)
+            {
+                Speed+=Mathf.Min(driftEntry-Speed,54f)*Mathf.Lerp(.86f,1,Mathf.Clamp01(driftArc));
+                if(Time.time>DriftExitUntil+1.6f && Speed<maxSpeed*1.12f)
+                    Speed=Mathf.Min(maxSpeed*1.12f,Speed+maxSpeed*.12f*Mathf.Clamp01(driftArc*2));
+                DriftExitUntil=Time.time+.57f;
+                DriftBoosts++;
+            }
+            else if (driftTime > 0.8f && !brake && !Boosting) { Speed += driftExitBoost; DriftBoosts++; }
         }
-        if (Drifting) driftTime += dt;
+        if (Drifting)
+        {
+            driftTime+=dt;
+            float k=track.CurvatureH(Progress);
+            if(!OnWall && k*X>.10f && k*steer>0)
+                driftArc+=Mathf.Abs(k)*Speed*dt;
+        }
         Braking = brake && !Drifting;
 
         UpdateEnergy(dt,brake);
 
         // --- 前へ進む速さ ---
-        if (brake) Speed = Mathf.Max(0f, Speed - brakePower * (Drifting ? driftBrakeScale : 1f) * dt);
+        if (brake) Speed = Mathf.Max(0f, Speed - brakePower * (Drifting ? driftBrakeScale * (driftArc>0 ? .56f : 1) : 1f) * dt);
         else if (controlEnabled)
         {
             float target = (Boosting ? boostMaxSpeed : maxSpeed) * speedMul * (1f + SlipBonus * slip);
@@ -435,7 +469,8 @@ public partial class HoverShip : MonoBehaviour
         float entry=track.RideWeight(Progress);
         Vector2 rc = RightOf(ControlRoll), uc = UpOf(ControlRoll);
         float kh = track.CurvatureH(Progress), kv = track.CurvatureV(Progress);
-        Vector2 curveWorld = new Vector2(-kh, -kv) * Speed;          // コースが曲がる分だけ、機首はコースに対して逆へずれる
+        float advance=Speed*ArcFactor;
+        Vector2 curveWorld = new Vector2(-kh, -kv) * (advance*Mathf.Cos(Yaw)*Mathf.Cos(Pitch));
         CurveYawRate = Vector2.Dot(curveWorld, rc);
         CurvePitchRate = Vector2.Dot(curveWorld, uc);
         float turn = turnRate * (Drifting ? driftSideBonus : 1f);
@@ -468,7 +503,7 @@ public partial class HoverShip : MonoBehaviour
             pos+=shift;
             recoil-=shift;
         }
-        Progress += Speed * Mathf.Cos(Yaw) * cp * dt;
+        Progress += advance * Mathf.Cos(Yaw) * cp * dt;
 
         // 入口の手前で最も近い内壁へ。中央から入る場合は下側を選ぶ。
         float next=track.RideWeight(Progress);
@@ -505,14 +540,28 @@ public partial class HoverShip : MonoBehaviour
             {
                 if (!RocketActive)
                 {
+                    driftArc=0;
+                    driftEntry=0;
                     Speed *= 1f - Mathf.Clamp01(o * o * 0.6f);
-                    if (o > 0.25f) { WallHits++; Impact = Mathf.Clamp01(o * 1.5f); }
+                    if (o > 0.25f)
+                    {
+                        WallHits++; Impact = Mathf.Clamp01(o * 1.5f);
+                        if(track.CourseId==Track.HighriseId && Mathf.Abs(n.x)>.8f && TubeAmount<.05f && Time.time>=wallSafe)
+                        {
+                            ObstacleImpact(3,.05f,-n);
+                            wallSafe=Time.time+2.5f;
+                            if(Recovering) return;
+                        }
+                    }
                 }
                 RemoveOutward(n);
             }
         }
         X = pos.x; Y = pos.y;
         PassFeature(from,previous);
+        if(Recovering) return;
+        PassHazards(from,previous);
+        if(Recovering) return;
         CheckGate(from,previous);
         CheckRepair(from,previous);
         if(track.Meteors.Length!=0)

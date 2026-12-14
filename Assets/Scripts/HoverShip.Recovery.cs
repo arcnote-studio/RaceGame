@@ -54,7 +54,7 @@ public partial class HoverShip
         RearGuard=requireBrakeRelease=false;
         threatUntil=blockedAt=-1;
         shield?.Draw(0,false,0);
-        gateEnd = -1f;
+        gateEnd = apexUntil = -1f;
         exitDuration = 0;
         HitFlash = Impact = RepairFlash = 0;
         model.SetEngines(false);

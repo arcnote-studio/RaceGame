@@ -121,6 +121,18 @@ def synth(voice, pitch, duration):
         x = np.tanh((1.6+1.2*fall)*pick)
         x += .27*np.sin(.996*q) + .15*np.sin(1.997*q)*fall
         x += .30*fall*np.sin(5*q+1.4*np.sin(3*q))
+    elif voice == "bamboo":
+        # Small pitch scoop, membrane buzz on the attack and delayed vibrato.
+        q = p - freq*.019*(1-np.exp(-38*t)) + .64*vib
+        x = tuned(q, [1,.42,.21,.09,.075,.04],freq)
+        x += .18*np.sin(2*q + 1.8*np.exp(-23*t)*np.sin(q*3.02))
+        envelope *= (.77+.16*np.sin(TAU*5.55*t)) * (1-np.exp(-133*t))
+    elif voice == "silk":
+        # Bright plucked double string. The tremolo replies are written into the score.
+        q = p + .94*(1-np.exp(-138*t))
+        x = np.sin(q) + .54*np.sin(2.006*q) + .40*np.sin(3.019*q)*fall
+        x += .30*np.sin(1.005*q) + .25*np.sin(4.09*q)*np.exp(-24*t)
+        envelope *= np.exp(-5.1*t)
     elif voice == "flute":
         q = p+.37*vib
         x = np.sin(q)+.32*np.sin(2*q+.27)+.14*np.sin(3*q)+.14*np.sin(q*1.004)
@@ -350,13 +362,18 @@ class Mix:
         voice = theme.reply if 8 <= bar < 16 or bridge else theme.lead
         gain = {"keys": .37, "pan": .259, "guitar": .185, "stack": .148, "crystal": .284,
                 "flute": .21, "prism": .206, "pulse": .161, "horn": .187, "reed": .186,
-                "tide": .149}[voice]
+                "tide": .149, "bamboo": .236, "silk": .27}[voice]
         for k, pitch, ticks in notes:
             if bridge and k >= 10:
                 continue
             at = bar*16+k
             hold = ticks*(.84 if ticks<=2 else .94)
             self.play(self.lead, at, voice, pitch, hold, gain*(.85 if bridge else 1))
+            if voice=="silk" and ticks>=4:
+                for j in range(1,ticks):
+                    self.play(self.lead, at+j, voice, pitch, .76, .138, .24*(-1)**j)
+            if voice=="bamboo" and ticks>=3:
+                self.play(self.chords, at+.02, "silk", pitch-12, ticks*.92, .197, -.33)
             if bar >= 24 and (ticks>=3 or (bar%2 and k%4==0)):
                 lower = max(n for n in keys+[n+12 for n in keys] if n<=pitch-3)
                 self.play(self.lead, at+.064, "flute" if voice!="flute" else "keys",

@@ -1,6 +1,17 @@
 // 空と塔の根元を同じ色調で描く。元の雲海は全ルートで共用。
 half3 Horizon(float route)
 {
+    if(route>22.5) return half3(.137,.167,.355);
+    if(route>21.5) return half3(.68,.093,.031);
+    if(route>20.5) return half3(.009,.014,.048);
+    if(route>19.5) return half3(.97,.43,.24);
+    if(route>18.5) return half3(.192,.024,.143);
+    if(route>17.5) return half3(.72,.91,1);
+    if(route>16.5) return half3(.34,.61,.72);
+    if(route>15.5) return half3(.61,.85,.96);
+    if(route>14.5) return half3(.97,.62,.75);
+    if(route>13.5) return half3(.49,.92,1);
+    if(route>12.5) return half3(1,.7,.42);
     if(route>10.5) return half3(.013,.019,.066);
     if(route>9.5) return half3(.115,.074,.107);
     if(route>8.5) return half3(.50,.777,.96);
@@ -62,6 +73,28 @@ half3 RouteSky(half3 source, float3 ray, float route)
 {
     if (route < 0.5) return source;
     half light = dot(source,half3(.26,.57,.17));
+    if(route>12.5)
+    {
+        bool harbour=abs(route-19)<.5;
+        bool storm=route>22.5;
+        bool lava=abs(route-22)<.5;
+        half3 high=half3(.026,.25,.64);
+        if(harbour || storm) high=half3(.009,.007,.064);
+        if(lava) high=half3(.043,.016,.036);
+        if(abs(route-15)<.5 || abs(route-20)<.5) high=half3(.132,.091,.46);
+        half3 sky=lerp(Horizon(route),high,smoothstep(-.04,.47,abs(ray.y)));
+        half3 cloud=half3(1,.942,.874);
+        if(harbour) cloud=half3(.092,.033,.18);
+        if(lava) cloud=half3(.176,.056,.066);
+        if(storm) cloud=half3(.27,.37,.53);
+        half mist=smoothstep(.29,.89,light)*smoothstep(.023,.33,abs(ray.y));
+        if(storm || lava) return lerp(sky,cloud,mist)+Horizon(route)*(.47*light);
+        float sun=saturate(dot(ray,normalize(float3(-.39,harbour?.293:.17,.86))));
+        half3 glow=harbour?half3(.99,.21,.081):half3(.98,.59,.23);
+        sky+=glow*(.29*pow(sun,34)+.75*pow(sun,241));
+        sky+=half3(1,.812,.571)*(1.6*smoothstep(.9957,.9966,sun));
+        return lerp(sky,cloud,mist*.73);
+    }
     if(route>9.5) return lerp(Horizon(route),half3(.066,.088,.147)+.23*source,smoothstep(.01,.7,ray.y));
     if(route>8.5)
     {

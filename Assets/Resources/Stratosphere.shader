@@ -33,6 +33,7 @@ Shader "RaceGame/Stratosphere"
                 half3 a = SAMPLE_TEXTURE2D_LOD(_MainTex,sampler_MainTex,float2(0.01+u*0.94,v),0).rgb;
                 half3 b = SAMPLE_TEXTURE2D_LOD(_MainTex,sampler_MainTex,float2(0.95+u*0.94,v),0).rgb;
                 half3 clouds=lerp(b,a,smoothstep(0.0,0.046,u));
+                if(_Route>12.5) return half4(abs(_Route-21)<.5?StardockSky(n,clouds):RouteSky(clouds,n,_Route),1);
                 if(_Route>11.5) return half4(MeteorSky(n,clouds),1);
                 if(_Route>10.5) return half4(StardockSky(n,clouds),1);
                 return half4(RouteSky(clouds,n,_Route),1);

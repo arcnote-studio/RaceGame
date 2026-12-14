@@ -57,7 +57,7 @@ public class TargetField : MonoBehaviour
     public void Init(Track track)
     {
         // 二つのコース取りを選べるよう、開けた場所に高さの違う左右一対を置く。
-        float[] stations = track.Route.stations;
+        float[] stations = track.TargetStations;
         // 宇宙は遠くから片側を選び、緩いカーブに沿って次の組も狙える位置へ。
         Vector2 spread = (track.CourseId==Track.StardockId || track.CourseId==Track.MeteorId) ? new Vector2(.36f,.16f) : new Vector2(.53f,.29f);
         var quad = new MeshBuilder();

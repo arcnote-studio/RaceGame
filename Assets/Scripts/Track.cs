@@ -250,7 +250,46 @@ public partial class Track : MonoBehaviour
             new Vector2(.148f,.211f),new Vector2(.651f,.719f)),
         new("METEOR", "Dodge meteors, chain 34 boosts", "Slingshot", MakeMeteor(),
             new[]{.064f,.102f,.163f,.291f,.367f,.395f,.440f,.486f,.539f,.566f,.650f,.784f,.865f,.943f},
-            new Vector2(.18f,.239f),new Vector2(.686f,.745f))
+            new Vector2(.18f,.239f),new Vector2(.686f,.745f)),
+        Expansion("MIRAGE","Salt flats / long sightlines","HeatHaze",.145f,.660f,Round(
+            new(0,65,0,0),new(0,65,3110,635),new(1740,145,3490,650),new(2120,60,2340,465),
+            new(960,88,1580,535),new(1080,72,-1200,486),new(0,62,-1200,486))),
+        Expansion("CORAL REEF","Island figure eight","Lagoon",.124f,.636f,Eight()),
+        Expansion("SKY GARDEN","Vertical slalom","PetalRush",.185f,.676f,Round(
+            new(0,280,0,0),new(0,610,1330,310),new(-1070,260,2110,294),new(-330,630,2970,252),
+            new(970,345,2420,300),new(375,130,1350,274),new(1540,540,355,344),
+            new(1380,190,-980,363),new(0,250,-1180,334))),
+        Expansion("CARGO PORT","Harbour zigzag","CraneDance",.134f,.676f,Round(
+            new(0,58,0,0),new(0,84,1050,218),new(-960,132,1050,193),new(-960,88,2080,201),
+            new(-2010,166,2080,238),new(-2010,140,3070,262),new(1050,187,3070,354),
+            new(1050,76,1570,217),new(1860,96,1570,205),new(1860,115,-970,268),new(0,62,-970,296))),
+        Expansion("FLOODGATE","Move with the sluice gates","Spillway",.147f,.674f,Round(
+            new(0,96,0,0),new(0,82,1500,280),new(980,175,2290,238),new(2580,270,2290,249),
+            new(2580,247,1490,159),new(1150,118,1490,152),new(1150,80,540,203),
+            new(2870,112,-350,227),new(2150,86,-1240,386),new(0,84,-1240,355))),
+        Expansion("GLACIER PASS","Snowfield switchbacks","Whiteout",.092f,.665f,Round(
+            new(0,189,0,0),new(0,330,1720,134),new(310,330,1720,134),new(310,470,-540,130),
+            new(650,470,-540,130),new(650,648,1760,139),new(1010,648,1760,139),new(1010,367,-950,255),
+            new(0,98,-950,280))),
+        Expansion("DRAGON LIGHTS","Neon harbour / three lobes","LanternRun",.175f,.594f,Round(
+            new(0,99,0,0),new(0,166,1150,340),new(920,243,1470,280),new(1590,126,757,260),
+            new(850,88,-30,180),new(2220,196,40,305),new(2540,159,-1030,298),new(1590,108,-1570,385),
+            new(730,138,-845,170),new(557,199,-2040,346),new(-660,93,-1930,284),
+            new(-895,76,-980,321),new(0,97,-650,222))),
+        Expansion("RUNWAY","Twin 180s / full throttle","Cleared",.113f,.622f,Round(
+            new(0,72,0,0),new(0,74,2280,217),new(-515,84,2280,146),new(-515,84,2640,146),
+            new(1130,91,2640,145),new(1130,91,2280,145),new(634,105,2280,190),
+            new(634,76,-1410,211),new(1170,86,-1410,145),new(1170,86,-1770,145),
+            new(-502,65,-1770,147),new(-502,65,-1410,147),new(0,73,-1410,211))),
+        Expansion("ORBITAL CORE","Rotating station irises","Gyroscope",.160f,.579f,Round(
+            new(0,213,0,0),new(0,224,2150,318),new(2590,390,2150,311),new(2590,170,-860,289),
+            new(720,320,-860,199),new(720,500,1430,180),new(1870,500,1430,192),
+            new(1870,590,-1470,234),new(0,219,-1470,312))),
+        Expansion("CALDERA","Cross the lava arcs","Magma",.195f,.676f,Round(
+            new(0,150,0,0),new(0,241,1400,330),new(890,428,2200,193),new(2200,237,1180,304),
+            new(1120,212,788,199),new(2790,463,110,244),new(1790,189,-1630,247),
+            new(910,280,-540,201),new(0,146,-1130,290))),
+        Expansion("STORM EYE","Star turns / lightning","Fulminate",.166f,.622f,Star())
     };
     public int CourseId { get; private set; }
     public Course Route => Courses[CourseId];
@@ -272,17 +311,19 @@ public partial class Track : MonoBehaviour
         BuildSamples(cp);
         tubes.Clear();
         foreach (var t in Route.tunnels)
-            tubes.Add(t.y > 1 ? t : t * Length); // 最初の筒だけ従来の開始位置・長さ（m）を保持
+            tubes.Add(NewCircuit ? PlaceTube(t*Length) : t.y > 1 ? t : t * Length);
         BuildFeatures();
         BuildMeteors();
         BuildMeshes();
         BuildRepairs();
         BuildBoostGates();
+        PlaceHazards();
+        PlaceTargets();
     }
 
     // ---------------- コースの形の計算 ----------------
 
-    static Vector3 Centripetal(Vector3 p0, Vector3 p1, Vector3 p2, Vector3 p3, float t)
+    internal static Vector3 Centripetal(Vector3 p0, Vector3 p1, Vector3 p2, Vector3 p3, float t)
     {
         float t0 = 0f;
         float t1 = t0 + Mathf.Sqrt((p1 - p0).magnitude);
@@ -301,7 +342,7 @@ public partial class Track : MonoBehaviour
     {
         var dense = new List<Vector3>();
         int n = cp.Length;
-        const int Sub = 400;
+        int Sub = cp.Length>50 ? 30 : 400;
         for (int i = 0; i < n; i++)
         {
             Vector3 p0 = cp[(i - 1 + n) % n], p1 = cp[i], p2 = cp[(i + 1) % n], p3 = cp[(i + 2) % n];
@@ -422,6 +463,13 @@ public partial class Track : MonoBehaviour
     public float GuideDistance(float s, float speed)
     {
         float look = Mathf.Clamp(speed * 1.55f, 165f * Pace, 315f * Pace);
+        // 折り返しで次の直線の反対側へ矢印が飛ばないよう、方向の変化を約65度に抑える。
+        float turn=0;
+        for(float d=0;d<look;d+=28)
+        {
+            turn+=28*Mathf.Abs(CurvatureH(s+d));
+            if(turn>1.13f) { look=Mathf.Max(98,d); break; }
+        }
         foreach (var t in tubes) look = Mathf.Min(look, Wrap(t.x - s));
         return look;
     }
@@ -435,6 +483,13 @@ public partial class Track : MonoBehaviour
         // 絞り込みは区間の前後で滑らかに戻す。誘導灯、機体とCPUは同じ断面を使う。
         switch(CourseId)
         {
+            case Mirage: width=145; break;
+            case Coral: width=125; break;
+            case Garden: width=101; height=116; break;
+            case Port: case Dragon: width=95; height=79; break;
+            case Dam: case Core: width=94; height=77; break;
+            case Glacier: case Runway: width=79; height=72; break;
+            case Caldera: case Storm: width=113; height=93; break;
             case 1: width-=62*Section(a,.17f,.38f); height+=27*Section(a,.36f,.63f); break;
             case 2: width-=72*Mathf.Max(Section(a,.17f,.33f),Section(a,.4f,.56f)); break;
             case NeonBayId:

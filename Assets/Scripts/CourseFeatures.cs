@@ -49,8 +49,8 @@ public partial class Track
     // タワーの手前で中央の通れない幅を徐々に広げる。筒や外壁とは重ならない。
     public float Divider(float progress)
     {
-        if(CourseId!=HighriseId || !NearFeature(progress,176,140,out _,out float d)) return 0;
-        return 36*Mathf.SmoothStep(0,1,(d>0 ? (176-d)/100 : (140+d)/64));
+        if(CourseId!=HighriseId || !NearFeature(progress,48,112,out _,out float d)) return 0;
+        return 28*Mathf.SmoothStep(0,1,(112+d)/62);
     }
 
     public void PilotFeature(HoverShip ship,ref float x,ref float y)
@@ -78,6 +78,19 @@ public partial class HoverShip
     void PassFeature(float from,Vector2 previous)
     {
         if(track.Features.Length==0) return;
+        // 分岐の手前で自動的に横へ押し出さず、建物正面の通過時に一度だけ衝突を判定する。
+        if(track.CourseId==Track.HighriseId && controlEnabled &&
+           track.NearFeature(from,48+Progress-from,0,out _,out float front) && front>48)
+        {
+            float x=Mathf.Lerp(previous.x,X,(front-48)/(Progress-from));
+            if(Mathf.Abs(x)<26)
+            {
+                float side=Mathf.Sign(x);
+                X=side*28;
+                ObstacleImpact(10,.15f,new Vector2(side,0));
+                if(Recovering) return;
+            }
+        }
         float minimum=track.Divider(Progress);
         if(minimum>0)
         {
@@ -95,6 +108,7 @@ public partial class HoverShip
         PassageUntil=Time.time+.84f;
         if(track.CourseId==Track.HighriseId)
         {
+            if(Time.time<ObstacleUntil) return;
             if(Mathf.Sign(X)==entry.RushSide)
             {
                 LastPassage=Passage.None;

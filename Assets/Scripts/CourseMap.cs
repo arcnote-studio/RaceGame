@@ -9,14 +9,29 @@ sealed class CourseMap
     readonly Track track;
     public readonly Texture2D diagram;
 
-    public CourseMap(Track track)
+    public CourseMap(Track track):this(track.CourseId,track) {}
+
+    public static Texture2D Preview(int id) => new CourseMap(id,null).diagram;
+
+    CourseMap(int id,Track track)
     {
         this.track=track;
-        bool coil=track.CourseId==Track.HelixId;
+        bool coil=id==Track.HelixId;
+        var knots=Track.Courses[id].path;
         Vector2 low=new(float.MaxValue,float.MaxValue), high=-low;
         for(int i=0;i<=Steps;i++)
         {
-            track.Frame(track.Length*i/Steps,out var p,out _,out _,out _);
+            Vector3 p;
+            if (track!=null) track.Frame(track.Length*i/Steps,out p,out _,out _,out _);
+            else
+            {
+                // 選択画面ではレース本体や地形を生成せず、同じ制御点から中心線だけを求める。
+                int n=knots.Length;
+                float t=(float)i*n/Steps;
+                int k=Mathf.FloorToInt(t)%n;
+                p=Track.Centripetal(knots[(k+n-1)%n],knots[k],knots[(k+1)%n],knots[(k+2)%n],t-Mathf.Floor(t));
+                p.y*=Track.Pace/Track.HScale;
+            }
             var pt=new Vector2(p.x,coil?p.z*.58f+p.y*.815f:p.z);
             low=Vector2.Min(low,pt);
             high=Vector2.Max(high,pt);
@@ -45,10 +60,10 @@ sealed class CourseMap
         for(int i=0;i<Steps;i++) Stroke(path[i],path[i+1],5,edge);
         for(int i=0;i<Steps;i++)
         {
-            bool tunnel=track.InTube(track.Length*(i+.5f)/Steps);
-            Stroke(path[i],path[i+1],tunnel?3.8f:2.45f,tunnel?tube:air);
+            bool tunnel=track!=null && track.InTube(track.Length*(i+.5f)/Steps);
+            Stroke(path[i],path[i+1],track==null?4.7f:tunnel?3.8f:2.45f,tunnel?tube:air);
         }
-        for(int i=0;i<GameBootstrap.CpPerLap;i++)
+        for(int i=0;i<(track==null?1:GameBootstrap.CpPerLap);i++)
         {
             int k=i*Steps/GameBootstrap.CpPerLap;
             Vector2 at=path[k];
