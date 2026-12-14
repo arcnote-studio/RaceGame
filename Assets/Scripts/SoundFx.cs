@@ -56,7 +56,9 @@ public class SoundFx : MonoBehaviour
         loopsPlaying = false;
         engine.Stop(); wind.Stop(); boost.Stop(); skid.Stop();
         music.Stop(); radio.Stop(); oneShot.Stop(); thrust.Stop(); gunSrc.Stop(); contact.Stop(); lockTone.Stop();
-        ClearWarnings();
+        // ポーズ中はゲーム内の時計も止まるので、次の耐久警告までの間隔を保つ。
+        ClearWarnings(keepHullTimer:game.Paused);
+        shotUntil=ignitionUntil=0;
         lockUntil=0;
         hitDuckUntil=0;
         impactMix=0;
@@ -161,7 +163,7 @@ public class SoundFx : MonoBehaviour
         duckUntil = Time.time + clip.length;
     }
     bool wasBoosting, wasHot;
-    float thrustMix;
+    float thrustMix, shotUntil, ignitionUntil;
     int lastGate, lastWaterLap;
     AudioSource thrust;
     AudioClip burnClip, sprayClip;
@@ -296,14 +298,15 @@ public class SoundFx : MonoBehaviour
     float nextHullWarning, warningUntil;
     const float HullInterval=3f;
 
-    void ClearWarnings()
+    void ClearWarnings(bool keepHullTimer=false)
     {
         if(warning.clip!=null)
         {
             warning.Stop();
             warning.clip=null;
         }
-        warningUntil=nextHullWarning=0;
+        warningUntil=0;
+        if(!keepHullTimer) nextHullWarning=0;
         gunPending=boostPending=false;
     }
 
@@ -467,14 +470,21 @@ public class SoundFx : MonoBehaviour
         // 警告はアナウンス・ロック音から独立させ、その間だけエンジンや曲の音量を下げる。
         warning.volume=WarningGain*(speaking?.77f:1)*(1-.20f*cue)*(1-.14f*impactMix);
         lockTone.volume=RaceLockVolume;
-        float strength=thrust.clip==gateClip ? .94f : .84f;
-        thrust.volume=FxGain*strength*(1-.32f*alert)*(1-impactMix*.54f)*(1-cue*.44f)*(speaking?.51f:1);
+        // 同時に鳴る銃声と点火音にだけ余裕を作る。単独時の音量は維持する。
+        bool gate=ship.GatePasses!=lastGate;
+        bool ignite=gate || (ship.Boosting && !wasBoosting);
+        if(ignite) ignitionUntil=Time.time+(gate ? gateClip : burnClip).length;
+        if(game.cannon.ShotsFired!=lastShots) shotUntil=Time.time+Shot.length;
+        float overlap=Mathf.Clamp01((Mathf.Min(shotUntil,ignitionUntil)-Time.time)*16);
+        float roomForPair=Mathf.Lerp(1,SharedHeadroom,overlap);
+        float strength=(ignite ? gate : thrust.clip==gateClip) ? .94f : .84f;
+        thrust.volume=FxGain*strength*roomForPair*(1-.32f*alert)*(1-impactMix*.54f)*(1-cue*.44f)*(speaking?.51f:1);
         float bed = (1-alert*.4f) * (1-cue*.33f) * (1-impactMix*.57f) * AmbienceGain * .78f * (finishPlayed ? .17f : speaking ? .43f : 1);
         radio.volume = VoiceGain*Mathf.Lerp(1,SharedHeadroom,cue);
         float mix = finishPlayed ? 1 : .54f*(1-.38f*alert)*(1-.48f*impactMix)*(1-.30f*cue);
         music.volume = Mathf.MoveTowards(music.volume, MusicGain * mix * (speaking ? .48f : 1), dt*1.3f);
         oneShot.volume = FxGain * (finishPlayed ? .08f : speaking ? .56f : 1);
-        gunSrc.volume = oneShot.volume * (1-alert*.40f) * (1-impactMix*.76f) * (1-cue*.44f);
+        gunSrc.volume = oneShot.volume * roomForPair * (1-alert*.40f) * (1-impactMix*.76f) * (1-cue*.44f);
         contact.volume = FxGain * (finishPlayed ? .08f : speaking ? .68f : 1);
 
         if (ship.Recovering) bed *= .11f;
@@ -512,12 +522,11 @@ public class SoundFx : MonoBehaviour
             lastCharges=ship.Charges;
             if (!wasHot || ship.BoostOverheated) oneShot.PlayOneShot(readyClip,.56f);
         }
-        if (ship.GatePasses != lastGate)
+        if (ignite)
         {
             lastGate = ship.GatePasses;
-            Ignite(true);
+            Ignite(gate);
         }
-        else if (ship.Boosting && !wasBoosting) Ignite(false);
         float spray=game.track.DistancePastFalls(ship.Progress);
         if(spray>=0 && spray<48 && lastWaterLap!=game.lap)
         {
