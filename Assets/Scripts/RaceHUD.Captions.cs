@@ -2,26 +2,27 @@ using UnityEngine;
 
 public partial class RaceHUD
 {
-    readonly struct Briefing
+    // 装備名と数値は選択中の機体から取得。ミサイルの軌跡の本数は命中数に含めない。
+    static string WeaponFeature(WeaponSpec gun)
     {
-        public readonly string role, flight, weapon;
-        public Briefing(string role,string flight,string weapon)
-        {
-            this.role=role; this.flight=flight; this.weapon=weapon;
-        }
+        if (gun.Missile) return $"ロック {gun.assistRange:0} m";
+        if (gun==WeaponSpec.Rail) return "直線貫通";
+        if (gun==WeaponSpec.Spread) return $"{gun.Pellets}発同時";
+        if (gun==WeaponSpec.Beam) return $"{WeaponSpec.BeamDuration:0.##}秒照射";
+        if (gun==WeaponSpec.Heavy) return $"範囲攻撃・発射まで{WeaponSpec.Delay:0.##}秒";
+        return $"毎秒{1f/gun.interval:0.#}発";
     }
 
-    static Briefing Brief(HullType hull) => hull switch
+    static string TargetHits(WeaponSpec gun)
     {
-        HullType.NovaA => new("万能型・機関銃","速さも旋回も標準。初めての一機に。","機関銃は押し続けて連射できる。"),
-        HullType.NovaB => new("加速型・広角ミサイル","加速は最速。ブーストは短め。","広い範囲をロックし、３発で追う。"),
-        HullType.BoltA => new("最速・長距離ミサイル","直線は最速。急カーブは苦手。","遠くまで届く２発。正面でロック。"),
-        HullType.BoltB => new("高速・貫通レール砲","最高速は２番手。装甲は薄い。","一直線に貫通。重なった相手を狙う。"),
-        HullType.WispA => new("旋回型・拡散弾","最高速は低いが、最も小回りが利く。","５発が広がる。近づくほど当てやすい。"),
-        HullType.WispB => new("持続型・ビーム","速さは控えめ。ブーストは最長。","ビームは０．３秒当て続けると最大威力。"),
-        HullType.TitanA => new("重装甲・爆発弾","装甲は最強。加速と旋回は遅い。","一拍おいて発射。爆風で周囲も攻撃。"),
-        _ => new("重装甲・高威力弾","加速は最も遅いが、打たれ強い。","一撃で的を壊せる。次弾は少し待つ。")
-    };
+        int count=Mathf.CeilToInt(TargetField.MaxHp/(gun.damage/gun.Pellets));
+        if (gun==WeaponSpec.Beam) return count+"回照射";
+        if (gun.Missile) return count+"回命中";
+        return count+"発命中";
+    }
+
+    // 機関銃１発を100とした威力。拡散弾は全弾、ビームは全時間の合計。
+    static int PowerIndex(float power) => Mathf.RoundToInt(100*power/WeaponSpec.Rapid.damage);
 
     // メニューと案内は端末の日本語フォントを使用。変化し続ける飛行計器は従来の数字描画を使う。
     static bool Japanese(string value)

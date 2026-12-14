@@ -523,10 +523,10 @@ public partial class RaceHUD
             Fill(r,sel?Highlight:Tint);
             Fill(new Rect(r.x,r.y,r.width*.034f,r.height),entry.color);
             if(sel) Fill(new Rect(r.x,r.yMax-Unit*.006f,r.width,Unit*.006f),Frost);
-            var brief=Brief(entry.hull);
-            Text(new Rect(r.x+r.width*.08f,r.y+r.height*.055f,r.width*.56f,r.height*.44f),entry.name,.037f,Color.white,true);
-            Text(new Rect(r.x+r.width*.55f,r.y+r.height*.085f,r.width*.395f,r.height*.40f),entry.Weapon.name,.022f,Frost,false,TextAnchor.MiddleRight);
-            Caption(new Rect(r.x+r.width*.08f,r.y+r.height*.51f,r.width*.88f,r.height*.43f),brief.role,.028f,Color.white);
+            Text(new Rect(r.x+r.width*.075f,r.y+r.height*.055f,r.width*.53f,r.height*.44f),entry.name,.037f,Color.white,true);
+            Text(new Rect(r.x+r.width*.607f,r.y+r.height*.075f,r.width*.34f,r.height*.41f),entry.Weapon.name,.023f,Frost,false,TextAnchor.MiddleRight);
+            Caption(new Rect(r.x+r.width*.075f,r.y+r.height*.51f,r.width*.89f,r.height*.43f),
+                entry.role+"・"+entry.Weapon.label,.030f,Color.white);
         }
         string title = setup==Page.Single ? Track.Courses[course].name :
             setup==Page.Series ? RacePlan.Classes[flight]+" ６連戦" :
@@ -534,45 +534,43 @@ public partial class RaceHUD
             "自由に組む　全"+order.Count+"戦";
         Button(StartRect,"スタート　　"+title+"　／　"+LevelName,true,.039f);
 
-        if (details) Fill(Box(0,0,.487f,1),Panel);
-        else Fill(Box(.031f,.009f,.425f,.098f),Panel);
-        Text(Box(.037f,.009f,.411f,.096f),s.name,.080f,Color.white,true);
-        if(!details)
+        Fill(details ? Box(0,0,.487f,1) : Box(.031f,.009f,.425f,.211f),Panel);
+        Fill(Box(.031f,.009f,.005f,details?.19f:.211f),s.color);
+        string speed=Mathf.RoundToInt(ship.maxSpeed*3.6f)+" km/h";
+        Text(Box(.048f,.012f,.237f,.089f),s.name,.073f,Color.white,true);
+        Text(Box(.28f,.018f,.158f,.08f),details?s.role:"最高速  "+speed,.032f,Frost,true,TextAnchor.MiddleRight);
+        if (!details)
         {
-            var info=Brief(s.hull);
-            Fill(Box(.031f,.107f,.425f,.113f),Panel);
-            Fill(Box(.031f,.107f,.005f,.113f),s.color);
-            Caption(Box(.047f,.113f,.396f,.05f),info.flight,.033f,Color.white);
-            Caption(Box(.047f,.164f,.396f,.05f),info.weapon,.033f,Frost);
+            Caption(Box(.048f,.107f,.059f,.05f),"特性",.029f,Frost);
+            Caption(Box(.11f,.107f,.332f,.05f),s.traits,.035f,Color.white);
         }
-        else Text(Box(.041f,.137f,.414f,.054f),Brief(s.hull).weapon,.034f,Color.white,true);
+        float weaponY=details?.125f:.161f;
+        Caption(Box(.048f,weaponY,.059f,.05f),"武装",.029f,Frost);
+        Caption(Box(.11f,weaponY,.332f,.05f),gun.label+"　／　"+WeaponFeature(gun),.033f,Color.white);
+
         if (details)
         {
-            Row(0,"最高速度",Mathf.RoundToInt(ship.maxSpeed*3.6f)+" km/h");
-            Row(1,"ブースト中",Mathf.RoundToInt(ship.boostMaxSpeed*3.6f)+" km/h");
-            Row(2,"加速・バリア時間",(ship.maxEnergy/ship.boostDrain).ToString("0.00")+" s");
-            string power=gun==WeaponSpec.Spread ? "5 x "+(gun.damage/gun.Pellets).ToString("0.##") :
-                gun.damage.ToString("0.0#")+(gun==WeaponSpec.Beam?" 最大":" ／１発");
-            Row(3,"攻撃の強さ",power);
-            if (gun==WeaponSpec.Heavy) Row(4,"発射まで",WeaponSpec.Delay.ToString("0.00")+" s");
-            else if (gun==WeaponSpec.Beam) Row(4,"ビーム", "0.3秒で最大");
-            else if (gun==WeaponSpec.Spread) Row(4,"広がる弾","５発");
-            else Row(4,"的をこわす弾数",Mathf.CeilToInt(TargetField.MaxHp/gun.damage).ToString());
-            Row(5,"１秒の発射数",(1f/gun.interval).ToString("0.0")+"発");
-            Row(6,"１発の消費量",gun.energy.ToString("0.#"));
-            Row(7,gun.Missile?"ロックできる範囲":"ねらいの補助",gun.assistCone+ "度 ／ "+gun.assistRange+" m");
+            Row(0,"最高速",speed);
+            Row(1,"ブースト最高速",Mathf.RoundToInt(ship.boostMaxSpeed*3.6f)+" km/h");
+            Row(2,"ブースト・バリア",(ship.maxEnergy/ship.boostDrain).ToString("0.00")+"秒");
+            Row(3,"１回の最大威力",gun.Pellets>1
+                ? $"{PowerIndex(gun.damage/gun.Pellets)} × {gun.Pellets}発" : PowerIndex(gun.damage).ToString());
+            Row(4,"的の破壊（最少）",TargetHits(gun));
+            Row(5,"連射速度",$"毎秒{1f/gun.interval:0.#}回");
+            Row(6,"射撃ゲージ消費",$"{gun.energy:0.#} / {MainCannon.MaxGunEnergy:0}");
+            Row(7,gun.Missile?"ロック範囲":"照準補助",$"±{gun.assistCone:0.#}度 ／ {gun.assistRange:0} m");
         }
         if (!details) Fill(Box(.031f,.696f,.269f,.093f),Navy);
-        Text(Box(.04f,.695f,.255f,.09f),details?"NOVA-A が基準":Brief(s.hull).role,.031f,details?Frost:Color.white,true);
-        Button(DetailsRect,details?"機体を見る":"くわしく",true,.029f);
+        Text(Box(.045f,.695f,.246f,.09f),"基準　NOVA-A ＝ 100",.030f,Frost);
+        Button(DetailsRect,details?"機体を見る":"くわしく",true,.031f);
 
         Fill(Box(.031f,.801f,.425f,.171f),Panel);
-        Stat(0,"速さ",s.speed);
+        Stat(0,"最高速",s.speed);
         Stat(1,"加速",s.accel);
         Stat(2,"旋回",s.handling);
         Stat(3,"耐久",s.armor);
-        Stat(4,"容量",s.capacity);
-        Stat(5,"威力",Mathf.RoundToInt(100*gun.damage));
+        Stat(4,"エネルギー",s.capacity);
+        Stat(5,"最大威力",PowerIndex(gun.damage));
     }
 
     void Row(int n,string key,string value)
@@ -587,7 +585,7 @@ public partial class RaceHUD
     void Stat(int i,string key,int value)
     {
         float x=.044f+.207f*(i%2), y=.807f+.053f*(i/2);
-        int grade = i==5 ? (value<90?1:value<100?2:value<150?3:value<260?4:5) :
+        int grade = i==5 ? (value>=400?5:value>=320?4:value>=250?3:value>=200?2:1) :
             value>=112 ? 5 : value>101 ? 4 : value>=99 ? 3 : value>=94 ? 2 : 1;
         Text(Box(x,y,.072f,.05f),key,.026f,Frost);
         for(int k=0;k<5;k++) Fill(Box(x+.074f+k*.014f,y+.017f,.0108f,.016f),
