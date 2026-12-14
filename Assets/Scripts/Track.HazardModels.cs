@@ -71,24 +71,6 @@ public partial class Track
                 }
                 mover.Box(Vector3.zero,I,new(26,24,22),red);
             }
-            else if(h.kind==Caldera)
-            {
-                var volcano=new AeroMesh { origin=new(h.Side*161,-73,0),rotation=Quaternion.Euler(-90,0,0) };
-                volcano.Loft(AeroMesh.Ink,21,AeroMesh.R(-285,173),AeroMesh.R(-49,77),AeroMesh.R(-6,43),AeroMesh.R(0,34));
-                volcano.Loft(AeroMesh.Gold,21,AeroMesh.R(-9,49),AeroMesh.R(1,34),AeroMesh.R(1,0));
-                volcano.Attach("Vent",root);
-                var ball=new AeroMesh();
-                ball.Loft(AeroMesh.Gold,12,AeroMesh.R(-16,0),AeroMesh.R(-11,12),AeroMesh.R(2,16),AeroMesh.R(13,10),AeroMesh.R(16,0));
-                ball.Attach("Ejecta",h.moving);
-                for(int i=0;i<18;i++)
-                {
-                    var q=Quaternion.Euler(i*47,i*109,21);
-                    mover.Box(q*Vector3.forward*13,q,new(7,6,4),i%3==0?red:dark);
-                    var a=Quaternion.Euler(0,i*137,0)*Vector3.forward*(9+i%4*4);
-                    beacon.Box(a+Vector3.up*(10+i%5*8),q,new(4,18,3),i%2==0?amber:red);
-                }
-                h.flare.localPosition=new(h.Side*161,-70,0);
-            }
             else
             {
                 // 前兆は細い分岐と上下の発光点。放電時は中央の幹だけを太くする。
@@ -125,8 +107,8 @@ public partial class Track
             {
                 h.moving.localPosition=h.Lava(time);
                 h.moving.localRotation=Quaternion.Euler(49*time,160*time,64*time);
-                h.moving.gameObject.SetActive(h.Age(time)>.69f && h.Age(time)<4);
-                h.flare.localScale=Vector3.one*(.1f+Mathf.Clamp01(1.4f-Mathf.Abs(h.Age(time)-.66f)*1.85f));
+                float age=h.Age(time);
+                h.moving.gameObject.SetActive(age>Hazard.Launch && age<Hazard.Launch+Hazard.Flight);
             }
             else
             {

@@ -25,16 +25,19 @@ public partial class Track
         public float Gap(float time) => Mathf.Sin(time*.87f+index*2.19f)*42;
         public float Angle(float time) => Side*(.79f*time+index*1.67f);
         public Vector2 Normal(float time) => new(-Mathf.Sin(Angle(time)),Mathf.Cos(Angle(time)));
-        public float Age(float time) => Mathf.Repeat(time+index*1.74f,4.15f);
-        public Vector2 Lava(float time)
+        public const float Period=4.15f, Launch=.69f, Flight=3.32f;
+        public float Age(float time) => Mathf.Repeat(time+index*1.74f,Period);
+        public Vector2 Lava(float time) => LavaAtAge(Age(time));
+        // 煙の尾も判定と同じ軌道を使う。前の噴火の終点には巻き戻さない。
+        public Vector2 LavaAtAge(float age)
         {
-            float u=Mathf.Clamp01((Age(time)-.69f)/3.32f);
+            float u=Mathf.Clamp01((age-Launch)/Flight);
             return new Vector2(Side*Mathf.Lerp(161,-161,u),-73+4*u*(1-u)*(index%2==0?103:82));
         }
         public float StormX(float time)
         {
             // 1周期の予告から落雷終了まで場所を固定。レースごとに異なるが、全機で共有する。
-            int cycle=Mathf.FloorToInt((time+index*1.74f)/4.15f);
+            int cycle=Mathf.FloorToInt((time+index*1.74f)/Period);
             uint h=unchecked((uint)(seed+cycle*15731+index*431));
             h=unchecked((h^(h>>16))*0x45d9f3bu);
             return ((h^(h>>16))%141)-70f;
@@ -80,7 +83,7 @@ public partial class Track
                     return Mathf.Abs(stone.x-wanted.x)<52 ? new Vector2(lane,-36) : wanted;
                 default:
                     // 次周期の落雷は予告が点くまでCPUにも進路案内にも知らせない。
-                    if(Age(Time.time)+travel>=4.15f || Age(Time.time)>=3.17f) return wanted;
+                    if(Age(Time.time)+travel>=Period || Age(Time.time)>=3.17f) return wanted;
                     if(!Live(time) && !Live(time+.27f) && !Live(time-.27f)) return wanted;
                     float x=StormX(Time.time);
                     if(Mathf.Abs(wanted.x-x)>42) return wanted;

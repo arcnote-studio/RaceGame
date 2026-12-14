@@ -2,7 +2,7 @@
 half3 Horizon(float route)
 {
     if(route>22.5) return half3(.137,.167,.355);
-    if(route>21.5) return half3(.68,.093,.031);
+    if(route>21.5) return half3(.53,.079,.039);
     if(route>20.5) return half3(.009,.014,.048);
     if(route>19.5) return half3(.97,.43,.24);
     if(route>18.5) return half3(.192,.024,.143);
@@ -80,15 +80,26 @@ half3 RouteSky(half3 source, float3 ray, float route)
         bool lava=abs(route-22)<.5;
         half3 high=half3(.026,.25,.64);
         if(harbour || storm) high=half3(.009,.007,.064);
-        if(lava) high=half3(.043,.016,.036);
+        if(lava)
+        {
+            // 灰雲の縁に低い夕日、上空に冷たい色を残して溶岩の熱と分ける。
+            float horizon=saturate(ray.y+.04);
+            half3 dusk=lerp(Horizon(22),half3(.045,.026,.064),smoothstep(.013,.44,horizon));
+            float sun=saturate(dot(ray,normalize(float3(-.46,.22,.92))));
+            half3 ash=lerp(half3(.02,.015,.038),half3(.43,.108,.056),smoothstep(.12,.86,light));
+            float veil=smoothstep(.035,.29,horizon);
+            dusk=lerp(dusk,ash,veil*.73);
+            dusk+=half3(.77,.168,.056)*(.32*pow(sun,12)+.88*pow(sun,112));
+            dusk+=half3(1,.602,.22)*smoothstep(.9976,.9982,sun)*(.96-.57*veil*light);
+            return dusk;
+        }
         if(abs(route-15)<.5 || abs(route-20)<.5) high=half3(.132,.091,.46);
         half3 sky=lerp(Horizon(route),high,smoothstep(-.04,.47,abs(ray.y)));
         half3 cloud=half3(1,.942,.874);
         if(harbour) cloud=half3(.092,.033,.18);
-        if(lava) cloud=half3(.176,.056,.066);
         if(storm) cloud=half3(.27,.37,.53);
         half mist=smoothstep(.29,.89,light)*smoothstep(.023,.33,abs(ray.y));
-        if(storm || lava) return lerp(sky,cloud,mist)+Horizon(route)*(.47*light);
+        if(storm) return lerp(sky,cloud,mist)+Horizon(route)*(.47*light);
         float sun=saturate(dot(ray,normalize(float3(-.39,harbour?.293:.17,.86))));
         half3 glow=harbour?half3(.99,.21,.081):half3(.98,.59,.23);
         sky+=glow*(.29*pow(sun,34)+.75*pow(sun,241));

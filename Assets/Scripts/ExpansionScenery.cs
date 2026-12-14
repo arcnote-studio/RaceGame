@@ -46,7 +46,7 @@ sealed partial class ExpansionScenery
             Airstrip(new(0,ground+1,480));
             Airstrip(new(634,ground+1,480));
         }
-        if(id==Dragon || id==Mirage || id==Glacier || id==Dam || id==Caldera || id==Coral || id==Port)
+        if(id==Dragon || id==Mirage || id==Glacier || id==Dam || id==Coral || id==Port)
             Skyline(bounds);
         float step=id switch { Dragon=>119, Port=>288, Glacier=>159, Core=>540, Storm=>388, _=>239 };
         for(int i=0;i*step<t.Length;i++)
@@ -82,7 +82,6 @@ sealed partial class ExpansionScenery
                         Island(v,w*Pick(.51f,1),Pick(64,135));
                         break;
                     case Glacier: Ridge(v,w,Mathf.Min(920,p.y+Pick(-36,386))); break;
-                    case Caldera: Ridge(v,w,Pick(115,343)); break;
                     case Port:
                         if(w>89) Dock(v,q,side,i);
                         break;
@@ -252,7 +251,7 @@ sealed partial class ExpansionScenery
         }
     }
 
-    // 非対称な稜線。火山帯だけ山頂を開き溶岩と流路を重ねる。
+    // 非対称な稜線。
     void Ridge(Vector3 v,float w,float h)
     {
         int n=13;
@@ -265,7 +264,7 @@ sealed partial class ExpansionScenery
             float k=layer*.2f;
             for(int i=0;i<n;i++)
             {
-                float r=layer==5?(id==Caldera?.23f:.115f):1-.85f*k*k;
+                float r=layer==5?.115f:1-.85f*k*k;
                 b[i]=Vector3.Lerp(v,peak,k)+Radial(2*Mathf.PI*i/n)*w*r*Pick(.71f,1.027f)+U*h*(k+Pick(-.088f,.043f));
             }
             for(int i=0;i<n;i++)
@@ -273,9 +272,7 @@ sealed partial class ExpansionScenery
                 int j=(i+1)%n;
                 mesh.Triangle(a[i],b[i],b[j],stone);
                 mesh.Triangle(a[i],b[j],a[j],stone);
-                if(id==Caldera && i%5==0)
-                    Beam(a[i],b[i],Mathf.Min(12,w*.056f),new Color32(255,91,9,Sign));
-                if(layer==5) mesh.Triangle(b[i],peak+h*U,b[j],id==Caldera?gold:stone);
+                if(layer==5) mesh.Triangle(b[i],peak+h*U,b[j],stone);
             }
             a=b;
         }

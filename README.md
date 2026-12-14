@@ -68,9 +68,10 @@
 | DRAGON LIGHTS | 12,494 m | 香港風の夜の港。集合住宅とオフィスの間を抜け、龍のネオンや縦書きの看板を横目に、三つ葉の形を描きます。 |
 | RUNWAY | 13,331 m | 長い滑走路の両端で大きく折り返します。 |
 | ORBITAL CORE | 18,529 m | 宇宙ステーションの内外を立体交差で周回。3本の回転バーを避けます。 |
-| CALDERA | 11,035 m | 4か所の火口から弧を描いて飛ぶ噴石に注意。 |
+| CALDERA | 11,035 m | 冷えた岩の間を流れる溶岩の上を飛行。4か所の火口から弧を描いて飛ぶ噴石に注意。 |
 | STORM EYE | 11,099 m | 風車が囲む星形の空路。4か所の雷雲では橙の予告から横にずれます。 |
 
+- CALDERA で「LAVA」が出たら、左右にある火口の光を見てください。火の粉が噴き上がると、大きな岩が反対側に向かって飛びます。ぶつかるのはこの岩だけです。尾を引く煙や小さな火の粉、背景の噴火をよける必要はありません。
 - HIGHRISE の分岐正面に当たると耐久が10減り、15%減速します。水門は耐久12と速度20%、回転バーは耐久10と速度15%、噴石は耐久15と速度15%、落雷は耐久8と速度9.5%を失います。衝撃で弾かれても前進は続けられます。
 - 雷は2.25秒の予告のあと同じ位置に0.92秒間放電します。位置はレースごとに変わり、全機で共通です。CPUも予告が出てから避け始めます。
 
@@ -209,7 +210,9 @@
 
 鍾乳洞の石灰岩や地下湖は `EchoCave.cs`、海底のガラス回廊は `AbyssGallery.cs`、岩礁と魚群は `Reef.cs` で生成します。両コースの石や水面、エイと魚の動きには `DeepScenery.shader`、ガラスの反射には `OceanGlass.shader` を使用します。ガラス回廊は描画専用で、磁気チューブの区間だけを `Track.Courses` の `tunnels` に登録しています。
 
-追加11コースの地形と建物は `ExpansionScenery.cs`、可動部と警告は `Track.HazardModels.cs`、接触判定と回避案内は `Track.Hazards.cs` にあります。
+追加11コースのうち、火山以外の地形と建物は `ExpansionScenery.cs`、可動部と警告は `Track.HazardModels.cs`、接触判定と回避案内は `Track.Hazards.cs` にあります。
+
+CALDERA は `CalderaScenery.cs` で稜線と火口を生成し、`Caldera.shader` で溶岩湖、山腹を流れる溶岩、火口の光、回転する噴石の割れ目を描きます。冷えた玄武岩と高温の溶岩を真上から見た原画 `Assets/Resources/CalderaLava.png` と、黒地に火山灰の煙を描いた原画 `Assets/Resources/CalderaAsh.png` は画像生成で制作し、Unity で最大1,024、512ピクセルにそれぞれ縮小しています。噴煙と火の粉は `CalderaEffects.cs` と `CalderaPlume.shader` でまとめて描画。飛行中の岩と煙は `Track.Hazards.cs` の `LavaAtAge` から同じ軌道を参照します。
 
 DRAGON LIGHTS のビル外壁とネオンの生成原画は `Assets/Resources/HarbourFronts.png` と `HarbourSigns.png` です。夜の建物の正面を用途別に4列、文字を含まないネオンを4列3段で画像生成しました。縦書きの看板は Windows で `pwsh -File Tools/HarbourLettering.ps1` を実行すると `HarbourType.png` に再出力できます。`ExpansionScenery.Harbour.cs` が棟や看板の位置と形、`Harbour.shader` が窓の映り込みや看板の光を制御します。
 

@@ -104,8 +104,6 @@ Shader "RaceGame/Landscape"
                     half3 rock=cliff*half3(.91,1.69,2.42)+half3(.04,.08,.14);
                     return lerp(rock,frost,ice)*(.61*light+half3(.21,.285,.385));
                 }
-                if(abs(_Route-22)<.5)
-                    return cliff*half3(.59,.29,.32)*light + half3(1,.115,.004)*smoothstep(.73,.99,veins)*saturate(1.3-abs(n.y));
                 if(abs(_Route-13)<.5)
                     return (.19+cliff)*(1+.14*sin(35*p.y+detail*2))*half3(1.58,.66,.33)*light;
                 half occlusion=lerp(.57,1.0,smoothstep(-80,161,w.y));
@@ -133,13 +131,6 @@ Shader "RaceGame/Landscape"
                     float strand=ripple(w.xz*.017+wave*.085);
                     half3 glow=lerp(half3(.012,.43,.77),half3(.92,.031,.12),smoothstep(.34,.54,reflection));
                     return half3(.007,.012,.056)+glow*(.043+smoothstep(.47,.83,strand)*wave*wave*.87)+Horizon(_Route)*fresnel*.44;
-                }
-                if(abs(_Route-22)<.5)
-                {
-                    float hot=abs(ripple(w.xz*.016+.12*swell+.006*t)-.53);
-                    half3 slag=half3(.19,.025,.013)*(.33+reflection+swell*.43);
-                    float fissure=1-smoothstep(.008,.035,abs(swell-.48));
-                    return slag+half3(1.31,.12+.37*wave,.008)*(1-smoothstep(.013,.109,hot)+.32*fissure*wave);
                 }
                 if(abs(_Route-18)<.5) return half3(.65,.85,1)*(.76+.27*reflection);
                 if(abs(_Route-13)<.5) return lerp(half3(.34,.56,.71),half3(1,.88,.73),smoothstep(.23,.45,reflection));
