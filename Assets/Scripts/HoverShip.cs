@@ -427,6 +427,12 @@ public partial class HoverShip : MonoBehaviour
         float cp = Mathf.Cos(Pitch);
         Vector2 heading = rc * (Mathf.Sin(Yaw) * cp) + uc * Mathf.Sin(Pitch); // 横・縦へ進む割合
         pos += heading * Speed * dt;
+        if(recoil.sqrMagnitude>.0001f)
+        {
+            Vector2 shift=recoil*(1-Mathf.Exp(-7.5f*dt));
+            pos+=shift;
+            recoil-=shift;
+        }
         Progress += Speed * Mathf.Cos(Yaw) * cp * dt;
 
         // 入口の手前で最も近い内壁へ。中央から入る場合は下側を選ぶ。
@@ -474,6 +480,11 @@ public partial class HoverShip : MonoBehaviour
         PassFeature(from,previous);
         CheckGate(from,previous);
         CheckRepair(from,previous);
+        if(track.Meteors.Length!=0)
+        {
+            PassMeteors(from,previous);
+            if(Recovering) return;
+        }
 
         float targetDrift = Drifting ? driftDir * 0.55f : 0f;
         DriftAngle = Mathf.Lerp(DriftAngle, targetDrift, 1f - Mathf.Exp(-(Drifting ? 6f : 4f) * dt));

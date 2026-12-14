@@ -19,7 +19,7 @@ public partial class Track
             HelixId => new[]{-90,180,90}, TidalId => new[]{90,180},
             CaveId => new[]{90,-90,180}, AbyssId => new[]{180,90},
             HighriseId => new[]{-90,90}, FoundryId => new[]{180,-90,90},
-            StardockId => new[]{90,180},
+            StardockId => new[]{90,180}, MeteorId => new[]{-90,90},
             _ => new[]{180,-90,0,90}
         };
         var gates=new System.Collections.Generic.List<Gate>(tubes.Count+6);
@@ -77,6 +77,17 @@ public partial class Track
             case FoundryId:
                 Series(.232f,218,new(18,4),new(14,0),new(10,-4));
                 Single(.645f,-38,0); Single(.9f,15,-7); break;
+            case MeteorId:
+                // 長い直線・緩い弧ごとにラインを変える。入口の前と出口のロール中は空けておく。
+                Series(.022f,233,new(0,-33),new(0,-32),new(0,-28),new(0,-20));
+                Series(.112f,222,new(32,11),new(29,10),new(23,6));
+                Series(.303f,229,new(-29,11),new(-25,12),new(-22,12),new(-17,12));
+                Series(.405f,225,new(9,-26),new(8,-23),new(5,-16));
+                Series(.496f,232,new(27,10),new(24,8),new(20,4),new(18,1));
+                Series(.617f,221,new(-23,-14),new(-19,-14),new(-16,-13));
+                Series(.795f,234,new(0,30),new(0,29),new(-4,24),new(-8,20));
+                Series(.878f,229,new(-29,-3),new(-27,-5),new(-24,-8));
+                Series(.951f,235,new(8,-9),new(5,-8),new(2,-5),new(0,-4)); break;
             case StardockId:
                 Series(.069f,224,new(-26,-14),new(-22,-12));
                 Single(.321f,24,7); Single(.548f,-21,10);

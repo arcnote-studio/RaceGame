@@ -75,11 +75,12 @@ public class AIPilot : MonoBehaviour
         for(int i=0;i<track.BoostGates.Length;i++)
         {
             var gate=track.BoostGates[i];
-            if(gate.total==1 && track.CourseId!=Track.JadeRiftId) continue;
+            bool meteor=track.CourseId==Track.MeteorId;
+            if(gate.total==1 && !meteor && track.CourseId!=Track.JadeRiftId) continue;
             float ahead=gate.s-s;
             if(ahead<=0 || ahead>660f || ship.OnWall!=track.InTube(gate.s)) continue;
             int lane=((int)ship.spec.hull+2*lap+(i-gate.step+1)*5)%8;
-            if(lane>=(ship.OnWall?3:2)) continue;
+            if(lane>=(meteor?5:ship.OnWall?3:2)) continue;
             if(ship.OnWall)
             {
                 wallAngle=gate.RollDegrees+(lane-1)*12;
@@ -87,7 +88,8 @@ public class AIPilot : MonoBehaviour
             }
             if(track.RideWeight(ship.Progress)>0) continue;
             float aim=Mathf.SmoothStep(0,1,(660-ahead)/175);
-            tx=Mathf.Lerp(tx,gate.offset.x+10*(lane-.5f),aim);
+            float spacing=meteor ? (lane-2)*6 : (lane-.5f)*10;
+            tx=Mathf.Lerp(tx,gate.offset.x+spacing,aim);
             ty=Mathf.Lerp(ty,gate.offset.y,aim);
             break;
         }
@@ -116,6 +118,11 @@ public class AIPilot : MonoBehaviour
 
         bool approachWall=ApproachGate(ref tx,ref ty,out float gateAngle);
         track.PilotFeature(ship,ref tx,ref ty);
+        if(track.Meteors.Length!=0)
+        {
+            var safe=track.AvoidMeteor(ship,new Vector2(tx,ty));
+            tx=safe.x; ty=safe.y;
+        }
 
         // --- 通り道に向かう速さを、スティックの量に直す ---
         Vector2 err = new Vector2(tx - ship.X, ty - ship.Y);

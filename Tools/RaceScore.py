@@ -366,4 +366,33 @@ G#m7   - B4 D#5:4 F#5 G#5 B5:4
 Amaj7  A5:4 G#5 E5 F#5:4 E5 C#5
 B7     D#5 F#5 A5:4 B4:4 -:4
 """),
+    # METEOR. F# minor. Two short pickups, a leaping fifth and a clipped reply.
+    Theme("Slingshot", 178, "ice", "pulse", "guitar", """
+F#m7   C#5:1 C#5:1 F#5:4 E5 C#5:4 - A4
+Dmaj7  B4 A4 D5:4 F#5:3 E5:1 D5 A4
+A      C#5:1 C#5:1 E5:4 C#5 A4:4 B4 C#5
+E      B4:6 G#4 B4:4 -:4
+F#m7   C#5:1 C#5:1 F#5:4 E5 C#5:4 - A4
+Dmaj7  B4 A4 D5:4 F#5:3 E5:1 D5 F#5
+Bm7    A5:4 F#5 D5 B4 D5 F#5:4
+C#7    G#5:6 E#5 C#5:4 -:4
+
+Dmaj7  - A4 F#5:6 E5 D5 A4
+E      B4 E5 G#5:4 F#5:3 E5:1 B4:4
+C#m7   - G#4 E5:6 D5 C#5 G#4
+F#m7   A4 C#5 F#5:4 E5:3 C#5:1 A4:4
+Dmaj7  F#4 A4 D5 F#5 A5:6 F#5
+Bm7    D5 F#5 A5 B5:4 A5 F#5 D5
+G#7    D#5:4 G#5 A5 G#5 F#5 D#5:4
+C#7    E#5:6 D5 C#5:4 -:4
+
+F#m9   F#5:6 - C#5:4 A4 C#5
+A      E5:4 C#5 A4 E5:6 C#5
+Bm7    D5:4 F#5 D5 B4:4 D5 F#5
+Dmaj7  A5:6 F#5 E5:4 D5:4
+Bm7    D5 F#5 A5:4 B5:6 F#5
+C#m7   E5 G#5 B5:4 G#5:4 E5 C#5
+Dmaj7  F#5:3 E5:1 D5 A4 F#4 A4 D5 F#5
+C#7    G#5:4 E#5 C#5 G#4:4 -:4
+"""),
 )

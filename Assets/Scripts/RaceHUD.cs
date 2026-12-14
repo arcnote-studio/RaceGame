@@ -498,6 +498,7 @@ public partial class RaceHUD : MonoBehaviour
             }
             else offset.y=feature.TargetY(ship,d)*Mathf.SmoothStep(0,1,(515-d)/128);
         }
+        if(t.Meteors.Length!=0) offset=t.AvoidMeteor(ship,offset);
         var sp=cam.WorldToScreenPoint(t.Point(s+look,offset.x,offset.y));
         var pt=new Vector2(sp.x,h-sp.y);
         var center=new Vector2(w*.5f,h*.48f);
@@ -526,10 +527,26 @@ public partial class RaceHUD : MonoBehaviour
     void DrawFeature(HoverShip ship)
     {
         var track=game.track;
-        if(track.Features.Length==0 || game.player.finished || game.Signal>=0) return;
+        if((track.Features.Length==0 && track.Meteors.Length==0) || game.player.finished || game.Signal>=0 || ship.Recovering) return;
         float u=Unit;
         var plate=new Rect(Screen.width*.5f-.266f*u,.21f*u,.532f*u,.065f*u);
         var center=TextAnchor.MiddleCenter;
+        if(track.Meteors.Length!=0)
+        {
+            var rock=track.NextMeteor(ship.Progress,480,out float gap);
+            bool hit=Time.time<ship.MeteorHitUntil;
+            if(!hit && (rock==null || ship.RocketActive)) return;
+            if(!hit)
+            {
+                Vector3 ray=rock.center-ship.transform.position;
+                float miss=Vector3.Cross(ship.MoveDir,ray).magnitude;
+                if(miss>rock.radius+22 || Vector3.Dot(ship.MoveDir,ray)<0) return;
+            }
+            Fill(plate,Navy);
+            Label(plate,hit?"IMPACT    -"+HoverShip.MeteorDamage+" HULL":"METEOR    "+Mathf.CeilToInt(gap)+" m",
+                .034f,center,new Color(1,.51f,.36f),true);
+            return;
+        }
         if(track.NearFeature(ship.Progress,590,0,out var entry,out float d))
         {
             Fill(plate,Navy);

@@ -41,6 +41,7 @@ public static class RaceArt
             Track.AbyssId => new Vector4(1.64f,.35f,.073f,1),
             Track.HighriseId => new Vector4(.06f,1.24f,1.8f,1),
             Track.FoundryId => new Vector4(1.7f,.19f,.025f,1),
+            Track.MeteorId => new Vector4(.15f,1.64f,1.12f,1),
             Track.StardockId => new Vector4(.66f,.35f,1.85f,1),
             _ => new Vector4(.61f,.36f,1.6f,1)
         });

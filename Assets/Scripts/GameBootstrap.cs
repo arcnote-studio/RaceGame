@@ -339,7 +339,10 @@ public class GameBootstrap : MonoBehaviour
                 r.cp++;
                 int rank = cpArrivals[r.cp]++;
                 if (rank==0 && r.cp<CpTotal && r.cp%CpPerLap==0)
+                {
                     targets.BeginLap(1+r.cp/CpPerLap);
+                    track.RestoreMeteors(racers);
+                }
                 int pts = CpPoints[Mathf.Min(rank, CpPoints.Length - 1)];
                 r.cpScore += pts;
                 if (r.cp >= CpTotal) Finish(r);

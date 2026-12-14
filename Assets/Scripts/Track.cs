@@ -171,7 +171,22 @@ public partial class Track : MonoBehaviour
         new(726,277,-995), new(260,247,-962)
     };
 
-    public const int StardockId=11;
+    public const int StardockId=11, MeteorId=12;
+
+    // 隕石帯。長い助走から斜めに帯を横切り、大きな弧を描いて下の層へ潜る。
+    static Vector3[] MakeMeteor()
+    {
+        var points=new Vector3[72];
+        for(int i=0;i<points.Length;i++)
+        {
+            float a=2*Mathf.PI*i/points.Length;
+            float low=Mathf.Sin(a), high=Mathf.Sin(3*a);
+            points[i]=new Vector3(-1940*(1-Mathf.Cos(a))+240*(1-Mathf.Cos(3*a)),
+                380+138*(1-Mathf.Cos(2*a))+150*low*low*low-100*high*high*high,
+                2370*low+240*Mathf.Sin(2*a));
+        }
+        return points;
+    }
 
     // 両端は緩く切り返し、長辺は半径の大きな弧にする。射線の先に次の組が入る低い起伏。
     static Vector3[] MakeStardock()
@@ -233,7 +248,10 @@ public partial class Track : MonoBehaviour
             new Vector2(.477f,.543f),new Vector2(.78f,.85f)),
         new("STARDOCK", "Wide arcs, 20 targets", "Parallax", MakeStardock(),
             new[]{.036f,.111f,.258f,.357f,.438f,.512f,.616f,.775f,.861f,.959f},
-            new Vector2(.148f,.211f),new Vector2(.651f,.719f))
+            new Vector2(.148f,.211f),new Vector2(.651f,.719f)),
+        new("METEOR", "Dodge meteors, chain 34 boosts", "Slingshot", MakeMeteor(),
+            new[]{.064f,.102f,.163f,.291f,.367f,.440f,.486f,.566f,.650f,.784f,.865f,.943f},
+            new Vector2(.18f,.239f),new Vector2(.686f,.745f))
     };
     public int CourseId { get; private set; }
     public Course Route => Courses[CourseId];
@@ -257,6 +275,7 @@ public partial class Track : MonoBehaviour
         foreach (var t in Route.tunnels)
             tubes.Add(t.y > 1 ? t : t * Length); // 最初の筒だけ従来の開始位置・長さ（m）を保持
         BuildFeatures();
+        BuildMeteors();
         BuildMeshes();
         BuildRepairs();
         BuildBoostGates();
@@ -441,6 +460,8 @@ public partial class Track : MonoBehaviour
                 height=104; break;
             case FoundryId:
                 width=109; height=91; break;
+            case MeteorId:
+                width=133; height=97; break;
             case StardockId:
                 width=145; height=88; break;
         }
