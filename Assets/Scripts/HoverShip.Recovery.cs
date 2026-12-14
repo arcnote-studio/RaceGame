@@ -10,6 +10,7 @@ public partial class HoverShip
     const float DamagePerPoint = 7f;
     public float MaxHull => spec != null ? spec.armor : 100;
     public float Hull { get; private set; } = 100;
+    public bool LowHull => Hull>0 && Hull<=MaxHull*.25f;
     public bool Recovering { get; private set; }
     public float RecoveryElapsed => Recovering ? Mathf.Max(Time.time-downAt,0) : 0;
     public float RepairFlash { get; private set; }

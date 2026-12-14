@@ -460,7 +460,8 @@ public partial class RaceHUD
         }
     }
 
-    Rect SampleRect(int i) => Box(.256f+.136f*i,.042f,i==3?.146f:.125f,.101f);
+    Rect SampleRect(int i) => i<4 ? Box(.256f+.136f*i,.042f,i==3?.146f:.125f,.101f)
+        : Box(.097f+.177f*(i-4),.835f,.166f,.11f);
     Rect RestoreAudioRect => Box(.63f,.835f,.266f,.11f);
 
     void DrawAudio()
@@ -477,7 +478,7 @@ public partial class RaceHUD
                 Button(VolumeRect(i,k),k==0?"OFF":(25*k)+"%",game.Sound.Level(i)==k,.032f);
         }
         Button(RestoreAudioRect,"RESTORE AUDIO",false,.034f);
-        Text(Box(.097f,.84f,.514f,.091f),game.Sound.SampleMessage,.03f,Frost);
+        Text(Box(.097f,.153f,.799f,.062f),game.Sound.SampleMessage,.03f,Frost);
     }
 
     void DrawPause()

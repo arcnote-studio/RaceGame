@@ -204,11 +204,36 @@ def lock_on():
     write("LockOn", cue+.07*later(cue,.009), .84)
 
 
-def cues():
+def warnings():
+    # Two rounded warning pulses in the phone midrange. Leave the high band for lock-on.
+    t = clock(.518)
+    phase = TAU*(505*t + 8.8*(1-np.exp(-13*t)))
+    beat = (1-np.exp(-t/.005))*np.exp(-(t/.144)**6)
+    pulse = (.73*np.sin(phase)+.22*np.sin(2*phase)+.12*np.sin(3*phase))*beat
+    write("HullLow", pulse + later(pulse,.232)*.92, .73)
+
+    # Capacitor chirps: a clipped falling answer to the *rising* lock-on cue.
+    t = clock(.326)
+
+    def chirp(hz, length):
+        phase = TAU*(hz*t+1.9*(1-np.exp(-56*t)))
+        gate = (1-np.exp(-t/.0025))*np.exp(-(t/length)**5)
+        return (.88*np.sin(phase)+.13*np.sin(2*phase))*gate
+
+    down = chirp(1410,.061)+later(chirp(940,.123),.113)
+    write("GunHot", down+.16*band(t,866,1560,7200)*env(t,.003,.047), .71)
+
+    # A single falling turbine whistle keeps the vent's air release underneath.
     t = clock(.563)
     vent = band(t,714,1400,6860)*env(t,.003,.137)
     drop = np.sin(TAU*(172*t + 26*(1-np.exp(-12*t))))*env(t,.003,.082)
-    write("Vent", .51*vent + .35*drop + .24*later(drop,.113), .69)
+    phase = TAU*(395*t+136*(1-np.exp(-6.2*t)))
+    body = (.75*np.sin(phase)+.21*np.sin(phase*2)+.084*np.sin(phase*3))
+    fall = body*(1-np.exp(-250*t))*np.exp(-4.9*t)
+    write("Vent",fall+.36*vent+.29*drop+.21*later(vent,.118),.77)
+
+
+def cues():
     t = clock(.292)
     chime = (np.sin(TAU*740*t) + .42*np.sin(TAU*1483*t))*env(t,.002,.044)
     write("Ready",chime+.83*later(np.sin(TAU*1109*t)*env(t,.002,.062),.067),.64)
@@ -235,4 +260,5 @@ if __name__ == "__main__":
     detonation()
     spray()
     lock_on()
+    warnings()
     cues()

@@ -576,7 +576,7 @@ public partial class RaceHUD : MonoBehaviour
     {
         float u=Unit;
         float fraction=ship.Hull/ship.MaxHull;
-        bool low=fraction<=.25f;
+        bool low=ship.LowHull;
         Color color=low ? new Color(1,.38f,.23f) : ship.RepairFlash>0 ? RepairMint : Frost;
         Rect panel=new Rect(.054f*u,.144f*u,.431f*u,.055f*u);
         Fill(panel,Navy);

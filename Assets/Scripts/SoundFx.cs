@@ -56,6 +56,7 @@ public class SoundFx : MonoBehaviour
         loopsPlaying = false;
         engine.Stop(); wind.Stop(); boost.Stop(); skid.Stop();
         music.Stop(); radio.Stop(); oneShot.Stop(); thrust.Stop(); gunSrc.Stop(); contact.Stop(); lockTone.Stop();
+        ClearWarnings();
         lockUntil=0;
         hitDuckUntil=0;
         impactMix=0;
@@ -83,7 +84,7 @@ public class SoundFx : MonoBehaviour
         sampleUntil = 0;
     }
 
-    public static readonly string[] Samples = { "BOOST", "GATE", "BLAST", "LOCK TEST" };
+    public static readonly string[] Samples = { "BOOST", "GATE", "BLAST", "LOCK TEST", "LOW HULL", "GUN HOT", "BOOST HOT" };
 
     public void PreviewEffect(int id)
     {
@@ -91,9 +92,12 @@ public class SoundFx : MonoBehaviour
         sampleUntil=Time.unscaledTime+1.8f;
         message=FxGain==0 ? "EFFECTS   OFF" : id==3 ? "LOCK   /   NOVA-B  +  BOLT-A" : Samples[id];
         if (FxGain<=0 || Blocked) return;
-        menu.clip=id switch { 0=>burnClip, 1=>gateClip, 2=>explodeClip, _=>lockTone.clip };
+        menu.clip=id switch {
+            0=>burnClip, 1=>gateClip, 2=>explodeClip, 3=>lockTone.clip,
+            4=>hullLowClip, 5=>gunHotClip, _=>boostHotClip
+        };
         menu.pitch=1;
-        menu.volume=id switch { 0=>FxGain*.84f, 1=>FxGain*.94f, 2=>FxGain, _=>LockVolume };
+        menu.volume=id switch { 0=>FxGain*.84f, 1=>FxGain*.94f, 2=>FxGain, 3=>LockVolume, _=>WarningGain };
         menu.Play();
     }
 
@@ -132,6 +136,8 @@ public class SoundFx : MonoBehaviour
         radio.volume = VoiceGain;
         contact.volume = oneShot.volume = gunSrc.volume = thrust.volume = FxGain;
         lockTone.volume = LockVolume;
+        warning.volume = WarningGain;
+        if (FxGain<=0) ClearWarnings();
         if (level[3] == 0) engine.volume = wind.volume = skid.volume = boost.volume = 0;
         Sample(channel);
     }
@@ -168,7 +174,7 @@ public class SoundFx : MonoBehaviour
     float hitDuckUntil, blastUntil, impactMix;
     int hitFrame=-1, blastFrame=-1;
     AudioClip[] shots;
-    AudioClip targetHitClip, explodeClip, overheatClip, dryClip, gateClip, readyClip;
+    AudioClip targetHitClip, explodeClip, dryClip, gateClip, readyClip;
     AudioClip Shot => shots[game.selected];
     int lastShots, lastOverheat, lastDry;
 
@@ -215,7 +221,11 @@ public class SoundFx : MonoBehaviour
         shots = System.Array.ConvertAll(ShipSpec.All, spec => Read("Shot" + spec.Weapon.sound));
         targetHitClip = Read("Tag");
         explodeClip = Read("Blast");
-        overheatClip = Read("Vent");
+        warning = gameObject.AddComponent<AudioSource>();
+        warning.playOnAwake = false;
+        hullLowClip = Read("HullLow");
+        gunHotClip = Read("GunHot");
+        boostHotClip = Read("Vent");
         dryClip = MakeBeep(220f, 0.06f);
         shipHitClip = Read("Contact");
         cpClip = MakeBeep(1568f, 0.2f);
@@ -278,6 +288,73 @@ public class SoundFx : MonoBehaviour
         EmphasizeImpact(hit.destroyed);
     }
 
+    // 警告は自機の状態だけを見る。複数の原因が同時に発生しても、同じ音源で順に鳴らす。
+    AudioSource warning;
+    float WarningGain => FxGain*.68f;
+    AudioClip hullLowClip, gunHotClip, boostHotClip;
+    bool gunPending, boostPending;
+    float nextHullWarning, warningUntil;
+    const float HullInterval=3f;
+
+    void ClearWarnings()
+    {
+        if(warning.clip!=null)
+        {
+            warning.Stop();
+            warning.clip=null;
+        }
+        warningUntil=nextHullWarning=0;
+        gunPending=boostPending=false;
+    }
+
+    void UpdateWarnings(HoverShip ship)
+    {
+        var gun=game.cannon;
+        bool gunTrip=gun.OverheatCount!=lastOverheat;
+        lastOverheat=gun.OverheatCount;
+        if(game.phase!=GameBootstrap.Phase.Race || game.player.finished || ship.Recovering || FxGain<=0)
+        {
+            ClearWarnings();
+            return;
+        }
+
+        gunPending=gun.Overheated && (gunPending || gunTrip);
+        boostPending=ship.BoostOverheated && (boostPending || !wasHot);
+        if(!ship.LowHull)
+        {
+            nextHullWarning=0;
+            if(warning.clip==hullLowClip)
+            {
+                warning.Stop();
+                warning.clip=null;
+                warningUntil=0;
+            }
+        }
+        float now=Time.time;
+        if(now<warningUntil) return;
+        // 同時なら初回の耐久警告を最優先。繰り返しだけは過熱の通知を待つ。
+        bool low=ship.LowHull && now>=nextHullWarning;
+        if(low && (nextHullWarning==0 || !(gunPending || boostPending)))
+        {
+            warning.clip=hullLowClip;
+            nextHullWarning=now+HullInterval;
+        }
+        else if(gunPending)
+        {
+            warning.clip=gunHotClip;
+            gunPending=false;
+        }
+        else if(boostPending)
+        {
+            warning.clip=boostHotClip;
+            boostPending=false;
+        }
+        else return;
+        warningUntil=now+warning.clip.length+.045f;
+        warning.volume=WarningGain;
+        warning.Play();
+    }
+
     void UpdateWeapons()
     {
         var gun = game.cannon;
@@ -289,7 +366,6 @@ public class SoundFx : MonoBehaviour
                 gunSrc.pitch = 1 + .025f*Mathf.Sin(lastShots * 2.4f);
                 if (FxGain > 0) gunSrc.PlayOneShot(Shot, .59f);
             }
-            if (gun.OverheatCount != lastOverheat) { lastOverheat = gun.OverheatCount; oneShot.PlayOneShot(overheatClip, 0.5f); }
             if (gun.DryFires != lastDry) { lastDry = gun.DryFires; oneShot.PlayOneShot(dryClip, 0.3f); }
         }
         var me = game.player;
@@ -382,19 +458,23 @@ public class SoundFx : MonoBehaviour
         float boostN = Mathf.Clamp01((ship.Speed - ship.maxSpeed) / (ship.boostMaxSpeed - ship.maxSpeed));
 
         Announce();
+        UpdateWarnings(ship);
         bool speaking = Time.time < duckUntil;
         if (Time.time>=hitDuckUntil) impactMix=Mathf.MoveTowards(impactMix,0,dt*6.5f);
         // 三連音が響く間だけ背景と発射音に余裕を作り、最後の音の後で戻す。
         float cue=Mathf.Clamp01((lockUntil-Time.time)*24);
+        float alert=Mathf.Clamp01((warningUntil-Time.time)*15);
+        // 警告はアナウンス・ロック音から独立させ、その間だけエンジンや曲の音量を下げる。
+        warning.volume=WarningGain*(speaking?.77f:1)*(1-.20f*cue)*(1-.14f*impactMix);
         lockTone.volume=RaceLockVolume;
         float strength=thrust.clip==gateClip ? .94f : .84f;
-        thrust.volume=FxGain*strength*(1-impactMix*.54f)*(1-cue*.44f)*(speaking?.51f:1);
-        float bed = (1-cue*.33f) * (1-impactMix*.57f) * AmbienceGain * .78f * (finishPlayed ? .17f : speaking ? .43f : 1);
+        thrust.volume=FxGain*strength*(1-.32f*alert)*(1-impactMix*.54f)*(1-cue*.44f)*(speaking?.51f:1);
+        float bed = (1-alert*.4f) * (1-cue*.33f) * (1-impactMix*.57f) * AmbienceGain * .78f * (finishPlayed ? .17f : speaking ? .43f : 1);
         radio.volume = VoiceGain*Mathf.Lerp(1,SharedHeadroom,cue);
-        float mix = finishPlayed ? 1 : .54f*(1-.48f*impactMix)*(1-.30f*cue);
+        float mix = finishPlayed ? 1 : .54f*(1-.38f*alert)*(1-.48f*impactMix)*(1-.30f*cue);
         music.volume = Mathf.MoveTowards(music.volume, MusicGain * mix * (speaking ? .48f : 1), dt*1.3f);
         oneShot.volume = FxGain * (finishPlayed ? .08f : speaking ? .56f : 1);
-        gunSrc.volume = oneShot.volume * (1-impactMix*.76f) * (1-cue*.44f);
+        gunSrc.volume = oneShot.volume * (1-alert*.40f) * (1-impactMix*.76f) * (1-cue*.44f);
         contact.volume = FxGain * (finishPlayed ? .08f : speaking ? .68f : 1);
 
         if (ship.Recovering) bed *= .11f;
@@ -421,7 +501,7 @@ public class SoundFx : MonoBehaviour
             EmphasizeImpact(true);
             PlayBlast(1f);
         }
-        if (ship.Recovering) { wasBoosting=false; return; }
+        if (ship.Recovering) { wasBoosting=false; wasHot=ship.BoostOverheated; return; }
         if (ship.Repairs != lastRepairs)
         {
             lastRepairs=ship.Repairs;
@@ -447,8 +527,7 @@ public class SoundFx : MonoBehaviour
         if (ship.BoostOverheated != wasHot)
         {
             wasHot = ship.BoostOverheated;
-            if (wasHot) oneShot.PlayOneShot(overheatClip, .56f);
-            else if (!ship.Boosting) oneShot.PlayOneShot(readyClip, .42f);
+            if (!wasHot && !ship.Boosting) oneShot.PlayOneShot(readyClip, .42f);
         }
         wasBoosting = ship.Boosting;
 
