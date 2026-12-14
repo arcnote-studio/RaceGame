@@ -1,6 +1,7 @@
 // 空と塔の根元を同じ色調で描く。元の雲海は全ルートで共用。
 half3 Horizon(float route)
 {
+    if(route>10.5) return half3(.013,.019,.066);
     if(route>9.5) return half3(.115,.074,.107);
     if(route>8.5) return half3(.50,.777,.96);
     if(route>7.5) return half3(.008,.252,.397);

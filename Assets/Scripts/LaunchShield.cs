@@ -1,13 +1,13 @@
 using UnityEngine;
 
-// 機体とともに傾く薄い楕円体。プレイヤー機だけが持ち、加速中だけ描画する。
+// 機体とともに傾く薄い楕円体。スタート成功時と各機の再出撃時だけ描画する。
 public sealed class LaunchShield
 {
     readonly MeshRenderer shell;
     readonly Material material;
     static readonly int Life = Shader.PropertyToID("_Life");
 
-    public LaunchShield(Transform ship)
+    static Mesh BuildGeometry()
     {
         const int rings = 18, sides = 36;
         var vertices = new Vector3[(rings+1)*sides];
@@ -26,9 +26,14 @@ public sealed class LaunchShield
                 indices[k++]=a; indices[k++]=b+sides; indices[k++]=b;
             }
         }
-        var mesh = RaceArt.Own(new Mesh { name="Launch shield", vertices=vertices, triangles=indices });
+        return RaceArt.Own(new Mesh { name="Launch shield", vertices=vertices, triangles=indices });
+    }
+
+    public LaunchShield(Transform ship)
+    {
+        if (!RaceArt.Shield) RaceArt.Shield = BuildGeometry();
         material = RaceArt.Own(new Material(Resources.Load<Shader>("LaunchShield")));
-        shell = AeroMesh.Put(ship, mesh, material);
+        shell = AeroMesh.Put(ship, RaceArt.Shield, material);
         shell.transform.localScale = new Vector3(4.63f, 1.96f, 4.4f);
         shell.enabled = false;
     }
@@ -41,6 +46,6 @@ public sealed class LaunchShield
             return;
         }
         shell.enabled = true;
-        material.SetFloat(Life, remaining / HoverShip.RocketDuration);
+        material.SetFloat(Life, remaining);
     }
 }

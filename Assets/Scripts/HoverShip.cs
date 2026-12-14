@@ -89,7 +89,8 @@ public partial class HoverShip : MonoBehaviour
     public int GateStreak { get; private set; }
     int lastGateIndex=-1;
     public const float RocketDuration = 1.5f;
-    float rocketEnd = -1f;
+    float rocketEnd = -1f, rocketLength = RocketDuration;
+    public float RocketFraction => Mathf.Clamp01(RocketRemaining/rocketLength);
     public float RocketRemaining => Mathf.Max(0, rocketEnd - Time.time);
     public bool RocketActive => Time.time < rocketEnd;
     LaunchShield shield;
@@ -140,11 +141,16 @@ public partial class HoverShip : MonoBehaviour
         if (usePlayerInput && shield == null) shield = new LaunchShield(transform);
     }
 
-    public void StartRocket()
+    public void StartRocket() => IgniteRocket(RocketDuration);
+
+    // GOと再出撃で加速・防御の開始およびキャンセル条件を共用する。
+    void IgniteRocket(float duration)
     {
+        shield ??= new LaunchShield(transform);
         manualBoost = false;
         launchTime=Time.time;
-        rocketEnd = Time.time + RocketDuration;
+        rocketLength = duration;
+        rocketEnd = Time.time + duration;
         Speed = Mathf.Max(Speed, boostMaxSpeed * .43f);
         boostTapLeft = 0;
         queuedBoost = false;
@@ -516,6 +522,6 @@ public partial class HoverShip : MonoBehaviour
         transform.rotation = Quaternion.LookRotation(bodyDir, shipUp) * Quaternion.Euler(OnWall ? 0 : -pitchVisual * 6f, 0f, roll);
 
         model.Drive(Speed/maxSpeed, Boosting, Braking || Drifting,ThrustPulse);
-        if (shield != null) shield.Draw(RocketRemaining);
+        if (shield != null) shield.Draw(RocketFraction);
     }
 }

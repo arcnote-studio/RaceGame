@@ -171,6 +171,21 @@ public partial class Track : MonoBehaviour
         new(726,277,-995), new(260,247,-962)
     };
 
+    public const int StardockId=11;
+
+    // 両端は緩く切り返し、長辺は半径の大きな弧にする。射線の先に次の組が入る低い起伏。
+    static Vector3[] MakeStardock()
+    {
+        var points=new Vector3[48];
+        for(int i=0;i<points.Length;i++)
+        {
+            float a=2*Mathf.PI*i/points.Length;
+            points[i]=new Vector3(1600*(1-Mathf.Cos(a))-200*(1-Mathf.Cos(3*a)),
+                365+68*Mathf.Sin(2*a-.3f)-34*Mathf.Cos(3*a),1740*Mathf.Sin(a));
+        }
+        return points;
+    }
+
     public sealed class Course
     {
         public readonly string name, description, music;
@@ -190,32 +205,35 @@ public partial class Track : MonoBehaviour
     public static readonly Course[] Courses =
     {
         new("SKYLINE", "Straight triple boost", "Updraft", ControlPoints,
-            new[]{.033f,.263f,.331f,.369f,.637f,.708f,.919f}, new Vector2(450f,1050f) * HScale, new Vector2(.42f,.52f), new Vector2(.76f,.84f)),
+            new[]{.033f,.263f,.331f,.369f,.58f,.637f,.708f,.919f}, new Vector2(450f,1050f) * HScale, new Vector2(.42f,.52f), new Vector2(.76f,.84f)),
         new("SUNSPIRE", "Twin peaks, uphill gates", "Daybreak", Sunspire,
-            new[]{.045f,.079f,.244f,.452f,.558f,.678f,.922f}, new Vector2(.114f,.184f), new Vector2(.316f,.396f), new Vector2(.734f,.855f)),
+            new[]{.045f,.079f,.244f,.452f,.558f,.618f,.678f,.922f}, new Vector2(.114f,.184f), new Vector2(.316f,.396f), new Vector2(.734f,.855f)),
         new("POLAR ARC", "S-turns and four rolls", "Iceblink", PolarArc,
-            new[]{.042f,.239f,.473f,.51f,.698f,.936f,.969f}, new Vector2(.093f,.177f), new Vector2(.315f,.405f),
+            new[]{.042f,.239f,.473f,.51f,.698f,.731f,.936f,.969f}, new Vector2(.093f,.177f), new Vector2(.315f,.405f),
             new Vector2(.55f,.643f), new Vector2(.767f,.878f)),
         new("NEON BAY", "Tight turns, low bridges", "NightShift", NeonBay,
-            new[]{.044f,.106f,.251f,.414f,.578f,.777f,.855f}, new Vector2(.159f,.217f), new Vector2(.659f,.724f)),
+            new[]{.044f,.106f,.251f,.414f,.501f,.578f,.777f,.855f}, new Vector2(.159f,.217f), new Vector2(.659f,.724f)),
         new("JADE RIFT", "Dive through the falls", "Cascade", JadeRift,
-            new[]{.041f,.235f,.293f,.432f,.625f,.695f,.918f}, new Vector2(.113f,.185f), new Vector2(.336f,.399f),
+            new[]{.041f,.235f,.293f,.432f,.515f,.625f,.695f,.918f}, new Vector2(.113f,.185f), new Vector2(.336f,.399f),
             new Vector2(.778f,.845f)),
         new("HELIX", "Spiral up twice, then dive", "Apogee", MakeHelix(),
-            new[]{.036f,.119f,.307f,.39f,.553f,.716f,.901f}, new Vector2(.204f,.257f),
+            new[]{.036f,.077f,.119f,.307f,.39f,.553f,.716f,.901f}, new Vector2(.204f,.257f),
             new Vector2(.417f,.465f),new Vector2(.782f,.848f)),
         new("TIDAL RUN", "Slalom and twin boosts", "Surfline", Tidal,
-            new[]{.032f,.073f,.226f,.352f,.515f,.663f,.864f},new Vector2(.109f,.192f),new Vector2(.715f,.809f)),
+            new[]{.032f,.073f,.226f,.352f,.467f,.515f,.663f,.864f},new Vector2(.109f,.192f),new Vector2(.715f,.809f)),
         new("ECHO CAVE", "Caverns and a hidden lake", "Geode", EchoCave,
-            new[]{.095f,.249f,.329f,.41f,.641f,.711f,.884f},new Vector2(.146f,.214f),
+            new[]{.095f,.249f,.329f,.41f,.641f,.711f,.884f,.96f},new Vector2(.146f,.214f),
             new Vector2(.486f,.562f),new Vector2(.756f,.827f)),
         new("ABYSS", "Glass and magnetic tubes", "Undertow", Abyss,
-            new[]{.098f,.249f,.345f,.422f,.543f,.627f,.884f},new Vector2(.145f,.211f),new Vector2(.665f,.744f)),
+            new[]{.098f,.249f,.345f,.422f,.543f,.627f,.884f,.954f},new Vector2(.145f,.211f),new Vector2(.665f,.744f)),
         new("HIGHRISE", "Split for rush or charge", "Crosswind", Highrise,
-            new[]{.031f,.111f,.246f,.337f,.456f,.67f,.861f},new Vector2(.147f,.222f),new Vector2(.488f,.553f)),
+            new[]{.031f,.111f,.246f,.337f,.456f,.67f,.861f,.921f},new Vector2(.147f,.222f),new Vector2(.488f,.553f)),
         new("FOUNDRY", "Dodge moving heat vents", "Redline", Foundry,
-            new[]{.029f,.105f,.237f,.313f,.452f,.673f,.89f},new Vector2(.133f,.202f),
-            new Vector2(.477f,.543f),new Vector2(.78f,.85f))
+            new[]{.029f,.105f,.237f,.313f,.452f,.625f,.673f,.89f},new Vector2(.133f,.202f),
+            new Vector2(.477f,.543f),new Vector2(.78f,.85f)),
+        new("STARDOCK", "Wide arcs, 20 targets", "Parallax", MakeStardock(),
+            new[]{.036f,.111f,.258f,.357f,.438f,.512f,.616f,.775f,.861f,.959f},
+            new Vector2(.148f,.211f),new Vector2(.651f,.719f))
     };
     public int CourseId { get; private set; }
     public Course Route => Courses[CourseId];
@@ -423,6 +441,8 @@ public partial class Track : MonoBehaviour
                 height=104; break;
             case FoundryId:
                 width=109; height=91; break;
+            case StardockId:
+                width=145; height=88; break;
         }
         return new Vector2(Mathf.Lerp(width,TubeR,t),Mathf.Lerp(height,TubeR,t));
     }

@@ -10,7 +10,7 @@ public partial class RaceHUD
     int cursor, course, set;
     bool details, confirmExit;
     readonly List<int> order = new List<int>(RacePlan.MaxRounds);
-    static readonly Color[] RouteColor = { new(.32f,.95f,1), new(1,.64f,.27f), new(.77f,.65f,1), new(1,.46f,.71f), new(.32f,1,.73f), new(1,.72f,.27f), new(.31f,.87f,1), new(.88f,.63f,1), new(.23f,1,.82f), new(.5f,.85f,1), new(1,.49f,.23f) };
+    static readonly Color[] RouteColor = { new(.32f,.95f,1), new(1,.64f,.27f), new(.77f,.65f,1), new(1,.46f,.71f), new(.32f,1,.73f), new(1,.72f,.27f), new(.31f,.87f,1), new(.88f,.63f,1), new(.23f,1,.82f), new(.5f,.85f,1), new(1,.49f,.23f), new(.74f,.71f,1) };
     static readonly Color Panel = new(.016f,.071f,.153f,.94f), Highlight = new(.027f,.435f,.612f,.99f);
     static readonly string[] Modes = { "SINGLE RACE", "GRAND PRIX", "CUSTOM CUP" };
     static readonly string[] Summaries = { "Pick a course and beat your record", "Race a set on Easy or Hard", "Choose 2 to 5 races in any order" };
@@ -311,13 +311,14 @@ public partial class RaceHUD
                 Text(Box(.156f+.098f*col,.469f,.092f,.045f),col==0?"TIME":col==1?"LAP":"PTS",.026f,Frost,false,TextAnchor.MiddleRight);
             for (int i=0;i<Track.Courses.Length;i++)
             {
-                float y=.51f+i*.041f;
-                Text(Box(.04f,y,.116f,.043f),Track.Courses[i].name,.025f,RouteColor[i]);
+                float row=.451f/Track.Courses.Length;
+                float y=.51f+i*row;
+                Text(Box(.04f,y,.116f,row),Track.Courses[i].name,.025f,RouteColor[i]);
                 float time=RaceRecords.Time(i),lap=RaceRecords.Lap(i);
                 int pts=RaceRecords.Score(i);
-                Text(Box(.156f,y,.092f,.047f),time>0?LapTime(time):"--",.027f,Color.white,false,TextAnchor.MiddleRight);
-                Text(Box(.254f,y,.092f,.047f),lap>0?LapTime(lap):"--",.027f,Color.white,false,TextAnchor.MiddleRight);
-                Text(Box(.352f,y,.092f,.047f),pts>0?pts.ToString("N0"):"--",.028f,Lemon,false,TextAnchor.MiddleRight);
+                Text(Box(.156f,y,.092f,row),time>0?LapTime(time):"--",.027f,Color.white,false,TextAnchor.MiddleRight);
+                Text(Box(.254f,y,.092f,row),lap>0?LapTime(lap):"--",.027f,Color.white,false,TextAnchor.MiddleRight);
+                Text(Box(.352f,y,.092f,row),pts>0?pts.ToString("N0"):"--",.028f,Lemon,false,TextAnchor.MiddleRight);
             }
         }
         else
@@ -436,7 +437,7 @@ public partial class RaceHUD
         "Steer along the wall. The camera levels out at the exit.",
         "Tap on GO for a shield. Empty boost locks until full.\nGold gates give free speed, even during cooldown.",
         "Slow down and steer hard to drift through a turn.",
-        "Hold to fire. LANCE and SWARM track a locked rival.\nGreen gates repair your hull. Zero costs 4 s.",
+        "Hold to fire. LANCE and SWARM track a locked rival.\nHull lost? 4 s out, then 2 s of shielded boost.",
         "Targets +"+TargetField.Points+"    /    Rival KOs +"+Racer.KnockoutPoints+"\nLead at checkpoints. Finish 1st for "+GameBootstrap.FinishBonus[0].ToString("N0")+" pts."
     };
 

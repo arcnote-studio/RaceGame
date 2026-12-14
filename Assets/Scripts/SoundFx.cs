@@ -7,7 +7,7 @@ public class SoundFx : MonoBehaviour
 
     const int Rate = 22050;
     AudioSource engine, wind, boost, skid, oneShot;
-    AudioClip hitClip, beepLow, beepHigh, lapClip, boostStartClip, driftBoostClip;
+    AudioClip hitClip, beepLow, beepHigh, lapClip, driftBoostClip;
     int lastHits, lastDriftBoosts, lastCount = -1, lastLap;
     AudioSource radio, music;
     AudioClip[] signals;
@@ -203,7 +203,6 @@ public class SoundFx : MonoBehaviour
         beepLow = MakeBeep(660f, 0.18f);
         beepHigh = MakeBeep(1320f, 0.45f);
         lapClip = MakeChime();
-        boostStartClip = Read("Ignition");
         gateClip = Read("Gate");
         burnClip = Read("Afterburn");
         sprayClip = Read("Spray");
@@ -233,7 +232,7 @@ public class SoundFx : MonoBehaviour
     }
 
     AudioClip shipHitClip, cpClip;
-    int lastTaken, lastCp, lastCharges, lastRepairs, lastLosses, lastRestarts;
+    int lastTaken, lastCp, lastCharges, lastRepairs, lastLosses;
     bool finishPlayed;
 
     void PlayLock()
@@ -423,11 +422,6 @@ public class SoundFx : MonoBehaviour
             PlayBlast(1f);
         }
         if (ship.Recovering) { wasBoosting=false; return; }
-        if (ship.Restarts != lastRestarts)
-        {
-            lastRestarts=ship.Restarts;
-            oneShot.PlayOneShot(boostStartClip,.52f);
-        }
         if (ship.Repairs != lastRepairs)
         {
             lastRepairs=ship.Repairs;

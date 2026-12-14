@@ -15,6 +15,7 @@ Shader "RaceGame/Stratosphere"
             float _Route;
             TEXTURE2D(_MainTex);
             SAMPLER(sampler_MainTex);
+            #include "StardockSky.hlsl"
             struct Varyings { float4 clip : SV_POSITION; float3 dir : TEXCOORD0; };
             Varyings vert(float4 v : POSITION)
             {
@@ -31,7 +32,9 @@ Shader "RaceGame/Stratosphere"
                 float v = asin(clamp(n.y,-1.0,1.0)) * 0.31830989 + 0.53;
                 half3 a = SAMPLE_TEXTURE2D_LOD(_MainTex,sampler_MainTex,float2(0.01+u*0.94,v),0).rgb;
                 half3 b = SAMPLE_TEXTURE2D_LOD(_MainTex,sampler_MainTex,float2(0.95+u*0.94,v),0).rgb;
-                return half4(RouteSky(lerp(b,a,smoothstep(0.0,0.046,u)),n,_Route),1);
+                half3 clouds=lerp(b,a,smoothstep(0.0,0.046,u));
+                if(_Route>10.5) return half4(StardockSky(n,clouds),1);
+                return half4(RouteSky(clouds,n,_Route),1);
             }
             ENDHLSL
         }

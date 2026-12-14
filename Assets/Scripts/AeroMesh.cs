@@ -6,6 +6,7 @@ using UnityEngine.Rendering;
 public static class RaceArt
 {
     public static Material Shell, Tube, Plume;
+    public static Mesh Shield;
     public static Texture2D Icons, Signals, ReverseThrust;
     public static readonly Dictionary<HullType, Airframe.Design> Fleet = new Dictionary<HullType, Airframe.Design>();
     static readonly List<Object> generated = new List<Object>();
@@ -40,6 +41,7 @@ public static class RaceArt
             Track.AbyssId => new Vector4(1.64f,.35f,.073f,1),
             Track.HighriseId => new Vector4(.06f,1.24f,1.8f,1),
             Track.FoundryId => new Vector4(1.7f,.19f,.025f,1),
+            Track.StardockId => new Vector4(.66f,.35f,1.85f,1),
             _ => new Vector4(.61f,.36f,1.6f,1)
         });
         Plume = Own(new Material(Resources.Load<Shader>("Jet")));
@@ -53,6 +55,7 @@ public static class RaceArt
         generated.Clear();
         Icons = Signals = ReverseThrust = null;
         Fleet.Clear();
+        Shield = null;
         Shell = Tube = Plume = null;
     }
 }

@@ -5,6 +5,7 @@ public partial class HoverShip
 {
     public const float FallSeconds = 2f, ArrivalSeconds = 2f;
     public const float RecoveryDuration = FallSeconds + ArrivalSeconds;
+    public const float RelaunchDuration = 2f;
     public const float RepairFraction = .20f;
     const float DamagePerPoint = 7f;
     public float MaxHull => spec != null ? spec.armor : 100;
@@ -60,7 +61,7 @@ public partial class HoverShip
         float age = RecoveryElapsed;
         if (age >= RecoveryDuration)
         {
-            // 再加速分が追加のロスにならないよう、通常飛行の速度で引き渡す。
+            // 落下・降下の4秒を終えたフレームから加速を始める。距離とエネルギーは保持する。
             Recovering = false;
             Restarts++;
             model.SetEngines(true);
@@ -69,6 +70,8 @@ public partial class HoverShip
             OnWall = track.InTube(Progress);
             X = returnX; Y = returnY;
             regenWait = 0;
+            if (controlEnabled && Progress < track.Length*GameBootstrap.Laps)
+                IgniteRocket(RelaunchDuration);
             UpdateTransform();
             return;
         }

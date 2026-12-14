@@ -408,8 +408,8 @@ public partial class RaceHUD : MonoBehaviour
         }
         if (rocket)
         {
-            float t=ship.RocketRemaining/HoverShip.RocketDuration;
-            Label(new Rect(0,h*.112f,w,.047f*u),"ROCKET START",.042f,center,Lemon,true);
+            float t=ship.RocketFraction;
+            Label(new Rect(0,h*.112f,w,.047f*u),ship.Restarts>0?"RELAUNCH":"ROCKET START",.042f,center,Lemon,true);
             var bar=new Rect(mid-u*.17f,.162f*h,.34f*u,.009f*u);
             Fill(bar,Navy);
             bar.width*=t;

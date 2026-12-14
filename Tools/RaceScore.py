@@ -337,4 +337,33 @@ Am7     A4:4 C5 E5 G5 E5 A5:4
 F#7     F#5:4 C#5 F#5 E5:4 C#5 A#4
 B7      B4 D#5 F#5:4 B4:4 -:4
 """),
+    # STARDOCK. E major. Descending three-note echoes over a rising bass.
+    Theme("Parallax", 156, "orbit", "stack", "crystal", """
+Amaj7  E5:4 B4 C#5:4 E5 G#5 F#5
+B      D#5:4 B4 F#5:4 D#5 B4 -
+C#m7   - G#4 C#5 E5 G#5:3 F#5:1 E5 C#5
+Emaj7  B4:6 G#4:4 - B4 D#5
+Amaj7  E5:4 B4 C#5:4 E5 G#5 F#5
+B      D#5:4 B4 F#5:4 G#5 A5 F#5
+C#m7   G#5:3 F#5:1 E5 C#5 B4 C#5 E5 G#5
+G#m7   F#5:6 D#5 B4:4 -:4
+
+F#m9   A4 C#5 E5:4 G#5:6 F#5
+B      D#5:3 C#5:1 B4:4 - F#5 D#5 B4
+Emaj7  G#4 B4 D#5:4 F#5:6 E5
+C#m7   B4:3 C#5:1 E5:4 - G#5 E5 C#5
+F#m7   A4 C#5 F#5:4 A5:6 G#5
+G#m7   B4 D#5 G#5:4 B5:6 A5
+Amaj7  G#5 E5 C#5:4 F#5 E5 C#5:4
+B7     D#5:6 C#5 B4:4 -:4
+
+C#m7   C#5:6 - G#5 E5 C#5:4
+B      D#5:6 - F#5 D#5 B4:4
+Amaj7  E5:6 - A5 E5 C#5:4
+E      G#5:4 E5 B4 G#4:4 B4:4
+F#m7   - A4 C#5:4 E5 F#5 A5:4
+G#m7   - B4 D#5:4 F#5 G#5 B5:4
+Amaj7  A5:4 G#5 E5 F#5:4 E5 C#5
+B7     D#5 F#5 A5:4 B4:4 -:4
+"""),
 )

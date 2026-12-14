@@ -58,6 +58,8 @@ public class TargetField : MonoBehaviour
     {
         // 二つのコース取りを選べるよう、開けた場所に高さの違う左右一対を置く。
         float[] stations = track.Route.stations;
+        // 宇宙は遠くから片側を選び、緩いカーブに沿って次の組も狙える位置へ。
+        Vector2 spread = track.CourseId==Track.StardockId ? new Vector2(.36f,.16f) : new Vector2(.53f,.29f);
         var quad = new MeshBuilder();
         quad.AddQuad(new Vector3(-6,-6,0),new Vector3(-6,6,0),new Vector3(6,6,0),new Vector3(6,-6,0),Vector3.back);
         var mesh = RaceArt.Own(quad.ToMesh("Neutral beacon"));
@@ -72,7 +74,7 @@ public class TargetField : MonoBehaviour
             track.Frame(sPos,out _,out _,out _,out var u);
             var t=new AirTarget
             {
-                basePos=track.Point(sPos,side*bounds.x*.53f,side*(pair%2==0?-1:1)*bounds.y*.29f),
+                basePos=track.Point(sPos,side*bounds.x*spread.x,side*(pair%2==0?-1:1)*bounds.y*spread.y),
                 up=u,phase=i*1.81f,hp=MaxHp
             };
             var go = AeroMesh.Put(transform,mesh,mat).gameObject;
