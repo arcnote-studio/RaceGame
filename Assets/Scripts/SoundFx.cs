@@ -86,7 +86,16 @@ public class SoundFx : MonoBehaviour
         sampleUntil = 0;
     }
 
-    public static readonly string[] Samples = { "BOOST", "GATE", "BLAST", "LOCK TEST", "LOW HULL", "GUN HOT", "BOOST HOT" };
+    public static readonly string[] Samples = { "BOOST", "GATE", "BLAST", "LOCK TEST", "LOW HULL", "GUN HOT", "ENERGY HOT", "REAR" };
+
+    public void TitleImpact()
+    {
+        if (Blocked || FxGain<=0) return;
+        menu.clip=Read("TitleHit");
+        menu.pitch=1;
+        menu.volume=FxGain*.85f;
+        menu.Play();
+    }
 
     public void PreviewEffect(int id)
     {
@@ -96,7 +105,7 @@ public class SoundFx : MonoBehaviour
         if (FxGain<=0 || Blocked) return;
         menu.clip=id switch {
             0=>burnClip, 1=>gateClip, 2=>explodeClip, 3=>lockTone.clip,
-            4=>hullLowClip, 5=>gunHotClip, _=>boostHotClip
+            4=>hullLowClip, 5=>gunHotClip, 6=>boostHotClip, _=>rear.clip
         };
         menu.pitch=1;
         menu.volume=id switch { 0=>FxGain*.84f, 1=>FxGain*.94f, 2=>FxGain, 3=>LockVolume, _=>WarningGain };
@@ -225,6 +234,9 @@ public class SoundFx : MonoBehaviour
         explodeClip = Read("Blast");
         warning = gameObject.AddComponent<AudioSource>();
         warning.playOnAwake = false;
+        rear = gameObject.AddComponent<AudioSource>();
+        rear.playOnAwake=false;
+        rear.clip=Read("RearAlert");
         hullLowClip = Read("HullLow");
         gunHotClip = Read("GunHot");
         boostHotClip = Read("Vent");
@@ -290,8 +302,9 @@ public class SoundFx : MonoBehaviour
         EmphasizeImpact(hit.destroyed);
     }
 
-    // 警告は自機の状態だけを見る。複数の原因が同時に発生しても、同じ音源で順に鳴らす。
-    AudioSource warning;
+    // 接近音だけは耐久・過熱の順番待ちをしない。同じ連射はまとめて鳴らす。
+    AudioSource warning, rear;
+    float nextRear, rearUntil;
     float WarningGain => FxGain*.68f;
     AudioClip hullLowClip, gunHotClip, boostHotClip;
     bool gunPending, boostPending;
@@ -300,6 +313,8 @@ public class SoundFx : MonoBehaviour
 
     void ClearWarnings(bool keepHullTimer=false)
     {
+        if (rearUntil>0) rear.Stop();
+        nextRear=rearUntil=0;
         if(warning.clip!=null)
         {
             warning.Stop();
@@ -321,6 +336,13 @@ public class SoundFx : MonoBehaviour
             return;
         }
 
+        if (ship.Incoming && !ship.RearGuard && Time.time>=nextRear)
+        {
+            rear.volume=WarningGain;
+            rear.Play();
+            rearUntil=Time.time+rear.clip.length;
+            nextRear=Time.time+.76f;
+        }
         gunPending=gun.Overheated && (gunPending || gunTrip);
         boostPending=ship.BoostOverheated && (boostPending || !wasHot);
         if(!ship.LowHull)
@@ -467,9 +489,9 @@ public class SoundFx : MonoBehaviour
         if (Time.time>=hitDuckUntil) impactMix=Mathf.MoveTowards(impactMix,0,dt*6.5f);
         // 三連音が響く間だけ背景と発射音に余裕を作り、最後の音の後で戻す。
         float cue=Mathf.Clamp01((lockUntil-Time.time)*24);
-        float alert=Mathf.Clamp01((warningUntil-Time.time)*15);
+        float alert=Mathf.Clamp01((Mathf.Max(warningUntil,rearUntil)-Time.time)*15);
         // 警告はアナウンス・ロック音から独立させ、その間だけエンジンや曲の音量を下げる。
-        warning.volume=WarningGain*(speaking?.77f:1)*(1-.20f*cue)*(1-.14f*impactMix);
+        warning.volume=WarningGain*(speaking?.77f:1)*(1-.20f*cue)*(1-.14f*impactMix)*(Time.time<rearUntil?.45f:1);
         lockTone.volume=RaceLockVolume;
         // 同時に鳴る銃声と点火音にだけ余裕を作る。単独時の音量は維持する。
         bool gate=ship.GatePasses!=lastGate;

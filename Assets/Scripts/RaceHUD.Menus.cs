@@ -463,7 +463,7 @@ public partial class RaceHUD
         {
             Row(0,"TOP SPEED",Mathf.RoundToInt(ship.maxSpeed*3.6f)+" km/h");
             Row(1,"BOOST SPEED",Mathf.RoundToInt(ship.boostMaxSpeed*3.6f)+" km/h");
-            Row(2,"FULL BOOST",(ship.maxEnergy/ship.boostDrain).ToString("0.00")+" s");
+            Row(2,"BOOST / SHIELD",(ship.maxEnergy/ship.boostDrain).ToString("0.00")+" s");
             string power=gun==WeaponSpec.Spread ? "5 x "+(gun.damage/gun.Pellets).ToString("0.##") :
                 gun.damage.ToString("0.0#")+(gun==WeaponSpec.Beam?" full":" / shot");
             Row(3,gun.name+" POWER",power);
@@ -483,7 +483,7 @@ public partial class RaceHUD
         Stat(1,"ACCEL",s.accel);
         Stat(2,"TURN",s.handling);
         Stat(3,"ARMOR",s.armor);
-        Stat(4,"BOOST",s.capacity);
+        Stat(4,"ENERGY",s.capacity);
         Stat(5,"POWER",Mathf.RoundToInt(100*gun.damage));
     }
 
@@ -512,8 +512,8 @@ public partial class RaceHUD
     static readonly string[] Tips = {
         "Drag on the left. Follow the blue arches and arrows.\nMap shows your heading. Rival tags show race rank.",
         "Steer along the wall. The camera levels out at the exit.",
-        "Tap on GO for a shield. Empty boost locks until full.\nGold gates give free speed, even during cooldown.",
-        "Slow down and steer hard to drift through a turn.",
+        "Tap on GO for a shield. Gold gates boost for free.\nBoost and rear shield share ENERGY. Empty? Refill to 100%.",
+        "Rear alert? Brake to shield your tail. Steer hard to drift.\nAfter overheating, release and brake again once full.",
         "Hold to fire. LANCE and SWARM track a locked rival.\nHull lost? 4 s out, then 2 s of shielded boost.",
         "Targets +"+TargetField.Points+"    /    Rival KOs +"+Racer.KnockoutPoints+"\nLead at checkpoints. Finish 1st for "+GameBootstrap.FinishBonus[0].ToString("N0")+" pts."
     };
@@ -545,9 +545,9 @@ public partial class RaceHUD
         }
     }
 
-    Rect SampleRect(int i) => TallMenu ? Box(.031f+.238f*(i%4),.74f+.11f*(i/4),.224f,.093f)
-        : Box(.035f+.111f*i,.835f,.104f,.113f);
-    Rect RestoreAudioRect => TallMenu ? SampleRect(7) : Box(.812f,.835f,.153f,.113f);
+    Rect SampleRect(int i) => TallMenu ? Box(.031f+.316f*(i%3),.725f+.085f*(i/3),.302f,.076f)
+        : Box(.026f+.102f*i,.835f,.096f,.113f);
+    Rect RestoreAudioRect => TallMenu ? SampleRect(8) : Box(.842f,.835f,.132f,.113f);
 
     void DrawAudio()
     {

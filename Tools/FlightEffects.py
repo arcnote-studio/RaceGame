@@ -251,6 +251,25 @@ def impacts():
         write(name,.64*tick+.84*shimmer+.82*body+.43*snap+.27*later(tick,.014),.82)
 
 
+def title_and_rear():
+    # A single hard join, a low falling chord and a short bright tail.
+    t = clock(.72)
+    p = TAU * (73*t+5.8*(1-np.exp(-t/.027)))
+    thump = (np.sin(p)+.52*np.sin(2*p)+.32*np.sin(3*p))*env(t,.002,.142)
+    edge = band(t,891,1200,7700)*env(t,.0008,.021)
+    air = band(t,892,310,2850)*env(t,.014,.117)
+    ring = sum(np.sin(TAU*f*t) for f in (587,881,1179,1760))*env(t,.005,.176)
+    hit = 1.03*thump+.53*edge+.36*air+.15*ring
+    write("TitleHit",hit+.22*later(hit,.086)+.09*later(hit,.153),.85)
+
+    # Two downward chirps, separate from the ascending lock and the hull alarm.
+    t = clock(.238)
+    u = np.minimum(t/.091,1)
+    p = TAU*(1650*t-355*t*u)
+    pulse = (np.sin(p)+.28*np.sin(2*p))*np.sin(np.pi*u)**.64
+    write("RearAlert",.94*pulse+.97*later(pulse,.110),.80)
+
+
 if __name__ == "__main__":
     for i, voice in enumerate(VOICES):
         shot(voice, 2744+20*i)
@@ -262,3 +281,4 @@ if __name__ == "__main__":
     lock_on()
     warnings()
     cues()
+    title_and_rear()

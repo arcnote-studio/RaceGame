@@ -205,7 +205,9 @@ public static class ProjectSetup
       .unity-desktop #unity-footer{background:#eef6fc;height:38px;}
       #unity-build-title{font-weight:bold;font-style:italic;color:#09264b;}
       #unity-canvas{touch-action:none;display:block;background:#061329;}
-      #unity-logo{width:min(68vw,320px);height:min(34vw,160px);background:url('TemplateData/Wordmark.png?v=" + buildId + @"') no-repeat center/contain;}
+      #unity-logo{position:relative;width:min(68vw,320px);height:min(34vw,160px);background:none;}
+      #unity-logo::before,#unity-logo::after{content:'';position:absolute;inset:0 0 auto;height:66.667%;background:url('TemplateData/Wordmark.png?v=" + buildId + @"') no-repeat top/100% 200%;}
+      #unity-logo::after{top:auto;bottom:0;background-position:bottom;}
       #unity-progress-bar-empty{margin:14px auto 0;}
       #unity-container.unity-mobile{inset:0;width:100%;height:100%;width:100dvw;height:100dvh;}
     </style>

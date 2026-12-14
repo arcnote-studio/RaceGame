@@ -8,7 +8,7 @@ using UnityEngine;
 //   コースが曲がれば、自分で機首を向けないと外側へ流れていく。
 // ・見えない壁には止められず、浅い角度なら壁に沿って滑る（少し減速）。正面から突っ込んだときだけ大きく減速。
 //   壁のすぐ近くでだけ、機首を少しコースの向きへ戻す弱いアシストがある。
-// ・ブレーキは押している間かならず減速する。ブースト中は加速を優先し、離してブレーキに切り替えるとすぐに減速する。
+// ・ブレーキは加速より優先。エネルギーがあれば同時に後方を防御する。
 // ・ブレーキ＋左右いっぱいでドリフト（速く曲がれる）。
 // ・筒内では底面を内壁に固定し、左右操縦で周方向へ。出口では機体とカメラを一緒に水平に戻す。
 public partial class HoverShip : MonoBehaviour
@@ -32,7 +32,7 @@ public partial class HoverShip : MonoBehaviour
     public float driftRegenBonus = 2.5f;
     public float driftExitBoost = 10f * Track.Pace;
 
-    [Header("ブースト用エネルギー")]
+    [Header("ブースト・後方バリア共通エネルギー")]
     public float maxEnergy = 100f;
     public float boostDrain = 30f;
     public float regen = 12f;
@@ -94,6 +94,34 @@ public partial class HoverShip : MonoBehaviour
     public float RocketRemaining => Mathf.Max(0, rocketEnd - Time.time);
     public bool RocketActive => Time.time < rocketEnd;
     LaunchShield shield;
+    public bool RearGuard { get; private set; }
+    bool requireBrakeRelease;
+    public bool ReleaseBrake => requireBrakeRelease && !BoostOverheated;
+    float blockedAt=-1;
+    public bool Deflected => RearGuard && Time.time-blockedAt<.18f;
+    public const float AlertWindow=.72f;
+    float threatUntil=-1, arrival;
+    int threatFrame=-1;
+    public bool Incoming => Time.time<threatUntil && Time.time<arrival && !Recovering && !RocketActive && controlEnabled;
+    public float TimeToContact => Incoming ? Mathf.Max(0,arrival-Time.time) : float.PositiveInfinity;
+
+    // 飛行中の弾だけが通知する。複数の相手から届く警告は最も近い一発にまとめる。
+    public void AlertRear(float seconds, Vector3 approach)
+    {
+        if (seconds<=0 || seconds>AlertWindow || !controlEnabled || Recovering || RocketActive ||
+            Vector3.Dot(approach,MoveDir)<=0) return;
+        if (threatFrame!=Time.frameCount) arrival=Time.time+seconds;
+        else arrival=Mathf.Min(arrival,Time.time+seconds);
+        threatFrame=Time.frameCount;
+        threatUntil=Time.time+Mathf.Max(.075f,Time.deltaTime*1.5f);
+    }
+
+    public bool BlockRear(Vector3 approach)
+    {
+        if (!RearGuard || Vector3.Dot(approach,MoveDir)<=0) return false;
+        blockedAt=Time.time;
+        return true;
+    }
     // 残量があれば短押し1回分で再始動。使い切った時だけ満充電までロックする。
     const float TapDuration = .25f;
     float StartEnergy => Mathf.Min(maxEnergy, boostDrain * TapDuration);
@@ -147,6 +175,8 @@ public partial class HoverShip : MonoBehaviour
     void IgniteRocket(float duration)
     {
         shield ??= new LaunchShield(transform);
+        RearGuard=false;
+        threatUntil=-1;
         manualBoost = false;
         launchTime=Time.time;
         rocketLength = duration;
@@ -214,7 +244,7 @@ public partial class HoverShip : MonoBehaviour
     {
         if (input.brake || !controlEnabled) rocketEnd = gateEnd = -1f;
         // コースの加速中も冷却は進む。ボタンの短押しを後から発動させない。
-        if (RocketActive || GateActive || BoostOverheated)
+        if (input.brake || RocketActive || GateActive || BoostOverheated)
         {
             manualBoost = queuedBoost = false;
             boostTapLeft = 0;
@@ -231,7 +261,7 @@ public partial class HoverShip : MonoBehaviour
 
         // 回復間際だけ入力を予約。早く離した後に時間をおいて勝手に加速させない。
         if (ShipInput.BoostPressed && BoostRecoverySeconds <= .15f) queuedBoost = true;
-        if (!held && (input.brake || ShipInput.LeftBoostButton))
+        if (!held && ShipInput.LeftBoostButton)
         {
             boostTapLeft = 0;
             queuedBoost = false;
@@ -251,10 +281,14 @@ public partial class HoverShip : MonoBehaviour
         boostTapLeft = Mathf.Max(0, boostTapLeft - dt);
     }
 
-    void UpdateEnergy(float dt)
+    void UpdateEnergy(float dt, bool brake)
     {
+        if (!brake) requireBrakeRelease=false;
+        else if (BoostOverheated) requireBrakeRelease=true;
+        RearGuard=brake && !requireBrakeRelease && Energy>0;
+        if (RearGuard) shield ??= new LaunchShield(transform);
         if (RocketActive) return;
-        if (manualBoost)
+        if (manualBoost || RearGuard)
         {
             Energy = Mathf.Max(0, Energy - boostDrain * dt);
             regenWait = regenDelay;
@@ -262,7 +296,8 @@ public partial class HoverShip : MonoBehaviour
             {
                 Energy = boostTapLeft = 0;
                 BoostOverheated = true;
-                manualBoost = queuedBoost = false;
+                requireBrakeRelease=brake;
+                RearGuard = manualBoost = queuedBoost = false;
             }
             return;
         }
@@ -278,7 +313,7 @@ public partial class HoverShip : MonoBehaviour
 
     void CheckGate(float from, Vector2 previous)
     {
-        if (!controlEnabled || from >= track.Length * GameBootstrap.Laps) return;
+        if (!controlEnabled || input.brake || from >= track.Length * GameBootstrap.Laps) return;
         int index=track.CrossedBoostIndex(from,Progress,previous,new Vector2(X,Y));
         if(index<0) return;
         GateStreak=GateActive && lastGateIndex+1==index && track.BoostGates[index].step>1 ? GateStreak+1:1;
@@ -342,7 +377,6 @@ public partial class HoverShip : MonoBehaviour
         bool wasActive=manualBoost;
         UpdateBoost(dt);
         if (manualBoost && !wasActive) launchTime=Time.time;
-        if (Boosting) brake = false; // ブーストはブレーキより優先
 
         // --- ドリフト（ブレーキ＋左右いっぱい） ---
         if (!Drifting && brake && Mathf.Abs(steer) > 0.6f && Speed > 60f)
@@ -359,7 +393,7 @@ public partial class HoverShip : MonoBehaviour
         if (Drifting) driftTime += dt;
         Braking = brake && !Drifting;
 
-        UpdateEnergy(dt);
+        UpdateEnergy(dt,brake);
 
         // --- 前へ進む速さ ---
         if (brake) Speed = Mathf.Max(0f, Speed - brakePower * (Drifting ? driftBrakeScale : 1f) * dt);
@@ -534,6 +568,6 @@ public partial class HoverShip : MonoBehaviour
         transform.rotation = Quaternion.LookRotation(bodyDir, shipUp) * Quaternion.Euler(OnWall ? 0 : -pitchVisual * 6f, 0f, roll);
 
         model.Drive(Speed/maxSpeed, Boosting, Braking || Drifting,ThrustPulse);
-        if (shield != null) shield.Draw(RocketFraction);
+        if (shield != null) shield.Draw(RocketFraction,RearGuard,Mathf.Clamp01(1-(Time.time-blockedAt)/.18f));
     }
 }

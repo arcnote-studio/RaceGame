@@ -47,6 +47,12 @@ public class GameBootstrap : MonoBehaviour
 
     public const int Laps = 3, CpPerLap = 4, ShipCount = 8, PlayerSlot = 4;
     public const float StartProgress = -25f;
+    // 先頭から後ろへ絞る逆V字。全機の射線をずらし、GO直後も通常の操作で飛べる。
+    public static Vector2 GridSlot(int slot)
+    {
+        int row=slot/2, side=slot%2;
+        return new Vector2((side==0?-1:1)*(56-16*row), StartProgress-24*row-10*side);
+    }
     // チェックポイントを通過した順の点（1位～8位）
     public static readonly int[] CpPoints = { 1000, 800, 650, 550, 450, 350, 250, 150 };
     // ゴールした順のボーナス
@@ -81,16 +87,13 @@ public class GameBootstrap : MonoBehaviour
         targets = new GameObject("Targets").AddComponent<TargetField>();
         targets.Init(track);
 
-        // スタートの並び: 2列で8機。プレイヤーは真ん中あたり
         for (int i = 0; i < ShipCount; i++)
         {
-            int row = i / 2, col = i % 2;
-            float prog = StartProgress - row * 24f - col * 10f;
-            float x = col == 0 ? -14f : 14f;
+            var slot=GridSlot(i);
             var go = new GameObject(i == PlayerSlot ? "Player" : "CPU" + i);
             var s = go.AddComponent<HoverShip>();
             var r = new Racer { ship = s, isPlayer = i == PlayerSlot };
-            s.Init(track, prog, x);
+            s.Init(track, slot.y, slot.x);
             s.Effects = targets;
             s.usePlayerInput = r.isPlayer;
             var gun = new GameObject("Cannon" + i).AddComponent<MainCannon>();

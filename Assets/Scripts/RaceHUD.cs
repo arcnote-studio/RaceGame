@@ -918,6 +918,19 @@ public partial class RaceHUD : MonoBehaviour
 
         Color hot=new Color(1,.40f,.21f);
         bool touch=usedTouch || Input.touchSupported || stickId>=0;
+        bool notice=ship.RearGuard || ship.Incoming || ship.ReleaseBrake;
+        if (notice)
+        {
+            bool guard=ship.RearGuard;
+            string cue=ship.ReleaseBrake ? "RELEASE BRAKE" : guard ? (ship.Deflected?"BLOCKED":"REAR SHIELD") :
+                ship.BoostOverheated ? "REAR  /  NO SHIELD" : (touch?"REAR  /  BRAKE":"REAR  /  SHIFT");
+            float center=touch?Mathf.Min(w*.5f,BrakeCenter.x-.31f*u):w*.5f-(gun.Overheated?.16f*u:0);
+            var box=new Rect(center-.204f*u,h-.151f*u,.408f*u,.056f*u);
+            Color ink=guard ? Frost : new Color(1,.83f,.39f);
+            Fill(box,guard?new Color(.01f,.14f,.26f,.88f):new Color(.43f,.054f,.016f,.95f));
+            Fill(new Rect(box.x,box.yMax-.005f*u,box.width*(guard?ship.Energy/ship.maxEnergy:1),.005f*u),ink);
+            Label(box,cue,.033f,middle,ship.Deflected?Color.white:ink,true);
+        }
         if(touch)
         {
             Vector2 p=stickId<0?new Vector2(u*.19f,u*.193f):stickOrigin;
@@ -926,16 +939,16 @@ public partial class RaceHUD : MonoBehaviour
             Icon(4,new Vector2(thumb.x,h-thumb.y),u*.106f,.85f);
             Pad(0,FireCenter,FireR,ShipInput.Fire || gun.ShotFlash>.35f,!gun.Overheated);
             Pad(1,BoostCenter,BoostR,ship.Boosting || ShipInput.Boost,ship.BoostReady);
-            string boostLabel = ship.RocketActive ? "SHIELD" : ship.BoostOverheated ? "OVERHEAT" :
+            string boostLabel = ship.RocketActive ? "SHIELD" : ship.BoostOverheated ? "OVERHEAT" : ship.RearGuard ? "BOOST" :
                 !ship.BoostReady ? "CHARGE  " + ChargeTime(ship) : "BOOST";
             Label(BoostLabelRect,boostLabel,.03f,middle,ship.BoostOverheated ? hot :
                 !ship.BoostReady || ship.Boosting ? Lemon : Color.white,true);
             Pad(2,BrakeCenter,BrakeR,ShipInput.Brake,true);
-            Label(BrakeLabelRect,"BRAKE",.029f,middle,ShipInput.Brake ? Lemon : Color.white,true);
+            Label(BrakeLabelRect,ship.RearGuard?"GUARD":"BRAKE",.029f,middle,ship.RearGuard ? Frost : ship.Incoming ? Lemon : Color.white,true);
         }
-        else if(ship.BoostOverheated)
-            Label(new Rect(w*.5f-u*.36f,h-u*.15f,u*.376f,u*.056f),"BOOST OVERHEAT",.032f,middle,hot,true);
-        else if(game.countdown>-6f)
+        else if(!notice && ship.BoostOverheated)
+            Label(new Rect(w*.5f-u*.36f,h-u*.15f,u*.376f,u*.056f),"ENERGY HOT",.032f,middle,hot,true);
+        else if(!notice && game.countdown>-6f)
             Label(new Rect(0,h*.815f,w,u*.066f),"WASD  FLY       J  FIRE       SPACE  BOOST       SHIFT  BRAKE",.034f,middle,Color.white,true);
 
         if(gun.Overheated)
@@ -949,7 +962,7 @@ public partial class RaceHUD : MonoBehaviour
         }
         // 横幅の狭いタブレットでも BRAKE の文字とゲージが重ならない位置に寄せる。
         float gaugeCenter = touch ? Mathf.Min(w*.5f, BrakeLabelRect.xMin-u*.325f) : w*.5f;
-        Meter(gaugeCenter-u*.314f,ship.Energy/ship.maxEnergy,ship.BoostReady?"BOOST":ChargeTime(ship),
+        Meter(gaugeCenter-u*.314f,ship.Energy/ship.maxEnergy,ship.BoostReady||ship.RearGuard?"ENERGY":ChargeTime(ship),
             ship.BoostOverheated ? hot : !ship.BoostReady || ship.Boosting ? Lemon : Frost);
         Meter(gaugeCenter+u*.012f,gun.GunEnergy/MainCannon.MaxGunEnergy,gun.Overheated?"HOT":"GUN",gun.Overheated?new Color(1,.37f,.19f):Lemon);
     }
@@ -960,8 +973,8 @@ public partial class RaceHUD : MonoBehaviour
         float u=Unit,y=Screen.height-u*.082f;
         Rect bar=new Rect(x,y,u*.302f,u*.051f);
         Fill(bar,Navy);
-        Label(new Rect(x+u*.011f,y,u*.116f,bar.height),name,.024f,TextAnchor.MiddleLeft,tint);
-        bar=new Rect(x+u*.116f,y+.018f*u,u*.173f,u*.015f);
+        Label(new Rect(x+u*.011f,y,u*.107f,bar.height),name,.024f,TextAnchor.MiddleLeft,tint,false,true);
+        bar=new Rect(x+u*.129f,y+.018f*u,u*.160f,u*.015f);
         Fill(bar,new Color(1,1,1,.21f));
         bar.width*=Mathf.Clamp01(ratio);
         Fill(bar,tint);

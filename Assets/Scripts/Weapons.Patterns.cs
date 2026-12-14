@@ -18,7 +18,7 @@ public partial class MainCannon
         var hit=FirstTouch(muzzle,lightEnd,0,!beam);
         if (!beam || !hit.Found) return;
         lightEnd=hit.Point;
-        Apply(hit,weapon.damage*.6f);
+        Apply(hit,weapon.damage*.6f,direction);
     }
 
     void AdvanceLight(float dt)
@@ -32,7 +32,7 @@ public partial class MainCannon
         if (hit.Found) lightEnd=hit.Point;
         // 残り4割は3回。フレーム数で威力が変動しないよう、経過時間を使う。
         int due=Mathf.Min(3, Mathf.FloorToInt(3*(1-lightLeft/WeaponSpec.BeamDuration)+.0001f));
-        if (due>pulses && hit.Found) Apply(hit,weapon.damage*.4f*(due-pulses)/3);
+        if (due>pulses && hit.Found) Apply(hit,weapon.damage*.4f*(due-pulses)/3,lightEnd-start);
         pulses=due;
     }
 
@@ -139,7 +139,7 @@ public partial class MainCannon
             {
                 // ロックなしでも同じボタンで撃てる。真ん中を通過した相手だけに当たる。
                 Vector3 next=Vector3.Lerp(w.start,w.end,(w.age+dt)/w.duration);
-                var hit=FirstTouch(w.cursor,next,dt);
+                var hit=FirstTouch(w.cursor,next,dt,life:w.duration-w.age-dt);
                 w.cursor=next;
                 if (hit.Found)
                 {
@@ -148,8 +148,12 @@ public partial class MainCannon
                 }
             }
             w.Sample(dt,w.recipient.Found?w.recipient.Point:w.end);
-            if (w.age<w.duration) continue;
-            if (w.recipient.Found && Apply(w.recipient,weapon.damage))
+            if (w.age<w.duration)
+            {
+                w.recipient.pilot?.ship.AlertRear(w.duration-w.age,w.end-w.start);
+                continue;
+            }
+            if (w.recipient.Found && Apply(w.recipient,weapon.damage,w.end-w.start))
                 field.Explode(w.end,ship.Velocity*.38f,10,1.42f);
         }
     }

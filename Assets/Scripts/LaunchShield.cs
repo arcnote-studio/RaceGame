@@ -1,11 +1,12 @@
 using UnityEngine;
 
-// 機体とともに傾く薄い楕円体。スタート成功時と各機の再出撃時だけ描画する。
+// 全周のロケット用と、逆噴射時の後方用を同じメッシュで描き分ける。
 public sealed class LaunchShield
 {
     readonly MeshRenderer shell;
     readonly Material material;
     static readonly int Life = Shader.PropertyToID("_Life");
+    static readonly int Rear = Shader.PropertyToID("_Rear");
 
     static Mesh BuildGeometry()
     {
@@ -38,14 +39,15 @@ public sealed class LaunchShield
         shell.enabled = false;
     }
 
-    public void Draw(float remaining)
+    public void Draw(float remaining, bool guard, float hit)
     {
-        if (remaining <= 0)
+        if (remaining <= 0 && !guard)
         {
             if (shell.enabled) shell.enabled = false;
             return;
         }
         shell.enabled = true;
         material.SetFloat(Life, remaining);
+        material.SetFloat(Rear,guard?1+hit:0);
     }
 }

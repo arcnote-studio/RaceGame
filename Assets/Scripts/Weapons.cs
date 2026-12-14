@@ -520,10 +520,12 @@ public partial class MainCannon : MonoBehaviour
         public Contact(Racer pilot,AirTarget target) { this.pilot=pilot; this.target=target; }
     }
 
-    Contact FirstTouch(Vector3 a,Vector3 b,float dt,bool through=false)
+    Contact FirstTouch(Vector3 a,Vector3 b,float dt,bool through=false,float life=0)
     {
         Contact nearest=default;
         float best=2;
+        HoverShip threatened=null;
+        float horizon=Mathf.Min(life,HoverShip.AlertWindow), soonest=2;
         if (field.Eligible(owner))
         {
             foreach(var t in field.targets)
@@ -532,23 +534,35 @@ public partial class MainCannon : MonoBehaviour
                 float k=Touch(a+t.Velocity*dt,b,t.Position,TargetField.HitRadius);
                 if (k>=2) continue;
                 var hit=new Contact(null,t);
-                if (through) Apply(hit,weapon.damage);
+                if (through) Apply(hit,weapon.damage,b-a);
                 else if (k<best) { nearest=hit; best=k; }
             }
         }
         foreach (var r in racers)
         {
             if (r==owner || r.finished || r.ship==null || r.ship.Recovering) continue;
-            float k=Touch(a+r.ship.Velocity*dt,b,r.ship.transform.position,ShipHitRadius);
-            if (k>=2) continue;
+            var center=r.ship.transform.position;
+            var start=a+r.ship.Velocity*dt;
+            float k=Touch(start,b,center,ShipHitRadius);
+            if (k>=2)
+            {
+                // 直進する弾がこのまま進んで機体の近くを通る時だけ。通過済みや即着弾は除く。
+                if (horizon>0 && dt>0 && !r.ship.RocketActive && Vector3.Dot(center-b,b-start)>0)
+                {
+                    float near=Touch(b,b+(b-start)*(horizon/dt),center,ShipHitRadius+1.5f);
+                    if (near<soonest) { soonest=near; threatened=r.ship; }
+                }
+                continue;
+            }
             var hit=new Contact(r,null);
-            if (through) Apply(hit,weapon.damage);
+            if (through) Apply(hit,weapon.damage,b-a);
             else if (k<best) { nearest=hit; best=k; }
         }
+        if (!nearest.Found && threatened!=null) threatened.AlertRear(soonest*horizon,b-a);
         return nearest;
     }
 
-    bool Apply(Contact hit,float power)
+    bool Apply(Contact hit,float power,Vector3 approach)
     {
         if (hit.target!=null)
         {
@@ -558,7 +572,7 @@ public partial class MainCannon : MonoBehaviour
         }
         if (hit.pilot==null || hit.pilot==owner || hit.pilot.finished || owner.finished) return false;
         var other=hit.pilot.ship;
-        if (!other.TakeHit(power)) return false;
+        if (other.BlockRear(approach) || !other.TakeHit(power)) return false;
         ShipHits++;
         if (owner.isPlayer)
             Confirm(new HitCue(other.transform.position,other.Velocity,other.spec.name,other.Recovering));
@@ -576,11 +590,11 @@ public partial class MainCannon : MonoBehaviour
         {
             if (r==owner || r==direct.pilot || r.ship==null || r.ship.Recovering || r.finished) continue;
             if ((point-r.ship.transform.position).sqrMagnitude<reach*reach)
-                Apply(new Contact(r,null),weapon.damage*.45f);
+                Apply(new Contact(r,null),weapon.damage*.45f,r.ship.transform.position-point);
         }
         if (field.Eligible(owner)) foreach (var t in field.targets)
             if (t!=direct.target && t.alive && (point-t.Position).sqrMagnitude<reach*reach)
-                Apply(new Contact(null,t),weapon.damage*.45f);
+                Apply(new Contact(null,t),weapon.damage*.45f,t.Position-point);
     }
 
     void AdvanceShots(float dt)
@@ -592,11 +606,11 @@ public partial class MainCannon : MonoBehaviour
             Vector3 a=bPos[i];
             bPos[i]+=bVel[i]*dt;
             bLife[i]-=dt;
-            var hit=FirstTouch(a,bPos[i],dt);
+            var hit=FirstTouch(a,bPos[i],dt,life:bLife[i]);
             if (hit.Found)
             {
                 var point=hit.Point;
-                if (Apply(hit,power) && weapon==WeaponSpec.Heavy) Splash(hit,point);
+                if (Apply(hit,power,bVel[i]) && weapon==WeaponSpec.Heavy) Splash(hit,point);
                 bLife[i]=0;
             }
             if (bLife[i]<=0) { bullets[i].gameObject.SetActive(false); continue; }

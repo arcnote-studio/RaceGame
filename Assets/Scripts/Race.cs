@@ -62,6 +62,38 @@ public class AIPilot : MonoBehaviour
     float laneX, laneY, laneTimer;
     float boostTimer, boostCooldown = 2f;
     float burst, fireWait = 1f;
+    float reactAt, brakeUntil, nextDefense;
+
+    // プレイヤーと同じ警告を受けてから判断する。全弾に反応せず、短い逆噴射のあと間を空ける。
+    bool Defend()
+    {
+        float now=Time.time;
+        if (ship.RocketActive || ship.BoostOverheated || ship.Energy<=0)
+        {
+            reactAt=brakeUntil=0;
+            return false;
+        }
+        if (now<brakeUntil) return true;
+        if (!ship.Incoming || now<nextDefense)
+        {
+            reactAt=0;
+            return false;
+        }
+        if (reactAt==0)
+        {
+            if (ship.Energy<10 || Random.value>.66f*response)
+            {
+                nextDefense=now+1.1f;
+                return false;
+            }
+            reactAt=now+Random.Range(.14f,.28f)/response;
+        }
+        if (now<reactAt || ship.TimeToContact>.24f) return false;
+        brakeUntil=now+ship.TimeToContact+.10f;
+        nextDefense=brakeUntil+Random.Range(1.1f,2.2f);
+        reactAt=boostTimer=0;
+        return true;
+    }
 
     // 峡谷のゲートや連続リングを機体と周ごとに狙い分ける。全員が一点に集まるのを避け、
     // 取る時にも内側と外側に少し間を空ける。使う操作は通常の旋回だけ。
@@ -144,17 +176,17 @@ public class AIPilot : MonoBehaviour
             ship.input.steer = Mathf.Clamp(Mathf.DeltaAngle(ship.ControlRoll*Mathf.Rad2Deg,targetAngle)*.012f*response,-limit,limit);
             ship.input.lift=0;
         }
-        ship.input.brake = false;
+        ship.input.brake = Defend();
 
         // --- ブースト（エネルギーに余裕があるとき、ときどき） ---
         boostCooldown -= dt;
         if (boostTimer > 0f) boostTimer -= dt;
-        else if (boostCooldown <= 0f && ship.BoostReady && !ship.GateActive && ship.Energy > 55f && Random.value < dt * 0.6f)
+        else if (!ship.input.brake && boostCooldown <= 0f && ship.BoostReady && !ship.GateActive && ship.Energy > 55f && Random.value < dt * 0.6f)
         {
             boostTimer = Random.Range(1f, 2.2f);
             boostCooldown = Random.Range(3f, 7f);
         }
-        ship.input.boost = boostTimer > 0f && ship.BoostReady && ship.Energy > 5f;
+        ship.input.boost = !ship.input.brake && boostTimer > 0f && ship.BoostReady && ship.Energy > 5f;
 
         // --- 射撃（前に狙える相手がいれば、短く連射） ---
         fireWait -= dt;

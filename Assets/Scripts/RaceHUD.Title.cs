@@ -13,6 +13,9 @@ public partial class RaceHUD
     Texture2D backdrop, wordmark;
     Camera titleCamera;
     int previewMask;
+    float titleAge;
+    bool titleDrawn;
+    const float ClashTime=.46f;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     static void ResetTitle()
@@ -40,6 +43,8 @@ public partial class RaceHUD
     void LoadTitle()
     {
         if (titleCamera != null) return;
+        titleAge=0;
+        titleDrawn=false;
         backdrop = Resources.Load<Texture2D>("Title/" + Art[Mathf.Max(0,bootArt)]);
         wordmark = Resources.Load<Texture2D>("Title/Wordmark");
         titleCamera = Camera.main;
@@ -61,13 +66,23 @@ public partial class RaceHUD
     Rect TitleButton(int i)
     {
         if (Screen.height > Screen.width)
-            return Box(.21f-.015f*i,.665f+.099f*i,.61f,.083f);
-        float w = Mathf.Min(.253f*Screen.width,.402f*Unit);
-        return new Rect(Screen.width*(.085f-.013f*i),Unit*(.52f+.133f*i),w,Unit*.111f);
+            return Box(.195f,.665f+.099f*i,.61f,.083f);
+        float w = Mathf.Min(.64f*Screen.width,.742f*Unit);
+        float half=(w-.017f*Unit)*.5f;
+        float x=(Screen.width-w)*.5f;
+        return i==0 ? new Rect(x,.642f*Unit,w,.126f*Unit)
+            : new Rect(i==1 ? x : x+w-half,.794f*Unit,half,.096f*Unit);
     }
 
     void HandleTitle(int delta, bool accept)
     {
+        // Wait for the first actual frame. A slow WebGL startup must not skip the join.
+        if (titleDrawn && titleAge<1)
+        {
+            float before=titleAge;
+            titleAge+=Mathf.Min(Time.unscaledDeltaTime,.05f);
+            if (before<ClashTime && titleAge>=ClashTime) game.Sound.TitleImpact();
+        }
         int n = TitleLabels.Length;
         cursor = (cursor+delta+n)%n;
         for (int i=0;i<n;i++)
@@ -99,9 +114,22 @@ public partial class RaceHUD
         DrawTitleArt();
         float w=Screen.width, h=Screen.height;
         bool tall=h>w;
-        float width=tall ? Mathf.Min(.88f*w,.56f*h) : Mathf.Min(.45f*w,.766f*h);
-        var logo=new Rect(tall ? (w-width)*.5f : .043f*w,tall ? .047f*h : .085f*h,width,width*.5f);
-        if (wordmark != null) GUI.DrawTexture(logo,wordmark,ScaleMode.ScaleToFit);
+        titleDrawn=true;
+        float t=titleAge-ClashTime;
+        float width=tall ? Mathf.Min(.94f*w,.82f*h) : Mathf.Min(.76f*w,.98f*h);
+        float join=Mathf.Clamp01(titleAge/ClashTime);
+        float kick=Mathf.Clamp01(t/.26f);
+        float flash=t<0?0:Mathf.Clamp01(1-t/.145f);
+        width*=1+.042f*flash*flash;
+        float offset=(w+width)*.51f*(1-join*join)+width*.047f*Mathf.Sin(Mathf.PI*kick)*(1-kick);
+        var logo=new Rect((w-width)*.5f,h*(tall?.303f:.338f)-width*.25f,width,width*.5f);
+        if (wordmark != null)
+        {
+            // One font atlas, two independent rows. Preserve their slant and overlap.
+            GUI.DrawTextureWithTexCoords(new Rect(logo.x-offset,logo.y,width,width/3),wordmark,new Rect(0,.5f,1,.5f));
+            GUI.DrawTextureWithTexCoords(new Rect(logo.x+offset,logo.y+width/6,width,width/3),wordmark,new Rect(0,0,1,.5f));
+            if (flash>0) Fill(Box(0,0,1,1),new Color(.8f,.96f,1,.46f*flash*flash));
+        }
         else Label(logo,GameTitle,.09f,TextAnchor.MiddleCenter,Color.white,true,true);
 
         for (int i=0;i<TitleLabels.Length;i++)
@@ -123,12 +151,12 @@ public partial class RaceHUD
             Fill(new Rect(bar.x,bar.y,bar.width,bar.height*.035f),edge);
             Fill(new Rect(bar.x,bar.y,bar.height*.08f,bar.height),edge);
             GUI.matrix=before;
-            var text=new Rect(r.x+r.width*.108f,r.y,r.width*(i==0?.645f:.784f),r.height);
-            float size=Mathf.Min(r.height/Unit*.47f,i==0?.065f:.046f);
+            var text=new Rect(r.x+r.width*.06f,r.y,r.width*(i==0?.80f:.88f),r.height);
+            float size=Mathf.Min(r.height/Unit*.50f,i==0?.065f:.038f);
             Label(text,TitleLabels[i],size,TextAnchor.MiddleCenter,ink,true,true,!focus);
             if (i!=0) continue;
             float shift=focus ? .012f*Mathf.Sin(Time.unscaledTime*5f) : 0;
-            Label(new Rect(r.x+r.width*(.734f+shift),r.y,r.width*.15f,r.height),"»",
+            Label(new Rect(r.x+r.width*((tall?.658f:.625f)+shift),r.y,r.width*.15f,r.height),"»",
                 size*1.24f,TextAnchor.MiddleCenter,focus ? ink : edge,true,true,!focus);
         }
     }

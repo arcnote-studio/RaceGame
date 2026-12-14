@@ -10,12 +10,10 @@ if ($lines.Count -ne 2 -or !$lines[0].Trim() -or !$lines[1].Trim()) {
     throw 'Name.txt should contain two lines.'
 }
 $font = [FontFamily]::new('Arial Black')
-$logo = [Bitmap]::new(1536,768)
+# 512 px per line. Overlap the two halves by 256 px for the final 1536 x 768 title.
+$logo = [Bitmap]::new(1536,1024)
 $g = [Graphics]::FromImage($logo)
 $g.SmoothingMode = 'AntiAlias'
-$g.TranslateTransform(768,384)
-$g.RotateTransform(-3.5)
-$g.TranslateTransform(-768,-384)
 
 function Get-TitleGlyphs([string]$Line, $X, $Y, $Width, $Height) {
     $path = [GraphicsPath]::new()
@@ -51,15 +49,20 @@ function Write-TitleFace($Path,$Colors,$Edge) {
 }
 $upper = Get-TitleGlyphs $lines[0] 130 90 1290 229
 $lower = Get-TitleGlyphs $lines[1] 42 348 1290 303
-# A narrow rim keeps the wordmark readable on all three backgrounds.
-foreach ($layer in @(@(32,61,'#031432'),@(25,56,'#86EEFF'),@(21,51,'#06183B'),@(0,51,'#06183B'),@(10,26,'#225380'))) {
-    $g.TranslateTransform(0,$layer[0])
-    Write-TitleStroke $upper $layer[2] $layer[1]
-    Write-TitleStroke $lower $layer[2] $layer[1]
-    $g.TranslateTransform(0,(-$layer[0]))
+function Write-TitleLine($Path,$Offset,$Colors,$Edge) {
+    $g.ResetTransform()
+    $g.TranslateTransform(768,(384+$Offset))
+    $g.RotateTransform(-3.5)
+    $g.TranslateTransform(-768,-384)
+    foreach ($layer in @(@(32,61,'#031432'),@(25,56,'#86EEFF'),@(21,51,'#06183B'),@(0,51,'#06183B'),@(10,26,'#225380'))) {
+        $g.TranslateTransform(0,$layer[0])
+        Write-TitleStroke $Path $layer[2] $layer[1]
+        $g.TranslateTransform(0,(-$layer[0]))
+    }
+    Write-TitleFace $Path $Colors $Edge
 }
-Write-TitleFace $upper @('#B7F2FF','#FFFFFF','#F1FCFF','#ADEAFF','#ADF0FF','#FFFFFF','#90CDED') '#399AC9'
-Write-TitleFace $lower @('#FFF8BE','#FFE953','#FFCE1A','#FFAE04','#FFAA02','#FF6E03','#FFBF21') '#B23504'
+Write-TitleLine $upper 0 @('#B7F2FF','#FFFFFF','#F1FCFF','#ADEAFF','#ADF0FF','#FFFFFF','#90CDED') '#399AC9'
+Write-TitleLine $lower 256 @('#FFF8BE','#FFE953','#FFCE1A','#FFAE04','#FFAA02','#FF6E03','#FFBF21') '#B23504'
 $logo.Save("$folder/Wordmark.png",[Imaging.ImageFormat]::Png)
 $upper.Dispose()
 $lower.Dispose()
