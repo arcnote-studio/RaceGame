@@ -57,6 +57,7 @@ public class AIPilot : MonoBehaviour
     public GameBootstrap game;
     public float skill = 1f;      // 速さの個性（1前後）
     public float aggression = 1f; // 撃つ頻度の個性
+    public float response = 1f;   // 目標進路へ機首を戻す速さ
 
     float laneX, laneY, laneTimer;
     float boostTimer, boostCooldown = 2f;
@@ -132,14 +133,15 @@ public class AIPilot : MonoBehaviour
         float sp = Mathf.Max(ship.Speed, 30f);
         float wantYaw = Mathf.Asin(Mathf.Clamp(ex * 1.0f / sp, -0.5f, 0.5f));
         float wantPitch = Mathf.Asin(Mathf.Clamp(ey * 1.0f / sp, -0.5f, 0.5f));
-        ship.input.steer = Mathf.Clamp((wantYaw - ship.Yaw) * 4f - ship.CurveYawRate / ship.turnRate, -1f, 1f);
-        ship.input.lift = Mathf.Clamp((wantPitch - ship.Pitch) * 4f - ship.CurvePitchRate / ship.pitchRate, -1f, 1f);
+        float correction = 4f * response;
+        ship.input.steer = Mathf.Clamp((wantYaw - ship.Yaw) * correction - ship.CurveYawRate / ship.turnRate, -1f, 1f);
+        ship.input.lift = Mathf.Clamp((wantPitch - ship.Pitch) * correction - ship.CurvePitchRate / ship.pitchRate, -1f, 1f);
         if (ship.OnWall)
         {
             // 筒の中では追い越しのため進路を周方向に分散する。
             float targetAngle = approachWall ? gateAngle : laneX * 270f;
             float limit=approachWall ? .94f : .68f;
-            ship.input.steer = Mathf.Clamp(Mathf.DeltaAngle(ship.ControlRoll*Mathf.Rad2Deg,targetAngle)*.012f,-limit,limit);
+            ship.input.steer = Mathf.Clamp(Mathf.DeltaAngle(ship.ControlRoll*Mathf.Rad2Deg,targetAngle)*.012f*response,-limit,limit);
             ship.input.lift=0;
         }
         ship.input.brake = false;

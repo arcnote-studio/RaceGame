@@ -1,6 +1,41 @@
 using System.Collections.Generic;
 using UnityEngine;
 
+public enum RaceDifficulty { Easy, Normal, Hard, VeryHard }
+
+// 機体性能を変えず、CPUの操縦と狙い方を調整する。距離補正は前後で別々に制限する。
+public readonly struct CpuSettings
+{
+    public readonly string name;
+    public readonly float response, spread, activity;
+    readonly float slowAhead, boostBehind;
+
+    CpuSettings(string name, float response, float spread, float activity, float slowAhead, float boostBehind)
+    {
+        this.name=name;
+        this.response=response;
+        this.spread=spread;
+        this.activity=activity;
+        this.slowAhead=slowAhead;
+        this.boostBehind=boostBehind;
+    }
+
+    public static readonly CpuSettings[] Levels = {
+        //                 操舵   ぶれ   頻度    先行時減速  後方時加速
+        new("EASY",       .86f, 1.30f,  .82f,    .10f,       .04f),
+        new("NORMAL",    1.00f, 1.00f, 1.00f,    .07f,       .07f),
+        new("HARD",      1.08f,  .84f, 1.08f,    .035f,      .035f),
+        new("VERY HARD", 1.16f,  .68f, 1.16f,    0,          0)
+    };
+
+    public float GapFactor(float gap)
+    {
+        // NORMAL は従来の1 mあたり0.015%、約467 mで上限。
+        float weight=Mathf.Clamp(gap*(.00015f/.07f),-1f,1f);
+        return 1f + weight * (gap>0 ? boostBehind : slowAhead);
+    }
+}
+
 // 機体とコース順を確定した後だけ生成。集計はグリッドの並びに依存しない。
 public sealed class RacePlan
 {
@@ -14,6 +49,8 @@ public sealed class RacePlan
     readonly int[] places = new int[GameBootstrap.ShipCount];
     public readonly Mode mode;
     public readonly int shipIndex;
+    public readonly RaceDifficulty difficulty;
+    public CpuSettings Cpu => CpuSettings.Levels[(int)difficulty];
     public int Round { get; private set; }
     public bool Counted { get; private set; }
     public int Count => route.Length;
@@ -21,17 +58,15 @@ public sealed class RacePlan
     public int NextCourse => route[Round + 1];
     public bool HasNext => Round + 1 < Count;
     public string Name => Names[(int)mode];
-    public float CpuSpeed => mode == Mode.CupA ? .965f : mode == Mode.CupB ? 1.022f : 1f;
-    public float CpuActivity => mode == Mode.CupA ? .76f : mode == Mode.CupB ? 1.15f : 1f;
-
-    public RacePlan(Mode mode, int ship, params int[] courses)
+    public RacePlan(Mode mode, int ship, RaceDifficulty difficulty, params int[] courses)
     {
         this.mode = mode;
+        this.difficulty = difficulty;
         shipIndex = ship;
         route = mode == Mode.CupA ? Sets[0] : mode == Mode.CupB ? Sets[1] : (int[])courses.Clone();
     }
 
-    public RacePlan Replay() => new RacePlan(mode, shipIndex, route);
+    public RacePlan Replay() => new RacePlan(mode, shipIndex, difficulty, route);
 
     public void Complete(List<Racer> racers)
     {
@@ -68,26 +103,35 @@ public sealed class RacePlan
 
 public static class RaceRecords
 {
-    static string Key(int course) => "solo." + course;
-    public static float Time(int course) => PlayerPrefs.GetFloat(Key(course) + ".time", 0);
-    public static float Lap(int course) => PlayerPrefs.GetFloat(Key(course) + ".lap", 0);
-    public static int Score(int course) => PlayerPrefs.GetInt(Key(course) + ".score", 0);
-    public static int Cup(int set) => PlayerPrefs.GetInt("cup." + set, 0);
+    // 以前のセーブ先はシングルのNORMAL、セットAのEASY、セットBのHARDでそのまま読む。
+    static string Key(int course, RaceDifficulty level) => "solo." + course +
+        (level == RaceDifficulty.Normal ? "" : ".level." + (int)level);
+    static string CupKey(int set, RaceDifficulty level)
+    {
+        var previous = set == (int)RacePlan.Mode.CupA ? RaceDifficulty.Easy : RaceDifficulty.Hard;
+        return "cup." + set + (level == previous ? "" : ".level." + (int)level);
+    }
+    public static float Time(int course, RaceDifficulty level) => PlayerPrefs.GetFloat(Key(course,level) + ".time", 0);
+    public static float Lap(int course, RaceDifficulty level) => PlayerPrefs.GetFloat(Key(course,level) + ".lap", 0);
+    public static int Score(int course, RaceDifficulty level) => PlayerPrefs.GetInt(Key(course,level) + ".score", 0);
+    public static int Cup(int set, RaceDifficulty level) => PlayerPrefs.GetInt(CupKey(set,level), 0);
 
     public static bool Save(RacePlan plan, float time, float lap, int score)
     {
         if (plan.mode == RacePlan.Mode.Custom) return false;
         bool improved = false;
+        var level = plan.difficulty;
         if (plan.mode == RacePlan.Mode.Single)
         {
             int c = plan.Course;
-            if (time > 0 && (Time(c) <= 0 || time < Time(c))) { PlayerPrefs.SetFloat(Key(c) + ".time", time); improved = true; }
-            if (lap > 0 && (Lap(c) <= 0 || lap < Lap(c))) { PlayerPrefs.SetFloat(Key(c) + ".lap", lap); improved = true; }
-            if (score > Score(c)) { PlayerPrefs.SetInt(Key(c) + ".score", score); improved = true; }
+            string key = Key(c,level);
+            if (time > 0 && (Time(c,level) <= 0 || time < Time(c,level))) { PlayerPrefs.SetFloat(key + ".time", time); improved = true; }
+            if (lap > 0 && (Lap(c,level) <= 0 || lap < Lap(c,level))) { PlayerPrefs.SetFloat(key + ".lap", lap); improved = true; }
+            if (score > Score(c,level)) { PlayerPrefs.SetInt(key + ".score", score); improved = true; }
         }
-        else if (!plan.HasNext && score > Cup((int)plan.mode))
+        else if (!plan.HasNext && score > Cup((int)plan.mode,level))
         {
-            PlayerPrefs.SetInt("cup." + (int)plan.mode, score);
+            PlayerPrefs.SetInt(CupKey((int)plan.mode,level), score);
             improved = true;
         }
         if (improved) PlayerPrefs.Save();

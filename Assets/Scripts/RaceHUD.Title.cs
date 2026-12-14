@@ -23,6 +23,8 @@ public partial class RaceHUD
 
     void Start()
     {
+        difficulty = game.Plan?.difficulty ?? (RaceDifficulty)Mathf.Clamp(
+            PlayerPrefs.GetInt(DifficultyKey,(int)RaceDifficulty.Normal),0,CpuSettings.Levels.Length-1);
         // シーン再読込（レース終了、リトライ、連戦）は起動に数えない。
         if (game.phase != GameBootstrap.Phase.Select || bootArt >= 0 ||
             Application.absoluteURL.Contains("autotest")) return;
@@ -72,7 +74,7 @@ public partial class RaceHUD
         {
             if (Hit(TitleButton(i)) || (accept && i==cursor))
             {
-                Open(i==0 ? Page.Home : i==1 ? Page.Options : Page.Guide);
+                Open(i==0 ? Page.Difficulty : i==1 ? Page.Options : Page.Guide);
                 return;
             }
         }

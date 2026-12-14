@@ -2,7 +2,7 @@ using System.Collections.Generic;
 using UnityEngine;
 
 // ゲーム全体の準備と、レースの進行を受け持つ。
-// 流れ: モード・コース選択 → 機体選択 → カウントダウン → 3周のレース → ゴール演出 → リザルト。
+// 流れ: 難易度 → モード・コース選択 → 機体選択 → カウントダウン → 3周のレース → ゴール演出 → リザルト。
 // シーンにはこのスクリプトとカメラ・ライトだけを置き、コースや機体は起動時にプログラムで作る。
 // HUD の入力 (-100) を読んでから全機の移動より前に一斉にスタートする。
 [DefaultExecutionOrder(-80)]
@@ -204,13 +204,17 @@ public class GameBootstrap : MonoBehaviour
     public void StartRace()
     {
         if (phase != Phase.Select) return;
-        Plan ??= new RacePlan(RacePlan.Mode.Single, selected, track.CourseId);
+        Plan ??= new RacePlan(RacePlan.Mode.Single, selected, RaceDifficulty.Normal, track.CourseId);
         selected = Plan.shipIndex;
+        var cpu = Plan.Cpu;
         foreach (var racer in racers)
         {
-            if (racer.ai == null) continue;
-            racer.ai.skill *= Plan.CpuSpeed;
-            racer.ai.aggression *= Plan.CpuActivity;
+            if (racer.ai == null || racer.isPlayer) continue;
+            racer.ai.response = cpu.response;
+            racer.ai.aggression *= cpu.activity;
+            racer.gun.aimError *= cpu.spread;
+            // VERY HARD は進行差による補正も、CPUごとのランダムな速度差も使わない。
+            if (Plan.difficulty == RaceDifficulty.VeryHard) racer.ai.skill = 1f;
             racer.ship.speedMul = racer.ai.skill;
         }
         PlayerPrefs.SetInt("ship", selected);
@@ -455,11 +459,12 @@ public class GameBootstrap : MonoBehaviour
     // CPU がプレイヤーから離れすぎないように速さを少し調整する（接戦にするため）
     void UpdateRubberBand()
     {
+        if (Plan.difficulty == RaceDifficulty.VeryHard) return;
         foreach (var r in racers)
         {
             if (r.ai == null || r.isPlayer) continue;
             float gap = ship.Progress - r.ship.Progress; // プラスなら CPU が後ろ
-            float band = player.finished ? 1f : Mathf.Clamp(1f + gap * 0.00015f, 0.93f, 1.07f);
+            float band = player.finished ? 1f : Plan.Cpu.GapFactor(gap);
             r.ship.speedMul = r.ai.skill * band;
         }
     }

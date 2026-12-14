@@ -391,10 +391,11 @@ public class SoundFx : MonoBehaviour
     }
 
     // 加速を連打した時も噴射の頭を重ねない。加速中のゲート通過はゲート音を優先。
-    void Ignite(bool gate)
+    void Ignite(bool gate, float pitch)
     {
         if(FxGain<=0) return;
         thrust.clip=gate ? gateClip : burnClip;
+        thrust.pitch=pitch;
         thrust.Play();
     }
 
@@ -473,7 +474,9 @@ public class SoundFx : MonoBehaviour
         // 同時に鳴る銃声と点火音にだけ余裕を作る。単独時の音量は維持する。
         bool gate=ship.GatePasses!=lastGate;
         bool ignite=gate || (ship.Boosting && !wasBoosting);
-        if(ignite) ignitionUntil=Time.time+(gate ? gateClip : burnClip).length;
+        // HUDと同じ連続通過数を使う。2個目から半音ずつ上げ、次の単発や手動点火は原音に戻す。
+        float pitch=gate && ship.GateStreak>1 ? Mathf.Pow(2f,(ship.GateStreak-1)/12f) : 1f;
+        if(ignite) ignitionUntil=Time.time+(gate ? gateClip : burnClip).length/pitch;
         if(game.cannon.ShotsFired!=lastShots) shotUntil=Time.time+Shot.length;
         float overlap=Mathf.Clamp01((Mathf.Min(shotUntil,ignitionUntil)-Time.time)*16);
         float roomForPair=Mathf.Lerp(1,SharedHeadroom,overlap);
@@ -525,7 +528,7 @@ public class SoundFx : MonoBehaviour
         if (ignite)
         {
             lastGate = ship.GatePasses;
-            Ignite(gate);
+            Ignite(gate,pitch);
         }
         float spray=game.track.DistancePastFalls(ship.Progress);
         if(spray>=0 && spray<48 && lastWaterLap!=game.lap)
