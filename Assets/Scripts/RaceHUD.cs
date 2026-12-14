@@ -328,6 +328,14 @@ public partial class RaceHUD : MonoBehaviour
     void Label(Rect r,string message,float size,TextAnchor align,Color color,bool italic=false,bool fitWidth=false,bool outline=true)
     {
         if(style==null) style=new GUIStyle(GUI.skin.label) { padding=new RectOffset(),wordWrap=false,clipping=TextClipping.Overflow };
+        if(string.IsNullOrEmpty(message)) return;
+        bool local=Japanese(message);
+#if UNITY_WEBGL && !UNITY_EDITOR
+        if(local && DrawJapanese(r,message,size,align,color,outline)) return;
+#else
+        style.font=local?LocalFont:null;
+        if(local) { italic=false; fitWidth=true; }
+#endif
         style.fontSize=Mathf.Max(8,Mathf.RoundToInt(Unit*size));
         style.alignment=align;
         style.fontStyle=italic ? FontStyle.BoldAndItalic : FontStyle.Bold;
@@ -367,12 +375,12 @@ public partial class RaceHUD : MonoBehaviour
         else if(game.phase==GameBootstrap.Phase.Select) DrawSelect();
         else if(game.phase==GameBootstrap.Phase.Finish) DrawFinish();
         else if(game.phase==GameBootstrap.Phase.Results) DrawResults();
-        else { DrawRace(); Button(PauseRect,"PAUSE",false,.031f); }
+        else { DrawRace(); Button(PauseRect,"休む",false,.031f); }
         if(Screen.height>Screen.width && page!=Page.Title && page!=Page.Options && page!=Page.Guide)
         {
             var r=new Rect(0,Screen.height*.42f,Screen.width,Screen.height*.12f);
             Fill(r,Navy);
-            Label(r,"Rotate your phone to landscape",.05f,TextAnchor.MiddleCenter,Color.white);
+            Label(r,"スマホを横にしてね",.05f,TextAnchor.MiddleCenter,Color.white);
         }
     }
 
@@ -423,7 +431,7 @@ public partial class RaceHUD : MonoBehaviour
             Fill(bar,Frost);
         }
         else if(signal>0)
-            Label(new Rect(0,h*.445f,w,.062f*u),usedTouch||Input.touchSupported?"TAP BOOST ON GO":"PRESS SPACE ON GO",
+            Label(new Rect(0,h*.445f,w,.062f*u),usedTouch||Input.touchSupported?"GO! でブーストをタップ":"GO! でスペースを押そう",
                 .038f,center,Color.white,true);
     }
 
@@ -470,7 +478,7 @@ public partial class RaceHUD : MonoBehaviour
         if (game.FinishElapsed<1f) return;
         var skip=ResultsRect;
         Fill(skip,Navy);
-        Label(skip,"RESULTS",.04f,center,Frost,true);
+        Label(skip,"結果へ",.04f,center,Frost,true);
         skip.y=skip.yMax-.006f*u;
         skip.height=.006f*u;
         skip.width*=Mathf.Clamp01((GameBootstrap.FlybyDuration-game.FinishElapsed)/(GameBootstrap.FlybyDuration-1));
@@ -658,11 +666,11 @@ public partial class RaceHUD : MonoBehaviour
         float age=ship.RecoveryElapsed;
         bool falling=age<HoverShip.FallSeconds;
         var ink=falling ? new Color(1,.55f,.24f) : RepairMint;
-        Label(Box(.1f,.165f,.8f,.112f),falling?"HULL LOST":"REDEPLOYING",.075f*Fit,TextAnchor.MiddleCenter,ink,true);
+        Label(Box(.1f,.165f,.8f,.112f),falling?"機体がこわれた！":"もうすぐ復帰",.075f*Fit,TextAnchor.MiddleCenter,ink,true);
         var timer=Box(.362f,.787f,.276f,.087f);
         Fill(timer,Navy);
         float left=HoverShip.RecoveryDuration-age;
-        Label(timer,"BACK IN  "+Mathf.Max(0,left).ToString("0.0")+" s",.038f,TextAnchor.MiddleCenter,Color.white,true);
+        Label(timer,"あと "+Mathf.Max(0,left).ToString("0.0")+" 秒",.038f,TextAnchor.MiddleCenter,Color.white,true);
         timer.y=timer.yMax;
         timer.height=Unit*.008f;
         timer.width*=Mathf.Clamp01(age/HoverShip.RecoveryDuration);
@@ -926,7 +934,7 @@ public partial class RaceHUD : MonoBehaviour
         if(!me.finished) Label(new Rect(r-.58f*u,.105f*u,.58f*u,.053f*u),next+"   "+distance+" m",.034f*speedFit,right,Color.white,true);
         if(ship.slip>.6f) Label(new Rect(r-.55f*u,.158f*u,.55f*u,.046f*u),"SLIPSTREAM",.032f*speedFit,right,Frost,true);
         if(ship.ApexQueued || ship.Drifting || Time.time<ship.DriftExitUntil)
-            Label(new Rect(w*.33f,h*.642f,w*.34f,u*.058f),ship.ApexQueued?"RELEASE  /  BOOST":ship.Drifting?"DRIFT":"CLEAN EXIT",
+            Label(new Rect(w*.33f,h*.642f,w*.34f,u*.058f),ship.ApexQueued?"ブレーキをはなそう":ship.Drifting?"DRIFT":"CLEAN EXIT",
                 .041f,middle,Lemon,true,true);
         if(debugInfo)
             Label(new Rect(w*.15f,h*.25f,w*.7f,u*.06f),string.Format("FPS {0:0}  {1:0}m  X {2:0}  Y {3:0}  ROLL {4:0}  WALL {5}",fps,ship.Progress,ship.X,ship.Y,ship.ControlRoll*Mathf.Rad2Deg,ship.OnWall),.033f,middle,Color.white,true);
@@ -943,8 +951,8 @@ public partial class RaceHUD : MonoBehaviour
         if (notice)
         {
             bool guard=ship.RearGuard;
-            string cue=ship.ReleaseBrake ? "RELEASE BRAKE" : guard ? (ship.Deflected?"BLOCKED":"REAR SHIELD") :
-                ship.BoostOverheated ? "REAR  /  NO SHIELD" : (touch?"REAR  /  BRAKE":"REAR  /  SHIFT");
+            string cue=ship.ReleaseBrake ? "ブレーキをはなそう" : guard ? (ship.Deflected?"BLOCKED":"REAR SHIELD") :
+                ship.BoostOverheated ? "REAR  /  NO SHIELD" : (touch?"後ろに注意！ ブレーキ":"後ろに注意！ Shift");
             float center=touch?Mathf.Min(w*.5f,BrakeCenter.x-.31f*u):w*.5f-(gun.Overheated?.16f*u:0);
             var box=new Rect(center-.204f*u,h-.151f*u,.408f*u,.056f*u);
             Color ink=guard ? Frost : new Color(1,.83f,.39f);

@@ -1,5 +1,6 @@
 """Original flight and combat cues. Run python Tools/FlightEffects.py at the project root.
-All sources are synthesized here (Python 3.12 / numpy 2.3.5). No external recordings.
+Synthesis and layered CC0 sound design (Python 3.12 / numpy 2.3.5).
+Source files and provenance are in Tools/AudioSources.
 """
 from pathlib import Path
 import wave
@@ -48,73 +49,92 @@ def write(name, x, level):
           (np.max(np.abs(x)), 10 * np.log10(np.mean(x*x))))
 
 
-# Length, resonant body, overtone at release, frequency fall time, air band, punch, level.
+# Fixed source clips from Kenney's CC0 Sci-Fi Sounds and Impact Sounds.
+# The project carries mono 48 kHz PCM stems so rebuilding needs only numpy.
+SOURCES = Path(__file__).with_name("AudioSources")
+
+
+def sample(t, name, rate=1.0, offset=0.0):
+    with wave.open(str(SOURCES / (name + ".wav")), "rb") as f:
+        assert f.getnchannels() == 1 and f.getframerate() == RATE
+        x = np.frombuffer(f.readframes(f.getnframes()), "<i2").astype(float)
+    x /= np.max(np.abs(x))
+    start = max(0, np.argmax(np.abs(x) > .035)-24)
+    return np.interp(start + (offset + t * rate) * RATE, np.arange(len(x)), x, left=0, right=0)
+
+
+def room(x, seed, duration, low=260):
+    # A short, irregular field of reflections, darkening towards the release.
+    t = clock(duration)
+    impulse = band(t, seed, low, 3900) * env(t, .007, duration*.24)
+    impulse /= np.linalg.norm(impulse)
+    size = len(t)+len(x)
+    blurred = np.fft.irfft(np.fft.rfft(x, size)*np.fft.rfft(impulse, size), size)
+    return blurred[:len(x)]
+
+
+def pressure(t, f, decay):
+    # Narrow pitch movement. Body is carried by low mids as well as the sub.
+    q = TAU*f*(t+.003*(1-np.exp(-t/.008)))
+    return (np.sin(q)+.53*np.sin(1.94*q)+.22*np.sin(3.04*q))*env(t,.00065,decay)
+
+
+# Duration, metal pitch, core frequency, decay (seconds).
 VOICES = {
-    "RAPID": (.188, 133,  315, .019, 4210, .65, .72),
-    "HEAVY": (.391,  78,  211, .036, 2350, 1.1, .80),
-    "PULSE": (.155, 157,  630, .014, 4970, .59, .68),
-    "FOCUS": (.279, 123,  885, .026, 5300, .73, .76),
-    "WIDE":  (.217, 107,  229, .018, 3170, .82, .71),
-    "ECHO":  (.296, 148,  539, .023, 3910, .64, .68),
-    "FLUX":  (.319, 105,  450, .039, 3270, .75, .73),
-    "SURGE": (.456,  66,  173, .049, 1860, 1.2, .83),
+    "RAPID": (.148, 1.64, 153, .024),
+    "HEAVY": (.586, .81, 95, .054),
+    "PULSE": (.515, 1.11, 124, .038),
+    "FOCUS": (.438, 1.31, 102, .057),
+    "WIDE":  (.286, .89, 113, .043),
+    "ECHO":  (.352, 1.77, 170, .031),
+    "FLUX":  (.517, .68, 75, .076),
+    "SURGE": (.341, .74, 88, .050),
 }
 
 
 def shot(name, seed):
-    duration, bass, core, fall, air, weight, level = VOICES[name]
-    t = clock(duration)
-    # First a short pressure wave. Harmonic layers carry its weight on small speakers.
-    p = TAU * bass * (t + .012*(1-np.exp(-t/.006)) + .013*(1-np.exp(-t/.039)))
-    body = np.sin(p) + .54*np.sin(2.05*p) + .27*np.sin(3.07*p)
-    impact = .50 * weight * body * env(t, .0011, duration*.115)
-    # A hot broadband crack, then turbulent, increasingly dark air.
-    crack = band(t, seed, 1800, 9600)*env(t,.0003,.0043)
-    jet = band(t, seed+1, 670, air)*env(t,.0009, .047*duration)
-    wake = band(t, seed+2, 135, 1250)*env(t,.004, .176*duration)
-    dry = .57*crack + .55*jet + .22*wake + impact
-    # Dispersive electric arc. Phase jitter keeps the top end from becoming a steady note.
-    bend = TAU * (core * (t + .017*(1-np.exp(-t/.008))) +
-                  1880 * fall * (1 - np.exp(-t/fall)))
-    jitter = band(t,seed+3,90,1280)
-    arc = np.sin(bend + .22*jitter + .73*np.sin(1.51*bend))
-    arc += .52*np.sin(1.023*bend+.68*jitter)
-    arc *= env(t,.0011,fall*1.3)
-    # Swept plasma trail with three unstable resonances. Each moves independently.
-    u = t / duration
-    freq = (core*.35 + 1740*np.exp(-u*7.8)) * (1+.054*jitter)
-    phase = TAU * np.cumsum(freq) / RATE
-    trail = np.sin(phase) + .62*np.sin(phase*1.498+.28*jitter)
-    trail += .41*np.sin(phase*2.027+1.0)
-    glow = env(t,.009,duration*.212)
-    dry += (.41*trail+.14*band(t,seed+8,1200,6900))*glow
-    # A faster, more pitched discharge for the light and precision craft.
-    if name in ("RAPID", "PULSE", "FOCUS", "FLUX"):
-        sweep = TAU*(.39*core*t + (18+core*.025)*(1-np.exp(-t/(fall*1.36))))
-        beam = np.sin(sweep+.21*jitter+.7*np.sin(sweep*2.003))
-        beam += .45*np.sin(sweep*1.5+.15) + .21*np.sin(sweep*3.006)
-        dry = dry*.72 + .87*beam*env(t,.001,duration*.255)
+    length, pitch, hz, decay = VOICES[name]
+    t = clock(length)
+    edge = band(t,seed,1250,8900)*env(t,.00016,.0045)
+    air = band(t,seed+1,475,5100)*env(t,.00043,decay*.56)
+    lower = band(t,seed+2,118,885)*env(t,.0015,decay*1.37)
+    plate = sample(t,"impactPlate_medium_001",pitch)*np.exp(-t/.063)
+    core = .87*pressure(t,hz,decay)+.52*lower
+    crack = .74*edge+.56*air+.66*plate
     if name == "RAPID":
-        dry += .56*arc + .29*later(jet, .011)
-    elif name == "HEAVY":
-        dry += .67*arc + .37*later(jet+impact,.018) + .48*later(trail*glow,.045)
-    elif name == "PULSE":
-        dry += .61*arc + .41*later(arc,.008)
+        # Keep the last 48 ms sparse so the 10 Hz burst stays articulate.
+        x = .63*core + 1.11*crack + .39*later(plate,.037) + .40*lower + .26*later(air,.018)
+        x += .6*sample(t,"explosionCrunch_000",2.35)*np.exp(-t/.052)
+    elif name in ("HEAVY","PULSE"):
+        # Salvo / long lock. A launch accent, then a short, wide jet.
+        plume = band(t,seed+3,380,3550)*env(t,.039,.117)
+        plume += .96*sample(t,"thrusterFire_002",pitch,.75)*env(t,.047,.135)
+        x = .6*crack+.84*core+plume
+        x += .78*later(crack+core,.069 if name=="HEAVY" else .101)
+        if name=="HEAVY":
+            x += .59*later(core+.7*crack,.141)
     elif name == "FOCUS":
-        dry += .86*arc + .23*later(arc,.029)
+        # High voltage crack with a briefly ringing metallic tail.
+        modes = sum(np.sin(TAU*f*t) for f in (644,952,1308,2023,3534))
+        x = 1.24*crack+core+.11*modes*env(t,.0003,.042)+.32*band(t,seed+3,1400,7200)*env(t,.006,.059)
+        x += later(.52*air+.54*edge,.024)+.23*later(lower,.089)
     elif name == "WIDE":
-        dry += .54*arc + .67*later(jet+.49*crack,.014) + .46*later(wake,.019)
+        x = core+crack+.56*later(air+edge,.011)+.72*later(lower+plate,.024)
+        x += .48*band(t,seed+4,980,4055)*env(t,.012,.042)
     elif name == "ECHO":
-        dry += .74*arc + .56*later(arc+jet,.056) + .29*later(arc,.094)
-    elif name == "FLUX":
-        dry += .76*arc*np.cos(231*t) + .44*later(impact,.019)
-    elif name == "SURGE":
-        dry += .83*arc + .67*later(impact+jet,.033) + .33*later(trail*glow,.063)
-    # Diffuse reflections, short enough for the next shot to read clearly.
-    impulse = band(t,seed+4,420,4300)*env(t,.009,.025)
-    impulse /= np.linalg.norm(impulse)
-    room = np.fft.irfft(np.fft.rfft(dry,2*len(t))*np.fft.rfft(impulse,2*len(t)))[:len(t)]
-    write("Shot"+name, dry + .25*later(room,.011), level)
+        # A held beam with stable harmonics, ending with the damage window.
+        hold = np.clip((.311-t)/.034,0,1)*np.clip(t/.013,0,1)
+        phase = TAU*346*t+.49*np.sin(TAU*17*t)+.12*np.sin(TAU*81*t)
+        arc = np.sin(phase)+.34*np.sin(3*phase)+.22*np.cos(5*phase+.9*np.sin(phase*1.5))
+        x = .67*core+.47*crack+hold*(.25*arc+.23*band(t,seed+3,840,5220))
+        x += .49*later(plate,.28)
+    else:
+        depth = sample(t,"explosionCrunch_000",1.68 if name=="FLUX" else 2.27)
+        x = .94*crack+core+.86*depth*env(t,.004,.147)
+        x += .89*later(sample(t,"impactPlate_heavy_002",pitch),.011)
+        if name=="FLUX":
+            x += .32*later(air+lower,.047)
+    write("Shot"+name,x+.28*room(x,seed+9,.115), .76 if name=="RAPID" else .82)
 
 
 def restart():
@@ -159,27 +179,27 @@ def turbine(gate):
 
 
 def detonation():
-    """Hull breakup. A short transient, expanding air, lower secondary hits, then grit."""
-    t = clock(1.43)
-    def pressure(seed):
-        p = TAU*(48*t+2.6*(1-np.exp(-t/.038))+.72*(1-np.exp(-t/.006)))
-        p += .24*band(t,seed,15,140)
-        boom = (np.sin(p)+.61*np.sin(p*2.21)+.39*np.sin(p*3.7))*env(t,.004,.14)
-        bark = band(t,seed+1,206,1660)*env(t,.002,.065)
-        rumble = band(t,seed+2,48,339)*env(t,.022,.248)
-        return .64*boom+.86*bark+.85*rumble
-    shock = band(t,92,1050,9200)*env(t,.0012,.023)
-    mass = pressure(93)+.71*later(pressure(99),.094)+.43*later(pressure(105),.208)
-    dust = band(t,112,190,820)*env(t,.075,.302)*(1+.18*band(t,113,4,38))
-    grit = np.zeros_like(t)
-    rng = np.random.default_rng(329)
-    for j in range(19):
-        noise = band(t,1100+j,1340,7710)
-        note = np.sin(TAU*rng.uniform(1260,4650)*t+.63*noise)
-        chip = (.57*noise+.29*note)*env(t,.0005,rng.uniform(.004,.023))
-        grit += later(chip,rng.uniform(.04,.59))
-    # Let the preceding impact ring for a few milliseconds.
-    write("Blast", later(.65*shock+mass+.48*dust+.39*grit,.032),.85)
+    t = clock(1.49)
+    # Ship loss has a fast impact, a rolling second break and a long falling tail.
+    crush = sample(t,"explosionCrunch_000",.91)
+    low = sample(t,"lowFrequency_explosion_000",1.09)
+    debris = sample(t,"explosionCrunch_002",1.29)
+    snap = band(t,760,910,9150)*env(t,.00031,.013)
+    mid = band(t,761,112,1300)*env(t,.0029,.171)
+    sub = band(t,762,53,184)*env(t,.033,.326)
+    air = band(t,763,351,4830)*env(t,.021,.217)
+    core = 1.02*crush+.81*low+.82*pressure(t,68,.126)+.86*snap+.48*mid
+    x = core+.49*sub+.36*air+.55*later(debris,.128)+.39*later(mid,.172)
+    for i, at in enumerate((.052,.113,.170,.197,.366,.514,.608)):
+        fragments = band(t,764+i,1650,8260)*env(t,.00025,.012+i*.001)
+        x += later(fragments*(.42-i*.049),at)
+    write("Blast",x+.36*room(core,789,.71,82),.93)
+    # Targets are frequent. Keep their destruction separate from the long tail.
+    t = clock(.357)
+    x = sample(t,"explosionCrunch_002",2.63)*env(t,.001,.122)
+    x += .87*pressure(t,134,.051)+.57*band(t,816,330,5550)*env(t,.001,.045)
+    x += .65*later(sample(t,"impactPlate_heavy_002",1.83),.019)
+    write("Break",x+.31*room(x,817,.192),.79)
 
 
 def spray():
@@ -204,33 +224,33 @@ def lock_on():
     write("LockOn", cue+.07*later(cue,.009), .84)
 
 
+def alert(t, hz, duration, strength=1):
+    # Fixed carriers and independent rhythms, never a whistle-like pitch bend.
+    p = TAU*hz*t
+    envelope = np.clip(t/.004,0,1)*np.clip((duration-t)/.011,0,1)
+    tone = np.sin(p)+.23*np.sin(2*p)+.13*np.sin(3*p+.2)
+    return strength*envelope*(.83+.17*np.cos(TAU*19*t))*tone
+
+
 def warnings():
-    # Two rounded warning pulses in the phone midrange. Leave the high band for lock-on.
-    t = clock(.518)
-    phase = TAU*(505*t + 8.8*(1-np.exp(-13*t)))
-    beat = (1-np.exp(-t/.005))*np.exp(-(t/.144)**6)
-    pulse = (.73*np.sin(phase)+.22*np.sin(2*phase)+.12*np.sin(3*phase))*beat
-    write("HullLow", pulse + later(pulse,.232)*.92, .73)
+    t = clock(.548)
+    low = alert(t,449,.175,.71)+alert(t,474,.175,.49)+alert(t,897,.15,.20)
+    pulse = low+.37*pressure(t,128,.046)
+    write("HullLow",pulse+.87*later(pulse,.253)+.12*later(low,.296),.72)
 
-    # Capacitor chirps: a clipped falling answer to the *rising* lock-on cue.
-    t = clock(.326)
+    t = clock(.34)
+    click = alert(t,1120,.066,.86)+alert(t,560,.066,.43)
+    dry = click+.9*later(click,.101)+.48*band(t,892,910,5480)*env(t,.009,.092)
+    write("GunHot",dry,.68)
 
-    def chirp(hz, length):
-        phase = TAU*(hz*t+1.9*(1-np.exp(-56*t)))
-        gate = (1-np.exp(-t/.0025))*np.exp(-(t/length)**5)
-        return (.88*np.sin(phase)+.13*np.sin(2*phase))*gate
+    t = clock(.479)
+    release = band(t,893,785,5100)*env(t,.014,.102)
+    latch = sample(t,"impactPlate_medium_001",1.19)*env(t,.00032,.044)
+    write("Vent",.68*alert(t,818,.118)+.61*alert(t,409,.137)+.55*release+.54*latch,.78)
 
-    down = chirp(1410,.061)+later(chirp(940,.123),.113)
-    write("GunHot", down+.16*band(t,866,1560,7200)*env(t,.003,.047), .71)
-
-    # A single falling turbine whistle keeps the vent's air release underneath.
-    t = clock(.563)
-    vent = band(t,714,1400,6860)*env(t,.003,.137)
-    drop = np.sin(TAU*(172*t + 26*(1-np.exp(-12*t))))*env(t,.003,.082)
-    phase = TAU*(395*t+136*(1-np.exp(-6.2*t)))
-    body = (.75*np.sin(phase)+.21*np.sin(phase*2)+.084*np.sin(phase*3))
-    fall = body*(1-np.exp(-250*t))*np.exp(-4.9*t)
-    write("Vent",fall+.36*vent+.29*drop+.21*later(vent,.118),.77)
+    t = clock(.277)
+    ping = alert(t,1575,.045,.84)+alert(t,1180,.045,.43)
+    write("RearAlert",ping+later(ping,.073)+later(ping,.146),.72)
 
 
 def cues():
@@ -261,13 +281,6 @@ def title_and_rear():
     ring = sum(np.sin(TAU*f*t) for f in (587,881,1179,1760))*env(t,.005,.176)
     hit = 1.03*thump+.53*edge+.36*air+.15*ring
     write("TitleHit",hit+.22*later(hit,.086)+.09*later(hit,.153),.85)
-
-    # Two downward chirps, separate from the ascending lock and the hull alarm.
-    t = clock(.238)
-    u = np.minimum(t/.091,1)
-    p = TAU*(1650*t-355*t*u)
-    pulse = (np.sin(p)+.28*np.sin(2*p))*np.sin(np.pi*u)**.64
-    write("RearAlert",.94*pulse+.97*later(pulse,.110),.80)
 
 
 if __name__ == "__main__":

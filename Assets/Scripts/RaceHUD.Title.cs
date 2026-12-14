@@ -8,7 +8,7 @@ public partial class RaceHUD
         .Trim().Replace("\r","").Replace('\n',' ');
 
     static readonly string[] Art = { "Skyline", "Highrise", "Meteor" };
-    static readonly string[] TitleLabels = { "START", "OPTIONS", "HOW TO PLAY" };
+    static readonly string[] TitleLabels = { "スタート", "オプション", "あそびかた" };
     static int bootArt = -1;
     Texture2D backdrop, wordmark;
     Camera titleCamera;

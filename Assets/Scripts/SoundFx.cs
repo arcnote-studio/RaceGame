@@ -18,7 +18,7 @@ public class SoundFx : MonoBehaviour
     float duckUntil;
 
     // Web 版でも音声、曲、効果音、環境音を別々の音量で扱う。
-    public static readonly string[] Channels = { "MUSIC", "VOICE", "EFFECTS", "ENGINE" };
+    public static readonly string[] Channels = { "音楽", "アナウンス", "効果音", "エンジン" };
     readonly int[] level = new int[4];
     float MusicGain => .65f * level[0] / 4;
     float VoiceGain => .76f * level[1] / 4;
@@ -35,8 +35,8 @@ public class SoundFx : MonoBehaviour
     bool loopsPlaying;
     float musicEpoch, sampleUntil;
     string message;
-    public string SampleMessage => Blocked ? "Tap RESTORE AUDIO to reconnect." :
-        Time.unscaledTime < sampleUntil ? message : "Tap a level to hear a sample. Levels are saved.";
+    public string SampleMessage => Blocked ? "音が止まったら「音を戻す」を押してね" :
+        Time.unscaledTime < sampleUntil ? message : "音量をえらぶと自動で保存。下のボタンで音を聞けます。";
 
     public bool PollInterruption()
     {
@@ -86,7 +86,7 @@ public class SoundFx : MonoBehaviour
         sampleUntil = 0;
     }
 
-    public static readonly string[] Samples = { "BOOST", "GATE", "BLAST", "LOCK TEST", "LOW HULL", "GUN HOT", "ENERGY HOT", "REAR" };
+    public static readonly string[] Samples = { "加速", "リング", "爆発", "ロック", "耐久低下", "銃の過熱", "加速の過熱", "後ろ注意", "射撃", "的" };
 
     public void TitleImpact()
     {
@@ -101,14 +101,15 @@ public class SoundFx : MonoBehaviour
     {
         StopSample();
         sampleUntil=Time.unscaledTime+1.8f;
-        message=FxGain==0 ? "EFFECTS   OFF" : id==3 ? "LOCK   /   NOVA-B  +  BOLT-A" : Samples[id];
+        message=FxGain==0 ? "効果音がオフです" : id==3 ? "ロック音　NOVA-B ／ BOLT-A" : id==8 ? "射撃音　"+ShipSpec.All[game.selected].name :
+            id==9 ? "的をこわした音" : id==7 ? "後ろから攻撃が来るよ！" : Samples[id];
         if (FxGain<=0 || Blocked) return;
         menu.clip=id switch {
             0=>burnClip, 1=>gateClip, 2=>explodeClip, 3=>lockTone.clip,
-            4=>hullLowClip, 5=>gunHotClip, 6=>boostHotClip, _=>rear.clip
+            4=>hullLowClip, 5=>gunHotClip, 6=>boostHotClip, 8=>Shot, 9=>breakClip, _=>rear.clip
         };
         menu.pitch=1;
-        menu.volume=id switch { 0=>FxGain*.84f, 1=>FxGain*.94f, 2=>FxGain, 3=>LockVolume, _=>WarningGain };
+        menu.volume=id switch { 0=>FxGain*.84f, 1=>FxGain*.94f, 2=>FxGain, 3=>LockVolume, 8=>FxGain*.59f, 9=>FxGain*.82f, _=>WarningGain };
         menu.Play();
     }
 
@@ -120,7 +121,7 @@ public class SoundFx : MonoBehaviour
         else
         {
             sampleUntil = Time.unscaledTime+3;
-            message = "All channels are off. Choose a level.";
+            message = "音がすべてオフです。音量をえらんでね。";
         }
     }
 
@@ -128,7 +129,7 @@ public class SoundFx : MonoBehaviour
     {
         StopSample();
         int value = level[channel];
-        message = Channels[channel] + (value == 0 ? "   OFF" : "   "+(25*value)+"%");
+        message = Channels[channel] + (value == 0 ? "　なし" : "   "+(25*value)+"%");
         sampleUntil = Time.unscaledTime+1.8f;
         if (value == 0 || Blocked) return;
         menu.clip = channel==0 ? raceMusic : channel==1 ? signals[0] : channel==2 ? Shot : engine.clip;
@@ -183,9 +184,9 @@ public class SoundFx : MonoBehaviour
     const float SharedHeadroom=.76f;
     float RaceLockVolume => LockVolume*(1-.33f*impactMix)*(Time.time<duckUntil ? SharedHeadroom : 1);
     float hitDuckUntil, blastUntil, impactMix;
-    int hitFrame=-1, blastFrame=-1;
+    int hitFrame=-1, blastFrame=-1, breakFrame=-1;
     AudioClip[] shots;
-    AudioClip targetHitClip, explodeClip, dryClip, gateClip, readyClip;
+    AudioClip targetHitClip, breakClip, explodeClip, dryClip, gateClip, readyClip;
     AudioClip Shot => shots[game.selected];
     int lastShots, lastOverheat, lastDry;
 
@@ -232,6 +233,7 @@ public class SoundFx : MonoBehaviour
         shots = System.Array.ConvertAll(ShipSpec.All, spec => Read("Shot" + spec.Weapon.sound));
         targetHitClip = Read("Tag");
         explodeClip = Read("Blast");
+        breakClip = Read("Break");
         warning = gameObject.AddComponent<AudioSource>();
         warning.playOnAwake = false;
         rear = gameObject.AddComponent<AudioSource>();
@@ -298,8 +300,13 @@ public class SoundFx : MonoBehaviour
             float gain=(hit.OnShip ? .97f : .86f)*(hit.destroyed ? .82f : 1f);
             contact.PlayOneShot(hit.OnShip ? shipHitClip : targetHitClip,gain*ImpactRoom);
         }
-        if (hit.destroyed) PlayBlast(hit.OnShip ? 1f : .93f);
-        EmphasizeImpact(hit.destroyed);
+        if (hit.destroyed && hit.OnShip) PlayBlast(1f);
+        else if (hit.destroyed && breakFrame != Time.frameCount)
+        {
+            breakFrame=Time.frameCount;
+            contact.PlayOneShot(breakClip,.82f*ImpactRoom);
+        }
+        EmphasizeImpact(hit.destroyed && hit.OnShip);
     }
 
     // 接近音だけは耐久・過熱の順番待ちをしない。同じ連射はまとめて鳴らす。

@@ -39,9 +39,16 @@ public readonly struct CpuSettings
 // 機体とコース順を確定した後だけ生成。集計はグリッドの並びに依存しない。
 public sealed class RacePlan
 {
-    public enum Mode { Single, CupA, CupB, Custom }
+    // 先頭4モードの値は保存済みの記録と互換。クラス別の連戦は独立して記録する。
+    public enum Mode { Single, CupA, CupB, Custom, Cruise, Slalom, Technical, Extreme }
+    public static readonly int[][] Flights = {
+        new[]{0,1,8,11,13,14}, new[]{2,6,4,3,15,16},
+        new[]{7,9,17,18,19,20}, new[]{5,10,12,21,22,23}
+    };
+    public static readonly string[] Classes={"クルーズ","スラローム","テクニカル","エクストリーム"};
+    public static Mode ClassMode(int index) => (Mode)((int)Mode.Cruise+index);
     public const int MaxRounds = 5;
-    public static readonly string[] Names = { "SINGLE RACE", "SET A", "SET B", "CUSTOM CUP" };
+    public static readonly string[] Names = { "シングル", "セットＡ", "セットＢ", "自由にえらぶ" };
     public static readonly int[][] Sets = { new[]{0, 1}, new[]{1, 0, 2} };
 
     readonly int[] route;
@@ -57,13 +64,15 @@ public sealed class RacePlan
     public int Course => route[Round];
     public int NextCourse => route[Round + 1];
     public bool HasNext => Round + 1 < Count;
-    public string Name => Names[(int)mode];
+    public string Name => (int)mode>=(int)Mode.Cruise ? Classes[(int)mode-(int)Mode.Cruise] : Names[(int)mode];
     public RacePlan(Mode mode, int ship, RaceDifficulty difficulty, params int[] courses)
     {
         this.mode = mode;
         this.difficulty = difficulty;
         shipIndex = ship;
-        route = mode == Mode.CupA ? Sets[0] : mode == Mode.CupB ? Sets[1] : (int[])courses.Clone();
+        var stages = (int)mode >= (int)Mode.Cruise ? Flights[(int)mode-(int)Mode.Cruise] :
+            mode == Mode.CupA ? Sets[0] : mode == Mode.CupB ? Sets[1] : courses;
+        route = (int[])stages.Clone();
     }
 
     public RacePlan Replay() => new RacePlan(mode, shipIndex, difficulty, route);
@@ -108,6 +117,7 @@ public static class RaceRecords
         (level == RaceDifficulty.Normal ? "" : ".level." + (int)level);
     static string CupKey(int set, RaceDifficulty level)
     {
+        if(set >= (int)RacePlan.Mode.Cruise) return "class."+set+".level."+(int)level;
         var previous = set == (int)RacePlan.Mode.CupA ? RaceDifficulty.Easy : RaceDifficulty.Hard;
         return "cup." + set + (level == previous ? "" : ".level." + (int)level);
     }

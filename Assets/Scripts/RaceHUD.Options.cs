@@ -10,7 +10,7 @@ public partial class RaceHUD
     Rect TabRect(int i) => Box(.329f+.201f*i,.042f,.187f,.101f);
     Rect SensitivityRect(int i) => Box(.414f+.164f*i,.30f,.151f,.111f);
     Rect VerticalRect(int i) => Box(.414f+.246f*i,.553f,.233f,.111f);
-    Rect RestoreControlsRect => Box(.63f,.815f,.266f,.117f);
+    Rect RestoreControlsRect => Box(.58f,.815f,.316f,.117f);
 
     void HandleOptions()
     {
@@ -51,19 +51,19 @@ public partial class RaceHUD
     {
         if (backdrop!=null) DrawTitleArt();
         Fill(Box(0,0,1,1),Panel);
-        Text(Box(.055f,.04f,.26f,.1f),"OPTIONS",.061f,Color.white,true);
-        Button(TabRect(0),"AUDIO",!controlsTab);
-        Button(TabRect(1),"CONTROLS",controlsTab);
-        Button(BackRect,"BACK");
+        Text(Box(.055f,.04f,.26f,.1f),"オプション",.061f,Color.white,true);
+        Button(TabRect(0),"音",!controlsTab);
+        Button(TabRect(1),"操作",controlsTab);
+        Button(BackRect,"もどる");
         if (!controlsTab) { DrawAudio(); return; }
 
-        Text(Box(.07f,.30f,.33f,.111f),TallMenu?"TOUCH\nSENSITIVITY":"TOUCH SENSITIVITY",.042f,Frost,true);
+        Text(Box(.07f,.30f,.33f,.111f),"指の動き",.042f,Frost,true);
         for (int i=0;i<3;i++) Button(SensitivityRect(i),Sensitivities[i],sensitivity==i);
-        Text(Box(.07f,.425f,.86f,.057f),"Higher sensitivity needs less finger movement.",.033f,Color.white);
-        Text(Box(.07f,.553f,.33f,.111f),"VERTICAL AXIS",.042f,Frost,true);
-        Button(VerticalRect(0),"NORMAL",!inverted);
-        Button(VerticalRect(1),"INVERTED",inverted);
-        Text(Box(.07f,.678f,.86f,.057f),inverted ? "Drag down or press S to climb." : "Drag up or press W to climb.",.033f,Color.white);
-        Button(RestoreControlsRect,"RESET CONTROLS");
+        Text(Box(.07f,.425f,.86f,.057f),"数字が大きいほど、少しの動きで大きく曲がれます。",.033f,Color.white);
+        Text(Box(.07f,.553f,.33f,.111f),"上下の操作",.042f,Frost,true);
+        Button(VerticalRect(0),"そのまま",!inverted);
+        Button(VerticalRect(1),"上下を逆に",inverted);
+        Text(Box(.07f,.678f,.86f,.057f),inverted ? "下へ動かすと上がります。キーボードはＳキー。" : "上へ動かすと上がります。キーボードはＷキー。",.033f,Color.white);
+        Button(RestoreControlsRect,"操作を元に戻す");
     }
 }

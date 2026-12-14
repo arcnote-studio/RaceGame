@@ -8,15 +8,17 @@ mergeInto(LibraryManager.library, {
       canvas.height = h;
       var ctx = canvas.getContext('2d');
       if (!ctx) return 0;
-      ctx.font = 'bold 40px system-ui, sans-serif';
+      ctx.font = "700 34px system-ui, 'Hiragino Sans', 'Yu Gothic UI', 'Noto Sans CJK JP', sans-serif";
       ctx.textBaseline = 'middle';
       ctx.fillStyle = 'white';
-      ctx.fillText(UTF8ToString(message), 2, h * 0.5, w - 4);
+      var text = UTF8ToString(message);
+      var used = Math.min(w, Math.ceil(ctx.measureText(text).width) + 6);
+      ctx.fillText(text, 3, h * 0.49, used - 6);
       var rgba = ctx.getImageData(0, 0, w, h).data;
       for (var y = 0; y < h; y++) {
         HEAPU8.set(rgba.subarray(y*w*4, (y+1)*w*4), dst + (h-1-y)*w*4);
       }
-      return 1;
+      return used;
     } catch (e) {
       return 0;
     }

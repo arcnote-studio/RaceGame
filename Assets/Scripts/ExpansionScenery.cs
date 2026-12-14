@@ -4,7 +4,7 @@ using static Track;
 
 // コースの法線に沿った手前のセットと、全ての飛行経路を避ける遠景を別々に配置する。
 // ローカル乱数と区画単位の静的メッシュを使い、プレイ中はギミックだけが移動する。
-sealed class ExpansionScenery
+sealed partial class ExpansionScenery
 {
     readonly Track track;
     readonly int id;
@@ -30,6 +30,7 @@ sealed class ExpansionScenery
         material.SetFloat("_Route",id);
         material.SetTexture("_Gneiss",Resources.Load<Texture2D>("JadeGneiss"));
         mesh=new LandscapeBatch(material,parent);
+        if(id==Dragon) harbour=HarbourMaterial(parent);
         ground=id==Runway?-26:-64;
         var bounds=t.GetBounds();
         var c=bounds.center;
@@ -47,7 +48,7 @@ sealed class ExpansionScenery
         }
         if(id==Dragon || id==Mirage || id==Glacier || id==Dam || id==Caldera || id==Coral || id==Port)
             Skyline(bounds);
-        float step=id switch { Dragon=>137, Port=>288, Glacier=>159, Core=>540, Storm=>388, _=>239 };
+        float step=id switch { Dragon=>119, Port=>288, Glacier=>159, Core=>540, Storm=>388, _=>239 };
         for(int i=0;i*step<t.Length;i++)
         {
             float s=i*step;
@@ -70,9 +71,9 @@ sealed class ExpansionScenery
                 switch(id)
                 {
                     case Dragon:
-                        if(i%9==0 && w>60) Pagoda(v,q,w*.77f,5);
-                        else if((i+side)%4!=0) Tower(v,q,Mathf.Min(76,w*.87f),Pick(138,507),i+side);
-                        else if(w>48) Junk(v,q);
+                        if((i+side)%14==0 && i>3 && w>60) Pagoda(v,q,w*.77f,5);
+                        else if((i+side)%7==0 && i>4 && w>48) Junk(v,q);
+                        else HarbourBlock(v,q,side,i,p.y,w);
                         break;
                     case Coral: Island(v,w*Pick(.39f,1.0f),Pick(5,21)); break;
                     case Mirage: Mesa(v,w,Pick(95,313)); break;
@@ -104,9 +105,14 @@ sealed class ExpansionScenery
             }
             if(id==Dragon && i%4==1 && !t.InTube(s,152) && Mathf.Abs(t.CurvatureH(s))<.002f)
                 Lanterns(p,q);
-            if(i%4==3) mesh.Flush("Course district");
+            if(i%4==3)
+            {
+                mesh.Flush("Course district");
+                harbour?.Flush("Shop fronts");
+            }
         }
         mesh.Flush("Landmarks");
+        harbour?.Flush("Harbour");
         t.BuildHazardModels(material);
     }
 
@@ -153,12 +159,14 @@ sealed class ExpansionScenery
                 if(id==Dragon || id==Port)
                 {
                     float height=id==Dragon?Pick(107,707):Pick(74,286);
-                    Tower(v,I,Pick(52,99),height,random.Next(8),true);
+                    if(id==Dragon) HighRise(v,I,Pick(57,118),height,random.Next(4),true);
+                    else Tower(v,I,Pick(52,99),height,random.Next(8),true);
                 }
                 else if(id==Mirage) Mesa(v,Pick(106,311),Pick(180,480));
                 else Ridge(v,Pick(282,551),id==Coral?Pick(90,387):Pick(365,1021));
             }
             mesh.Flush("Far shore");
+            harbour?.Flush("Skyline");
         }
     }
 
