@@ -45,6 +45,13 @@ sealed class LandscapeBatch : MeshBuilder
         uvs[v+3]=new Vector2(w,0);
     }
 
+    // 道なりの帯では、手前と奥で色を分けて橋の下の明暗をつなぐ。
+    public void Face(Vector3 a,Vector3 b,Vector3 c,Vector3 d,Color32 near,Color32 far)
+    {
+        Face(a,b,c,d,near);
+        colors[colors.Count-3]=colors[colors.Count-2]=far;
+    }
+
     public void Triangle(Vector3 a,Vector3 b,Vector3 c,Color32 color)
     {
         int v=verts.Count;

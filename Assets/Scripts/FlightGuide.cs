@@ -47,7 +47,10 @@ public sealed class FlightGuide
             if (Mathf.Abs(s-Mathf.Round(s/cp)*cp)<58) continue;
             track.Frame(s,out var p,out var f,out var right,out var up);
             var bounds=track.Bounds2D(s);
-            float w=bounds.x*.87f, h=bounds.y*.86f;
+            // 低空では橋と街路灯が上下の目印。扁平なアーチで前を隠さない。
+            if (track.CourseId==Track.HighriseId && bounds.y<31) continue;
+            bool city=track.CourseId==Track.HighriseId;
+            float w=city ? bounds.x+3 : bounds.x*.87f, h=city ? bounds.y+3 : bounds.y*.86f;
             var pair=new AeroMesh { origin=p, rotation=Quaternion.LookRotation(f,up) };
             for(int side=-1;side<=1;side+=2)
             {

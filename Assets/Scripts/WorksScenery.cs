@@ -1,7 +1,7 @@
 using UnityEngine;
 
 // 近景は沿道数百mごとにまとめる。窓、鋼板の継ぎ目と溶湯の流れは材質内で描く。
-static class WorksScenery
+static partial class WorksScenery
 {
     static readonly Color32 Pearl=new(225,242,249,0), Ink=new(28,52,82,0),
         Copper=new(252,152,40,0), Glass=new(41,144,185,50), DarkGlass=new(32,78,124,50),
@@ -14,102 +14,12 @@ static class WorksScenery
         var material=RaceArt.Own(new Material(Resources.Load<Shader>("Works")));
         material.SetFloat("_Route",t.CourseId);
         var batch=new LandscapeBatch(material,parent);
-        if(t.CourseId==Track.HighriseId) City(t,batch);
+        if(t.CourseId==Track.HighriseId)
+        {
+            t.BindStreet(material);
+            City(t,batch);
+        }
         else Mill(t,batch,parent);
-    }
-
-    static void City(Track t,LandscapeBatch b)
-    {
-        var rng=new System.Random(719);
-        float Rand(float a,float z) => Mathf.Lerp(a,z,(float)rng.NextDouble());
-        var bounds=t.GetBounds();
-        var ground=bounds.center;
-        ground.y=-45;
-        b.Box(ground,Quaternion.identity,new(bounds.size.x+3300,8,bounds.size.z+3300),DarkGlass);
-        b.Flush("Lower city");
-
-        // 斜めにずらした外周の街区。遠方の塔が別の区間を横切らないようにする。
-        for(float x=bounds.min.x-810;x<bounds.max.x+880;x+=173)
-        {
-            for(float z=bounds.min.z-840;z<bounds.max.z+880;z+=167)
-            {
-                var q=new Vector3(x+Rand(-30,30),-40,z+Rand(-25,25));
-                if(t.DistanceToTrackXZ(q)<290) continue;
-                float h=Rand(98,623);
-                float w=Rand(62,118);
-                b.Box(q+Vector3.up*h*.5f,Quaternion.identity,new(w,h,w*.83f),rng.Next(2)==0?DarkGlass:Glass);
-                b.Box(q+Vector3.up*(h+12),Quaternion.identity,new(w*.66f,26,w*.59f),Pearl);
-            }
-            b.Flush("Financial district");
-        }
-
-        int count=Mathf.RoundToInt(t.Length/106);
-        for(int i=0;i<count;i++)
-        {
-            float s=t.Length*i/count;
-            t.Frame(s,out var p,out _,out var r,out _);
-            var rot=Quaternion.LookRotation(Vector3.Cross(r,Vector3.up));
-            for(int side=-1;side<=1;side+=2)
-            {
-                float w=Rand(65,103),depth=Rand(70,96),h=p.y+Rand(94,410);
-                var q=p+r*side*(132+w*.5f+Rand(0,14));
-                if(t.DistanceToTrackXZ(q)<w*.5f+124) continue;
-                q.y=-45;
-                void Box(float dx,float y,float z,float width,float height,float length,Color32 c)
-                    => b.Box(q+rot*new Vector3(dx,y,z),rot,new(width,height,length),c);
-                var trim=(i+side)%3==0?Copper:Pearl;
-                Box(0,h*.5f,0,w,h,depth,rng.Next(2)==0?Glass:DarkGlass);
-                // 幅の異なる縦リブ、張り出す庇、機械室と頂部のアンテナ。
-                Box(-side*w*.50f,h*.5f,depth*.27f,6,h+13,8,trim);
-                Box(-side*w*.50f,h*.5f,-depth*.42f,7,h+26,12,Pearl);
-                Box(-side*w*.52f,h*.5f,-depth*.27f,4,h,2,trim);
-                Box(0,h-2,0,w+4,6,depth+5,trim);
-                Box(0,h+11,4,w*.73f,24,depth*.65f,Ink);
-                if(i%3==0) Box(0,h+42,4,2,64,2,Pearl);
-                for(float y=61;y<h-28;y+=82+(i%3)*21)
-                    Box(0,y,0,w+5,4,depth+6,(i%2==0)?Ink:Pearl);
-            }
-            if(i%6==3 && !t.NearFeature(s,150,150,out _,out _))
-            {
-                t.Frame(s,out _,out var f,out _,out var u);
-                var span=Quaternion.LookRotation(f,u);
-                float y=i%12==3?149:-143;
-                b.Box(p+u*y,span,new(337,22,42),DarkGlass);
-                b.Box(p+u*(y-13),span,new(338,6,48),Pearl);
-                b.Box(p+u*(y+13),span,new(338,5,48),Copper);
-            }
-            if(i%5==4 || i==count-1) b.Flush("Glass avenue");
-        }
-
-        foreach(var entry in t.Features)
-        {
-            // 塔の外形は通過判定と同じ座標系で作り、急カーブでも左右の通り道を確保。
-            t.Frame(entry.s,out var p,out var f,out var r,out var u);
-            var rot=Quaternion.LookRotation(f,u);
-            b.Box(p,rot,new(41,418,76),DarkGlass);
-            b.Box(p-u*260,rot,new(40,180,75),Ink);
-            b.Box(p+u*239,rot,new(29,83,52),Glass);
-            for(int side=-1;side<=1;side+=2)
-            {
-                Color32 cue=side==entry.RushSide?Sun:Blue;
-                b.Box(p+r*(20*side),rot,new(5,427,84),Pearl);
-                b.Box(p+r*(15*side)-f*41,rot,new(6,312,9),cue);
-                b.Box(p+r*(23*side),rot,new(2,240,13),cue);
-                for(int y=-2;y<=2;y++)
-                {
-                    // 外へ開く二枚の光るフィン。走行する高さにかかわらず側を読める。
-                    for(int k=-1;k<=1;k+=2)
-                        b.Box(p+r*(10*side)-f*46+u*(y*38+k*6),rot*Quaternion.Euler(0,0,-side*k*35),new(16,4,2),cue);
-                }
-                for(int j=0;j<3;j++)
-                {
-                    float z=entry.s-116+j*74;
-                    t.Frame(z,out var foot,out var tangent,out var right,out var up);
-                    b.Box(foot+right*(side*111),Quaternion.LookRotation(tangent,up),new(4,185,8),cue);
-                }
-            }
-            b.Flush("Sky splitter");
-        }
     }
 
     static void Mill(Track t,LandscapeBatch b,Transform parent)
@@ -208,6 +118,7 @@ public partial class Track
 
     void LateUpdate()
     {
+        if(streetSurface!=null) UpdateStreetShadows();
         if(vents==null) return;
         for(int i=0;i<vents.Length;i++) vents[i].SetFloat(GapId,Features[i].Gap(Time.time));
     }

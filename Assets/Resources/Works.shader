@@ -14,6 +14,7 @@ Shader "RaceGame/Works"
             #include "RouteLight.hlsl"
             CBUFFER_START(UnityPerMaterial)
                 float _Route;
+                float4 _CityShadows[8];
             CBUFFER_END
             struct Vertex { float4 p:POSITION; float3 n:NORMAL; half4 c:COLOR; float2 uv:TEXCOORD0; };
             struct Varyings
@@ -40,6 +41,32 @@ Shader "RaceGame/Works"
                 a+=dot(a,a.yzx+31.43);
                 return frac((a.x+a.y)*a.z);
             }
+            // 通りに沿った座標を使う。遠くの短い白線や横断帯は画素幅に合わせて消す。
+            half3 boulevard(float2 p, half shade, float d)
+            {
+                float x=abs(p.x), s=p.y;
+                float2 aa=min(fwidth(p)*.6,3)+.035;
+                half detail=1-smoothstep(85,345,d);
+                float side=smoothstep(53.7,54.3,x);
+                float pad=abs(frac(s/424+.08)-.5)*424;
+                half junction=smoothstep(26,27,pad);
+                half3 asphalt=lerp(half3(.093,.134,.181),half3(.156,.095,.074),side*detail);
+                // 天窓から斜めに差し込む日差し。側道と橋桁の下は冷たい色に落とす。
+                float az=s+p.x*.54;
+                half sun=smoothstep(.28,.36,abs(frac(az/222.)-.5))*(1-smoothstep(48,72,x));
+                float lane=abs(frac(x/7.7+.5)-.5)*7.7;
+                float dash=abs(frac(s/19.)-.5);
+                half paint=(1-smoothstep(.18-aa.x,.26+aa.x,lane))*(1-smoothstep(.204-aa.y/19,.23+aa.y/19,dash));
+                half shoulder=1-smoothstep(.26-aa.x,.32+aa.x,min(abs(x-54),abs(x-70)));
+                half curb=1-smoothstep(.16-aa.x,.24+aa.x,abs(x-.55));
+                half zebra=(1-smoothstep(2-aa.y,2.3+aa.y,abs(pad-21)))*(1-smoothstep(.25-aa.x*.2,.31+aa.x*.2,abs(frac(p.x*.24)-.5)));
+                half3 tint=lerp(half3(.55,.69,.84),half3(1.45,1.20,.91),sun);
+                asphalt+=.018*detail*hash(floor(p*2.1));
+                asphalt*=1-.22*smoothstep(61,72,x);
+                asphalt+=detail*half3(.87,.94,1)*(junction*(paint*.32+shoulder*.48)+zebra*.523);
+                asphalt+=detail*half3(.86,.42,.033)*curb*junction;
+                return asphalt*tint*shade+half3(.013,.025,.042);
+            }
             half4 frag(Varyings i):SV_Target
             {
                 bool city=_Route<9.5;
@@ -59,7 +86,39 @@ Shader "RaceGame/Works"
                     rgb*=.82+.18*smoothstep(-.17,.41,n.y);
                     rgb+=half3(.055,.072,.114)*rim*rim;
                 }
-                if(tag>.09 && tag<.3)
+                if(city && tag>.9)
+                {
+                    // 歩道の平板、目地、店舗寄りの影。交差点もタイルの大きさを固定。
+                    float2 slab=i.w.xz/4.9;
+                    half2 aa=min(fwidth(slab),.5);
+                    half2 gap=smoothstep(.475-aa*.42,.5+aa*.5,abs(frac(slab)-.5));
+                    half shade=.7+.22*hash(floor(slab))-.29*max(gap.x,gap.y);
+                    shade*=1-.54*smoothstep(.12,.39,i.uv.x);
+                    rgb=half3(.206,.262,.328)*lerp(shade,.65,smoothstep(52,208,d));
+                }
+                else if(city && tag>.69)
+                {
+                    rgb=boulevard(i.uv,i.c.r,d);
+                    if(d<165)
+                    {
+                        half shade=0;
+                        [unroll] for(int k=0;k<8;k++)
+                        {
+                            float4 s=_CityShadows[k];
+                            float2 delta=i.w.xz-s.xy;
+                            shade=max(shade,s.w*saturate(1-dot(delta,delta)*s.z));
+                        }
+                        rgb*=1-shade*(1-smoothstep(114,165,d));
+                    }
+                }
+                else if(city && tag>.5)
+                {
+                    // 高架車両の白い車体と扉の間に窓を抜く。
+                    float2 pane=abs(frac(i.uv*float2(7,1))-.5)*2;
+                    half glass=(1-smoothstep(.71,.84,pane.x))*(1-smoothstep(.39,.5,pane.y));
+                    rgb=lerp(half3(.76,.84,.89),half3(.013,.106,.158),glass);
+                }
+                else if(tag>.09 && tag<.3)
                 {
                     // 反射する窓の列。遠方で窓枠の密度を落とし、走行時のちらつきを抑える。
                     float3 ray=reflect(-v,n);
@@ -81,7 +140,16 @@ Shader "RaceGame/Works"
                     rgb+=half3(.28,.37,.424)*reflection*(.42+.58*sky)+half3(1,.87,.58)*glint;
                     rgb=lerp(rgb,half3(.015,.047,.085),visible*max(seam.x,seam.y)*.85);
                     rgb+=half3(.65,.41,.16)*step(.98,tint)*visible;
-                    rgb*=.45+.55*smoothstep(65,255,i.w.y);
+                    if(city)
+                    {
+                        half low=1-smoothstep(17,38,i.w.y);
+                        half shop=step(.74,tint)*low*visible;
+                        rgb*=.64+.36*smoothstep(12,165,i.w.y);
+                        half trim=1-smoothstep(.32,.47,abs(frac(pane.x*3)-.5));
+                        half lighting=.24+.66*smoothstep(.05,.72,frac(pane.y))+.10*trim;
+                        rgb+=half3(.87,.41,.104)*shop*lighting*(1-max(seam.x,seam.y));
+                    }
+                    else rgb*=.45+.55*smoothstep(65,255,i.w.y);
                 }
                 else if(tag>.3 && tag<.5) rgb=i.c.rgb*1.52;
                 else if(tag>.5 && tag<.69)
@@ -111,7 +179,7 @@ Shader "RaceGame/Works"
                     half heat=pow(saturate(1-i.uv.y),4);
                     rgb+=half3(.097,.016,.002)*(.10+heat+.5*max(-n.y,0));
                 }
-                float haze=city ? smoothstep(130,1390,d)*.95:smoothstep(79,870,d)*.94;
+                float haze=city ? smoothstep(108,1090,d)*.95:smoothstep(79,870,d)*.94;
                 half3 fog=Horizon(_Route);
                 if(!city)
                 {

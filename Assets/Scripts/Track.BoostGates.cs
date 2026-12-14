@@ -72,8 +72,8 @@ public partial class Track
                 Series(.035f,219,new(0,-5),new(0,-6),new(-6,-5));
                 Single(.454f,-32,22); Series(.82f,230,new(27,8),new(11,-5)); break;
             case HighriseId:
-                Single(.112f,-24,12); Series(.31f,219,new(-22,4),new(-6,8));
-                Single(.707f,18,-18); Single(.892f,-18,-11); break;
+                Single(.112f,-24,12); Series(.31f,219,new(-22,6),new(-6,7));
+                Single(.707f,18,-18); Single(.892f,-18,6); break;
             case FoundryId:
                 Series(.232f,218,new(18,4),new(14,0),new(10,-4));
                 Single(.645f,-38,0); Single(.9f,15,-7); break;

@@ -89,6 +89,9 @@ public partial class HoverShip
             // 筒の底面では一度弾かれてから落ちる。天井にいた場合も落下方向は下。
             float lift = tube ? 22f : 5f;
             float fall = tube ? Mathf.Max(3f, Vector3.Dot(lostPosition-center,up)+Track.TubeR-4f) : 85;
+            // 低空と高架上では飛行域のすぐ下に舗装や橋桁がある。
+            if (track.CourseId==Track.HighriseId && !tube)
+                fall=Mathf.Min(fall,Vector3.Dot(lostPosition-center,up)+track.Bounds2D(Progress).y+2);
             Vector3 p = lostPosition + up*(lift*4*t*(1-t) - fall*t*t) + right*(2*t);
             if (tube) p = center + Vector3.ClampMagnitude(p-center,Track.TubeR-2.6f);
             transform.SetPositionAndRotation(p, lostRotation * Quaternion.Euler(70*t,28*t,-330*t*t));
@@ -103,6 +106,8 @@ public partial class HoverShip
         model.SetEngines(true);
         float arrival=(age-FallSeconds)/ArrivalSeconds;
         float high=tube?Track.TubeR-6:73;
+        if (track.CourseId==Track.HighriseId && !tube)
+            high=Mathf.Min(high,track.Bounds2D(Progress).y+5);
         float height = Mathf.SmoothStep(high,returnY,arrival);
         transform.SetPositionAndRotation(center+right*returnX+up*height,pose*Quaternion.Euler(9*(1-arrival),0,0));
         model.Drive(arrival,false,false);

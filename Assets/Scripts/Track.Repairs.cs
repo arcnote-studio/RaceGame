@@ -29,8 +29,8 @@ public partial class Track
         // 筒を出てからコース取りを変えられる区間に置く。最終ゲートはフィニッシュの約500～700m手前。
         Repairs = new[] {
             new Gate(this,CourseId==2?.234f:.28f,-25,11),
-            new Gate(this,CourseId==2?.478f:.60f,31,-14),
-            new Gate(this,.934f,-8,-5)
+            new Gate(this,CourseId==2?.478f:.60f,31,CourseId==HighriseId?1:-14),
+            new Gate(this,.934f,-8,CourseId==HighriseId?2:-5)
         };
         foreach (var gate in Repairs)
         {

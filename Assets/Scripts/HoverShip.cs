@@ -192,7 +192,8 @@ public partial class HoverShip : MonoBehaviour
         track = t;
         Progress = startProgress;
         X = startX;
-        Y = -40f; // スタートの門の中から
+        Y = t.CourseId==Track.HighriseId ? -4f : -40f; // 街路では路面の上に全機を並べる
+        if(t.CourseId==Track.HighriseId) t.RegisterFlyer(transform);
         Energy = maxEnergy;
         model = new Airframe(transform);
         UpdateTransform();

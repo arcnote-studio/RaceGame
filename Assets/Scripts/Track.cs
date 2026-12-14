@@ -148,15 +148,14 @@ public partial class Track : MonoBehaviour
 
     public const int HighriseId=9, FoundryId=10;
 
-    // オフィス街はタワーの横で左右に分岐。連続する街区を縫って高架へ出る。
+    // 大通りの路面が標高0。二度の上昇で筒へ入り、最後は屋外のまま高架を飛び越える。
     static readonly Vector3[] Highrise =
     {
-        new(0,225,-510), new(0,198,50), new(107,182,468), new(508,225,625),
-        new(690,351,1000), new(610,402,1420), new(835,290,1770),
-        new(1300,195,1810), new(1620,155,1500), new(1660,152,1010),
-        new(2002,236,720), new(2407,282,631), new(2598,190,215),
-        new(2370,156,-200), new(1920,211,-290), new(1580,385,-536),
-        new(1491,445,-976), new(1140,357,-1260), new(690,218,-1180), new(254,240,-1101)
+        new(0,18,-510), new(0,20,50), new(107,27,468), new(508,96,625),
+        new(690,190,1000), new(610,95,1420), new(835,28,1770), new(1300,23,1810),
+        new(1620,18,1500), new(1660,30,1010), new(2002,114,720), new(2407,158,631),
+        new(2598,39,215), new(2370,21,-200), new(1920,29,-290), new(1580,146,-536),
+        new(1491,41,-976), new(1140,19,-1260), new(690,22,-1180), new(254,26,-1101)
     };
 
     // 溶鉱炉を大きく回り込み、二度の切り返しと最終の長い冷却通路を通る。
@@ -241,7 +240,7 @@ public partial class Track : MonoBehaviour
             new Vector2(.486f,.562f),new Vector2(.756f,.827f)),
         new("ABYSS", "Glass and magnetic tubes", "Undertow", Abyss,
             new[]{.098f,.249f,.345f,.422f,.509f,.543f,.627f,.884f,.915f,.954f},new Vector2(.145f,.211f),new Vector2(.665f,.744f)),
-        new("HIGHRISE", "Split for rush or charge", "Crosswind", Highrise,
+        new("HIGHRISE", "Low passes, over & under", "Crosswind", Highrise,
             new[]{.031f,.111f,.246f,.337f,.456f,.67f,.735f,.824f,.861f,.921f},new Vector2(.147f,.222f),new Vector2(.488f,.553f)),
         new("FOUNDRY", "Dodge moving heat vents", "Redline", Foundry,
             new[]{.029f,.105f,.237f,.292f,.313f,.452f,.625f,.673f,.89f,.912f},new Vector2(.133f,.202f),
@@ -456,8 +455,12 @@ public partial class Track : MonoBehaviour
                 width=131-28*Section(a,.425f,.584f);
                 height=101+21*Section(a,.245f,.357f); break;
             case HighriseId:
-                width=106-27*Mathf.Max(Section(a,.23f,.36f),Section(a,.58f,.74f));
-                height=104; break;
+                // 街路では下限を路面から7m上に保つ。高架上では縦に広げて自由飛行。
+                float altitude=pos[Mathf.FloorToInt(Wrap(s)/Step)%count].y;
+                width=81+18*Mathf.InverseLerp(34,102,altitude)
+                    -9*Mathf.Max(Section(a,.285f,.373f),Mathf.Max(Section(a,.583f,.695f),Section(a,.842f,.965f)));
+                height=Mathf.Min(64,altitude-7);
+                break;
             case FoundryId:
                 width=109; height=91; break;
             case MeteorId:
@@ -539,8 +542,11 @@ public partial class Track : MonoBehaviour
                 Vector2 bounds=Bounds2D(z);
                 for(int sign=-1;sign<=1;sign+=2)
                 {
+                    // 街路では歩道の照明が誘導灯を兼ねる。上空の灯具も翼の外に配置。
+                    if(CourseId==HighriseId && bounds.y<34) continue;
+                    float edge=CourseId==HighriseId ? bounds.x+9 : bounds.x*.9f;
                     lights.rotation=Quaternion.LookRotation(u,f);
-                    lights.origin=p+r*(sign*bounds.x*.9f);
+                    lights.origin=p+r*(sign*edge);
                     lights.Loft(Navy,6,R(-21,.12f),R(-13,1.6f),R(12,1.6f),R(21,.12f));
                     lights.Loft(Ivory,6,R(-15,1.55f),R(-7,1.82f),R(6,1.82f),R(15,1.53f));
                     lights.Loft(Aqua,6,R(-6,1.96f),R(6,1.96f));
