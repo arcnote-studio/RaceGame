@@ -50,13 +50,13 @@ public partial class MainCannon
 
         public Vector3 At(float t, int strand, Vector3 endpoint)
         {
+            // 左右は山の位置をずらした浅い弧。広角型の3本目だけ少し上を抜ける。
+            // 途中で蛇行させず、煙と先端を同じ線上で合流させる。
             float side=strand==0?-1:strand==1?1:0;
-            float sway=spin*(strand==2?1.35f:.8f);
-            float phase=t*6.283185f*(strand==2?1.14f:strand==0?.93f:1.06f)+strand*.53f;
-            float bloom=Mathf.Sin(Mathf.PI*t);
-            float x=side*(.69f+.398f*Mathf.Cos(phase))+.43f*Mathf.Sin(phase)*sway;
-            float y=(strand==2?.62f:.15f)+.46f*Mathf.Sin(phase+side*.92f)*sway;
-            return Vector3.Lerp(start,endpoint,t)+(right*x+up*y)*(span*bloom)+right*(side*1.15f*(1-t));
+            float arc=4*t*(1-t)*(1+.26f*side*spin*(2*t-1));
+            float x=strand==2?.13f*spin:side*.88f;
+            float y=strand==2?.87f:.10f+side*spin*.31f;
+            return Vector3.Lerp(start,endpoint,t)+(right*x+up*y)*(span*arc)+right*(side*1.15f*(1-t));
         }
 
         public void Sample(float dt,Vector3 endpoint)
@@ -99,7 +99,8 @@ public partial class MainCannon
         // SWARM と LANCE の軌跡、煙、着弾を同じ時刻で進める。前回の速度からさらに8%減速。
         const float speedScale=.8f*.92f;
         w.duration=(.24f+distance/980f)/speedScale;
-        w.span=Mathf.Clamp(6+distance*(weapon==WeaponSpec.Long?.19f:.27f),8,56);
+        w.span=weapon==WeaponSpec.Long ? Mathf.Min(25,1.8f+distance*.085f)
+                                       : Mathf.Min(30,1.8f+distance*.115f);
         w.spin=side?1:-1;
         w.count=weapon==WeaponSpec.Long?2:3;
         w.Sample(0,w.end);
