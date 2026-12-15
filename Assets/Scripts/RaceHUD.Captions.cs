@@ -21,8 +21,8 @@ public partial class RaceHUD
         return count+"発命中";
     }
 
-    // 機関銃１発を100とした威力。拡散弾は全弾、ビームは1秒間の合計。
-    static int PowerIndex(float power) => Mathf.RoundToInt(100*power/WeaponSpec.Rapid.damage);
+    // 的の耐久と同じ固定の単位を使う。拡散弾は全弾、ビームは1秒間の合計。
+    static int PowerIndex(float power) => Mathf.RoundToInt(100f*power);
 
     // メニューと案内は端末の日本語フォントを使用。変化し続ける飛行計器は従来の数字描画を使う。
     static bool Japanese(string value)

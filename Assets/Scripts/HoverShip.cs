@@ -203,7 +203,7 @@ public partial class HoverShip : MonoBehaviour
     }
 
     // バリアで吸収した場合は、失速・振動・命中の通知を発生させない。
-    public bool TakeHit(float damage,bool continuous=false,bool feedback=true)
+    public bool TakeHit(float damage,bool keepFraction=false,bool feedback=true)
     {
         if (RocketActive || Recovering || damage <= 0 || Progress >= FinishDistance) return false;
         Speed = Mathf.Max(0f, Speed - HitSlow * damage / Armor);
@@ -213,9 +213,9 @@ public partial class HoverShip : MonoBehaviour
             HitFlash = 1f;
             Impact = Mathf.Max(Impact, 0.25f);
         }
-        // 連続照射だけは小数を残す。フレームごとの丸めで威力が変わらないようにする。
+        // 機関銃は1発3.5、ビームは照射時間分の端数を保持し、丸めで総ダメージが変わるのを防ぐ。
         float loss=damage*DamagePerPoint;
-        Hull = Mathf.Max(0,Hull - (continuous?loss:Mathf.RoundToInt(loss)));
+        Hull = Mathf.Max(0,Hull - (keepFraction?loss:Mathf.RoundToInt(loss)));
         if (Hull <= 0) BeginRecovery();
         return true;
     }

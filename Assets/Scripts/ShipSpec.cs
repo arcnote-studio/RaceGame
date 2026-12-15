@@ -36,7 +36,7 @@ public sealed class WeaponSpec
     }
 
     // 威力・消費は1回分。ミサイルの編隊は1回の命中、拡散弾は5個で表記の威力になる。
-    public static readonly WeaponSpec Rapid = new("BLASTER", "機関銃", "RAPID", .10f,1f,3.5f,520,11,750,1f);
+    public static readonly WeaponSpec Rapid = new("BLASTER", "機関銃", "RAPID", .05f,.5f,1.75f,520,11,750,1f);
     public static readonly WeaponSpec Long = new("LANCE", "長距離ミサイル", "PULSE", .64f,3f,17.6f,0,7,750,1f);
     public static readonly WeaponSpec Wide = new("SWARM", "広角ミサイル", "HEAVY", .72f,2f,11f,0,22,460,1f);
     public static readonly WeaponSpec Spread = new("SPREAD", "拡散弾", "WIDE", .34f,3.25f,10f,510,13,450,.92f);

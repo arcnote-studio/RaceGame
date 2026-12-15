@@ -617,11 +617,11 @@ public partial class RaceHUD
                 ? $"{PowerIndex(gun.damage/gun.Pellets)} × {gun.Pellets}発" : power.ToString());
             Row(4,"的の破壊（最少）",TargetHits(gun));
             Row(5,beam?"連続照射": "連射速度",beam?$"約{MainCannon.MaxGunEnergy/gun.EnergyPerSecond:0.00}秒":$"毎秒{1f/gun.interval:0.#}回");
-            Row(6,"射撃ゲージ消費",beam?$"毎秒{gun.EnergyPerSecond:0.#} / {MainCannon.MaxGunEnergy:0}":$"{gun.energy:0.#} / {MainCannon.MaxGunEnergy:0}");
+            Row(6,"射撃ゲージ消費",beam?$"毎秒{gun.EnergyPerSecond:0.#} / {MainCannon.MaxGunEnergy:0}":$"{gun.energy:0.##} / {MainCannon.MaxGunEnergy:0}");
             Row(7,gun.Missile?"ロック範囲":beam?"照射開始時の補助":"照準補助",$"±{gun.assistCone:0.#}度 ／ {gun.assistRange:0} m");
         }
         if (!details) Fill(Box(.031f,.696f,.269f,.093f),Navy);
-        Text(Box(.045f,.695f,.246f,.09f),"基準　NOVA-A ＝ 100",.030f,Frost);
+        Text(Box(.045f,.695f,.246f,.09f),"機体性能　NOVA-A ＝ 100",.030f,Frost);
         Button(DetailsRect,details?"機体を見る":"くわしく",true,.031f);
 
         Fill(Box(.031f,.801f,.425f,.171f),Panel);

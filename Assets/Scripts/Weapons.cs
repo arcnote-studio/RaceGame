@@ -19,7 +19,7 @@ public class TargetField : MonoBehaviour
 {
     public const float HitRadius = 4.5f;
     public const int Points = 200;
-    public const float MaxHp = 1.8f; // 機体選択の威力表示で180（機関銃1発＝100）
+    public const float MaxHp = 1.8f; // 機体選択の威力表示で180
     int activeLap=1;
     public int ActiveLap => activeLap;
     // 先頭の周回で一斉補充。後続も表示中の的をその場で狙える。
@@ -401,17 +401,22 @@ public partial class MainCannon : MonoBehaviour
             }
             if (!Overheated && cooldown<=0 && (bufferedShot || ship.input.fire))
             {
+                // 機関銃の長押しは50msの周期を維持。重いフレームでも取り戻すのは1発まで。
+                bool rapidHold=weapon==WeaponSpec.Rapid && ship.input.fire && !bufferedShot;
                 bufferedShot=false;
-                cooldown=weapon.interval+(firing?Mathf.Max(cooldown,-weapon.interval*.5f):0);
-                if (GunEnergy>=weapon.energy)
+                float carryLimit=weapon.interval*(rapidHold?1.5f:.5f);
+                cooldown=firing?Mathf.Max(cooldown,-carryLimit):0;
+                do
                 {
+                    cooldown+=weapon.interval;
+                    if (GunEnergy<weapon.energy) { DryFires++; break; }
                     GunEnergy-=weapon.energy;
                     gunWait=gunRegenDelay;
                     if (weapon==WeaponSpec.Heavy) delay=WeaponSpec.Delay;
                     else Fire();
                     if (GunEnergy<weapon.energy) { Overheated=true; OverheatCount++; }
                 }
-                else DryFires++;
+                while (!Overheated && cooldown<=0);
             }
         }
         AdvanceShots(dt);
@@ -581,7 +586,8 @@ public partial class MainCannon : MonoBehaviour
         if (hit.pilot==null || hit.pilot==owner || hit.pilot.finished || owner.finished) return false;
         var other=hit.pilot.ship;
         bool continuous=weapon==WeaponSpec.Beam;
-        if (other.BlockRear(approach,continuous) || !other.TakeHit(power,continuous,feedback)) return false;
+        if (other.BlockRear(approach,continuous)) return false;
+        if (!other.TakeHit(power,continuous || weapon==WeaponSpec.Rapid,feedback)) return false;
         if (!feedback && !other.Recovering) return true;
         ShipHits++;
         if (owner.isPlayer)
