@@ -392,7 +392,20 @@ public class SoundFx : MonoBehaviour
         var gun = game.cannon;
         if (gun != null)
         {
-            if (gun.ShotsFired != lastShots)
+            if (gun.weapon==WeaponSpec.Beam)
+            {
+                // 射撃音をフレームごとに重ねず、押している間だけ同じ音源を再生する。
+                lastShots=gun.ShotsFired;
+                bool play=gun.BeamActive && FxGain>0;
+                if (play && !gunSrc.isPlaying)
+                {
+                    gunSrc.clip=Shot;
+                    gunSrc.loop=true;
+                    gunSrc.Play();
+                }
+                else if (!play && gunSrc.isPlaying) gunSrc.Stop();
+            }
+            else if (gun.ShotsFired != lastShots)
             {
                 lastShots = gun.ShotsFired;
                 gunSrc.pitch = 1 + .025f*Mathf.Sin(lastShots * 2.4f);
@@ -461,6 +474,7 @@ public class SoundFx : MonoBehaviour
             if (finishPlayed) return;
             finishPlayed = true;
             lockTone.Stop();
+            if (gunSrc.loop) gunSrc.Stop();
             thrust.Stop();
             lockUntil=0;
             Call(finish);
@@ -506,7 +520,7 @@ public class SoundFx : MonoBehaviour
         // HUDと同じ連続通過数を使う。2個目から半音ずつ上げ、次の単発や手動点火は原音に戻す。
         float pitch=gate && ship.GateStreak>1 ? Mathf.Pow(2f,(ship.GateStreak-1)/12f) : 1f;
         if(ignite) ignitionUntil=Time.time+(gate ? gateClip : burnClip).length/pitch;
-        if(game.cannon.ShotsFired!=lastShots) shotUntil=Time.time+Shot.length;
+        if(game.cannon.ShotsFired!=lastShots || game.cannon.BeamActive) shotUntil=Time.time+Shot.length;
         float overlap=Mathf.Clamp01((Mathf.Min(shotUntil,ignitionUntil)-Time.time)*16);
         float roomForPair=Mathf.Lerp(1,SharedHeadroom,overlap);
         float strength=(ignite ? gate : thrust.clip==gateClip) ? .94f : .84f;
@@ -517,6 +531,7 @@ public class SoundFx : MonoBehaviour
         music.volume = Mathf.MoveTowards(music.volume, MusicGain * mix * (speaking ? .48f : 1), dt*1.3f);
         oneShot.volume = FxGain * (finishPlayed ? .08f : speaking ? .56f : 1);
         gunSrc.volume = oneShot.volume * roomForPair * (1-alert*.40f) * (1-impactMix*.76f) * (1-cue*.44f);
+        if (game.cannon.weapon==WeaponSpec.Beam) gunSrc.volume*=.59f;
         contact.volume = FxGain * (finishPlayed ? .08f : speaking ? .68f : 1);
 
         if (ship.Recovering) bed *= .11f;

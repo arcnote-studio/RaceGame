@@ -8,7 +8,7 @@ public partial class RaceHUD
         .Trim().Replace("\r","").Replace('\n',' ');
 
     static readonly string[] Art = { "Skyline", "Highrise", "Meteor" };
-    static readonly string[] TitleLabels = { "スタート", "オプション", "あそびかた" };
+    static readonly string[] TitleLabels = { "START", "オプション", "遊び方" };
     static int bootArt = -1;
     Texture2D backdrop, wordmark;
     Camera titleCamera;
@@ -153,7 +153,7 @@ public partial class RaceHUD
             Fill(new Rect(bar.x,bar.y,bar.height*.08f,bar.height),edge);
             GUI.matrix=before;
             var text=new Rect(r.x+r.width*.06f,r.y,r.width*(i==0?.80f:.88f),r.height);
-            float size=Mathf.Min(r.height/Unit*.50f,i==0?.065f:.038f);
+            float size=Mathf.Min(r.height/Unit*.57f,i==0?.072f:.038f);
             Label(text,TitleLabels[i],size,TextAnchor.MiddleCenter,ink,true,true,!focus);
             if (i!=0) continue;
             float shift=focus ? .012f*Mathf.Sin(Time.unscaledTime*5f) : 0;

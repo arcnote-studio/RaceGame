@@ -37,8 +37,8 @@ public partial class RaceHUD
         {
             Fill(ResumeRect,Navy);
             Fill(Box(.04f,.685f,.006f,.117f),game.ship.spec.color);
-            Text(Box(.059f,.695f,.38f,.048f),"走行と射撃で得点！",.035f,Color.white,true);
-            Text(Box(.059f,.745f,.38f,.046f),"合計点がいちばん高い人が勝ち",.031f,Frost);
+            Text(Box(.059f,.695f,.38f,.048f),"レース ＋ 射撃",.036f,Color.white,true);
+            Text(Box(.059f,.745f,.38f,.046f),"着順と射撃の合計スコアで勝負",.030f,Frost);
         }
         Button(PracticeRect,"練習　１周",cursor==4,.036f);
         Button(LogRect,"記録・実績",cursor==5,.036f);

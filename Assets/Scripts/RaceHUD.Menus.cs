@@ -10,7 +10,8 @@ public partial class RaceHUD
     Page page, setup, returnPage;
     const string DifficultyKey = "race.difficulty";
     RaceDifficulty difficulty;
-    static readonly string[] Levels={"やさしい","ふつう","むずかしい","げきむず"};
+    static readonly string[] Levels={"やさしい","ふつう","むずかしい","とてもむずかしい"};
+    static readonly string[] LevelNames={"EASY","NORMAL","HARD","VERY HARD"};
     string LevelName => Levels[(int)difficulty];
     int cursor, course, set;
     bool details, confirmExit, exitSelected;
@@ -36,9 +37,10 @@ public partial class RaceHUD
         cursor=0;
         game.Sound.Click();
     }
-    static readonly Color Panel = new(.016f,.071f,.153f,.94f), Highlight = new(.027f,.435f,.612f,.99f);
-    static readonly string[] Modes = { "１コースで遊ぶ", "クラス６連戦", "自由に組み合わせる", "短いセットで遊ぶ" };
-    static readonly string[] Summaries = { "好きなコースを１つえらぶ", "同じクラスの６コースで合計点を競う", "好きなコースを２～５つ、順番にえらぶ", "決まった２戦か３戦にチャレンジ" };
+    static readonly Color Panel = new(.012f,.055f,.138f,.96f), Highlight = new(.006f,.176f,.325f,.99f);
+    static readonly Color Accent = new(.19f,.90f,1), StartGold = new(1,.79f,.085f);
+    static readonly string[] Modes = { "シングルレース", "クラス６連戦", "カスタムレース", "ショートカップ" };
+    static readonly string[] Summaries = { "好きな１コースで勝負", "同じクラスの６コースで合計点を競う", "２～５コースを選んで好きな順に飛ぶ", "決まった２戦か３戦に挑戦" };
     bool TallMenu => Screen.height>Screen.width && (page==Page.Options || page==Page.Guide);
     float Fit => TallMenu ? 1f : Mathf.Min(1, Screen.width / (Screen.height * 1.68f));
     static Rect Box(float x,float y,float w,float h) => new(Screen.width*x,Screen.height*y,Screen.width*w,Screen.height*h);
@@ -309,32 +311,61 @@ public partial class RaceHUD
     }
 
     void Text(Rect r,string value,float size,Color color,bool italic=false,TextAnchor align=TextAnchor.MiddleLeft)
-        => Label(r,value,size*Fit,align,color,italic);
+        => Label(r,value,size*Fit,align,color,italic,true);
+
+    // タイトルと同じ傾きのパネル。文字とタップ判定の座標は変えない。
+    void MenuBar(Rect r,Color fill,Color edge,bool selected)
+    {
+        float inset=Mathf.Min(r.height*.09f,r.width*.05f);
+        r.x+=inset;
+        r.width-=2*inset;
+        var before=GUI.matrix;
+        var slant=Matrix4x4.identity;
+        slant.m01=-2*inset/r.height;
+        slant.m03=-slant.m01*r.center.y;
+        GUI.matrix=before*slant;
+        Fill(r,fill);
+        Fill(new Rect(r.x,r.y,r.width,Mathf.Max(1,Unit*.0025f)),new Color(edge.r,edge.g,edge.b,selected?.8f:.3f));
+        Fill(new Rect(r.x,r.y,Unit*(selected?.011f:.005f),r.height),edge);
+        GUI.matrix=before;
+    }
+
     void Button(Rect r,string title,bool active=false,float size=.036f,bool enabled=true)
     {
         bool pressed=menuHeld && r.Contains(menuOrigin);
-        Fill(r,!enabled ? Tint : pressed ? Highlight : active ? new Color(.008f,.35f,.51f) : Panel);
-        if (active && enabled) Fill(new Rect(r.x,r.yMax-Unit*.009f,r.width,Unit*.009f),Frost);
+        bool selected=enabled && (pressed || active);
+        bool primary=selected && (r.width>.31f*Screen.width || page==Page.Options);
+        Color fill=primary?(pressed?new Color(1,.62f,.05f):StartGold):selected?Highlight:enabled?Tint:Panel;
+        if (r.height>=Unit*.074f && r.width>=Unit*.22f)
+            MenuBar(r,fill,primary?new Color(1,.96f,.68f):selected?Accent:new Color(.31f,.57f,.72f),selected);
+        else
+        {
+            Fill(r,fill);
+            if (selected) Fill(new Rect(r.x,r.yMax-Unit*.006f,r.width,Unit*.006f),primary?Color.white:Accent);
+        }
         r.x+=r.width*.045f;
         r.width*=.91f;
-        Label(r,title,size*Fit,TextAnchor.MiddleCenter,enabled?Color.white:new Color(.58f,.69f,.79f),true,true);
+        Label(r,title,size*Fit,TextAnchor.MiddleCenter,primary?new Color(.01f,.045f,.13f):enabled?Color.white:new Color(.58f,.69f,.79f),true,true,false);
     }
 
     void Header(string label)
     {
-        Text(Box(.524f,.044f,.301f,.095f),label,.049f,Color.white,true);
+        Fill(Box(.524f,.137f,.436f,.0025f),new Color(.28f,.67f,.86f,.52f));
+        Fill(Box(.524f,.134f,.076f,.006f),Accent);
+        Text(Box(.524f,.03f,.301f,.095f),label,.052f,Color.white,true);
         Button(BackRect,"もどる",false,.033f);
     }
 
     void Banner(Rect r,int number,string title,string summary,Color color,bool focus)
     {
-        Fill(r,menuHeld && r.Contains(menuOrigin) ? Highlight : focus ? new Color(.023f,.234f,.38f,.96f) : Tint);
-        Fill(new Rect(r.x,r.y,Unit*.009f,r.height),color);
-        var badge=new Rect(r.x+r.width*.05f,r.y+r.height*.13f,r.width*.12f,r.height*.39f);
-        Text(badge,number.ToString("00"),.034f,color,true);
-        Text(new Rect(r.x+r.width*.19f,r.y+r.height*.065f,r.width*.78f,r.height*.52f),
-            title,.046f,Color.white,true);
-        Text(new Rect(badge.x,r.y+r.height*.56f,r.width*.93f,r.height*.34f),summary,.0305f,Frost);
+        focus=menuHeld ? r.Contains(menuOrigin) : focus;
+        MenuBar(r,focus?Highlight:Tint,color,focus);
+        Rect Cell(float x,float y,float w,float h) => new Rect(r.x+x*r.width,r.y+y*r.height,w*r.width,h*r.height);
+        Label(Cell(.046f,.10f,.127f,.77f),number.ToString("00"),.058f*Fit,
+            TextAnchor.MiddleCenter,focus?Color.white:color,true,true,false);
+        Fill(Cell(.183f,.20f,.002f,.6f),new Color(.69f,.89f,1,.4f));
+        Text(Cell(.216f,.057f,.747f,.50f),title,.044f,Color.white,true);
+        Text(Cell(.216f,.542f,.758f,.37f),summary,.0295f,Frost);
     }
 
     readonly Texture2D[] previews=new Texture2D[Track.Courses.Length];
@@ -362,37 +393,36 @@ public partial class RaceHUD
     }
 
     static readonly Color[] LevelColors = {
-        new(.31f,1,.69f), new(.26f,.89f,1), new(1,.74f,.22f), new(1,.34f,.37f)
+        new(.31f,1,.69f), new(.26f,.89f,1), new(1,.74f,.22f), new(1,.46f,.45f)
     };
     static readonly string[] LevelTips = {
-        "はじめての人に。相手はゆっくり",
-        "いつもの速さでレースを楽しむ",
-        "相手がすばやく、よく当ててくる",
-        "相手は全力。追いつく手助けなし"
+        "相手は控えめ。操作の練習にも",
+        "速さと射撃のバランスが標準",
+        "相手の反応が速く、射撃も正確",
+        "速度補正なし。最強のライバルに挑戦"
     };
 
     void DrawDifficulty()
     {
-        Header("むずかしさ");
+        Header("難易度");
         int focus=cursor;
         for (int i=0;i<CpuSettings.Levels.Length;i++)
             if (menuHeld && DifficultyRect(i).Contains(menuOrigin)) focus=i;
-        Text(Box(.044f,.036f,.41f,.063f),"ライバルの強さ",.035f,Frost,true);
-        Label(Box(.038f,.082f,.425f,.134f),Levels[focus],.092f*Fit,
+        Text(Box(.044f,.036f,.41f,.063f),"ライバルの強さ　／　"+Levels[focus],.033f,Frost,true);
+        Label(Box(.042f,.082f,.416f,.134f),LevelNames[focus],.092f*Fit,
             TextAnchor.MiddleLeft,LevelColors[focus],true,true);
         Fill(Box(.04f,.776f,.413f,.156f),Navy);
         Fill(Box(.04f,.776f,.006f,.156f),LevelColors[focus]);
-        Caption(Box(.06f,.791f,.38f,.056f),"えらんだ強さで全コース遊べます",.033f,Color.white);
-        Caption(Box(.06f,.854f,.38f,.056f),"記録は強さごとに残ります",.031f,Frost);
+        Caption(Box(.06f,.791f,.38f,.056f),"どの難易度でも全コースで遊べます",.033f,Color.white);
+        Caption(Box(.06f,.854f,.38f,.056f),"自己ベストは難易度ごとに記録",.031f,Frost);
         for (int i=0;i<CpuSettings.Levels.Length;i++)
         {
             var rect=DifficultyRect(i);
             var color=LevelColors[i];
-            Fill(rect,focus==i ? new Color(.023f,.234f,.38f,.96f) : Tint);
-            Fill(new Rect(rect.x,rect.y,Unit*.009f,rect.height),color);
-            Text(Box(.546f,.18f+i*.20f,.071f,.079f),"0"+(i+1),.034f,color,true);
-            Text(Box(.606f,.18f+i*.20f,.319f,.079f),Levels[i],.048f,Color.white,true);
-            Caption(Box(.546f,.26f+i*.20f,.399f,.068f),LevelTips[i],.031f,Frost);
+            MenuBar(rect,focus==i?Highlight:Tint,color,focus==i);
+            Text(Box(.554f,.18f+i*.20f,.235f,.079f),LevelNames[i],.05f,focus==i?Color.white:color,true);
+            Text(Box(.784f,.18f+i*.20f,.144f,.079f),Levels[i],.036f,Color.white,true,TextAnchor.MiddleRight);
+            Caption(Box(.55f,.257f+i*.20f,.38f,.066f),LevelTips[i],.031f,Frost);
         }
     }
 
@@ -410,13 +440,13 @@ public partial class RaceHUD
         if (page==Page.Series) { DrawSeries(); return; }
         if (page==Page.Home)
         {
-            Text(Box(.044f,.03f,.405f,.066f),"むずかしさ　"+LevelName,.035f,Frost,true);
+            Text(Box(.044f,.03f,.405f,.066f),"難易度　"+LevelNames[(int)difficulty],.035f,Frost,true);
             Label(Box(.041f,.081f,.423f,.139f),GameTitle,.091f*Fit,TextAnchor.MiddleLeft,Color.white,true,true);
             DrawHomeExtras();
-            Header("どれで遊ぶ？");
+            Header("モード選択");
             for(int i=0;i<Modes.Length;i++)
                 Banner(ModeRect(i),i+1,Modes[i],Summaries[i],RouteColor[i],cursor==i);
-            Button(ExtraRect(0),"あそびかた");
+            Button(ExtraRect(0),"遊び方");
             Button(ExtraRect(1),"オプション");
             return;
         }
@@ -446,9 +476,9 @@ public partial class RaceHUD
         }
 
         bool single=CoursePicker, practice=page==Page.Practice;
-        Text(Box(.042f,.037f,.422f,.105f),practice?"練習":single?"１コースで遊ぶ":"短いセット",.078f,Color.white,true);
+        Text(Box(.042f,.037f,.422f,.105f),practice?"練習":single?Modes[0]:Modes[3],.078f,Color.white,true);
         Text(Box(.045f,.142f,.427f,.06f),practice?"１機で１周　／　記録・実績の対象外":LevelName+(single?"　　３周":"　　合計点で勝負"),.035f,Frost,true);
-        Header(single?"コースをえらぶ":"セットをえらぶ");
+        Header(single?"コース選択":"セット選択");
         if (single)
         {
             CourseList(true);
@@ -541,7 +571,9 @@ public partial class RaceHUD
         var ship = game.ship;
         var s = ship.spec;
         var gun = s.Weapon;
-        Header("機体をえらぶ");
+        bool beam=gun==WeaponSpec.Beam;
+        int power=PowerIndex(beam?gun.PowerPerSecond:gun.damage);
+        Header("機体選択");
         for(int i=0;i<ShipSpec.All.Length;i++)
         {
             var entry=ShipSpec.All[i];
@@ -560,7 +592,7 @@ public partial class RaceHUD
             setup==Page.Series ? RacePlan.Classes[flight]+" ６連戦" :
             setup==Page.Sets ? "セット"+(set==0?"Ａ":"Ｂ")+"　全"+RacePlan.Sets[set].Length+"戦" :
             "自由に組む　全"+order.Count+"戦";
-        Button(StartRect,"スタート　　"+title+(setup==Page.Practice?"　１周":"　／　"+LevelName),true,.039f);
+        Button(StartRect,"START　　"+title+(setup==Page.Practice?"　１周":"　／　"+LevelName),true,.039f);
 
         Fill(details ? Box(0,0,.487f,1) : Box(.031f,.009f,.425f,.211f),Panel);
         Fill(Box(.031f,.009f,.005f,details?.19f:.211f),s.color);
@@ -581,12 +613,12 @@ public partial class RaceHUD
             Row(0,"最高速",speed);
             Row(1,"ブースト最高速",Mathf.RoundToInt(ship.boostMaxSpeed*3.6f)+" km/h");
             Row(2,"ブースト・バリア",(ship.maxEnergy/ship.boostDrain).ToString("0.00")+"秒");
-            Row(3,"１回の最大威力",gun.Pellets>1
-                ? $"{PowerIndex(gun.damage/gun.Pellets)} × {gun.Pellets}発" : PowerIndex(gun.damage).ToString());
+            Row(3,beam?"１秒の威力":"１回の最大威力",gun.Pellets>1
+                ? $"{PowerIndex(gun.damage/gun.Pellets)} × {gun.Pellets}発" : power.ToString());
             Row(4,"的の破壊（最少）",TargetHits(gun));
-            Row(5,"連射速度",$"毎秒{1f/gun.interval:0.#}回");
-            Row(6,"射撃ゲージ消費",$"{gun.energy:0.#} / {MainCannon.MaxGunEnergy:0}");
-            Row(7,gun.Missile?"ロック範囲":"照準補助",$"±{gun.assistCone:0.#}度 ／ {gun.assistRange:0} m");
+            Row(5,beam?"連続照射": "連射速度",beam?$"約{MainCannon.MaxGunEnergy/gun.EnergyPerSecond:0.00}秒":$"毎秒{1f/gun.interval:0.#}回");
+            Row(6,"射撃ゲージ消費",beam?$"毎秒{gun.EnergyPerSecond:0.#} / {MainCannon.MaxGunEnergy:0}":$"{gun.energy:0.#} / {MainCannon.MaxGunEnergy:0}");
+            Row(7,gun.Missile?"ロック範囲":beam?"照射開始時の補助":"照準補助",$"±{gun.assistCone:0.#}度 ／ {gun.assistRange:0} m");
         }
         if (!details) Fill(Box(.031f,.696f,.269f,.093f),Navy);
         Text(Box(.045f,.695f,.246f,.09f),"基準　NOVA-A ＝ 100",.030f,Frost);
@@ -598,7 +630,7 @@ public partial class RaceHUD
         Stat(2,"旋回",s.handling);
         Stat(3,"耐久",s.armor);
         Stat(4,"エネルギー",s.capacity);
-        Stat(5,"最大威力",PowerIndex(gun.damage));
+        Stat(5,beam?"威力/秒":"最大威力",power);
     }
 
     void Row(int n,string key,string value)
@@ -628,7 +660,7 @@ public partial class RaceHUD
         "チューブの中は、左右に動かすと壁にそって回れるよ。\n天井にも加速リングがあるよ。",
         "「GO!」で押すとロケットスタート。金色の輪でも加速！\nバリアと同じエネルギーを使うよ。空になったら満タンまで待とう。",
         "後ろからねらわれたら押してバリア！　時速216kmをこえて\n左右に大きく曲がりながら押すとドリフト。内側の輪で指をはなそう。",
-        "右の照準ボタンを押し続けると連射できるよ。\nミサイルの機体はロック音がしてからうとう。",
+        "右の照準を長押しで連射。ミサイルはロック音が合図。\nWISP-B は長押しでビーム照射。機首で相手を追い続けよう。",
         "的をこわすと"+TargetField.Points+"点。相手を落とすと"+Racer.KnockoutPoints+"点。\n途中のチェックポイントとゴールでも順位に応じて点が入るよ。"
     };
 
@@ -636,7 +668,7 @@ public partial class RaceHUD
     {
         if (backdrop!=null) DrawTitleArt();
         Fill(Box(0,0,1,1),Panel);
-        Text(Box(.056f,TallMenu?.019f:.04f,.65f,.105f),"あそびかた",.061f,Color.white,true);
+        Text(Box(.056f,TallMenu?.019f:.04f,.65f,.105f),"遊び方",.061f,Color.white,true);
         Text(TallMenu ? Box(.056f,.1f,.76f,.056f) : Box(.389f,.04f,.421f,.105f),
             "３周して、合計点がいちばん高い人が勝ち",.031f,Lemon,true);
         Button(BackRect,"もどる");
@@ -699,13 +731,13 @@ public partial class RaceHUD
             Button(PauseItem(1),"やめてメニューへ",exitSelected);
             return;
         }
-        Text(head,"ひと休み",.075f,Color.white,true,TextAnchor.MiddleCenter);
-        Text(sub,game.Interrupted || game.Sound.Blocked ? "「つづける」で音もレースも再開" :
+        Text(head,"PAUSE",.077f,Color.white,true,TextAnchor.MiddleCenter);
+        Text(sub,game.Interrupted || game.Sound.Blocked ? "「レースに戻る」で音も再開" :
             game.Plan.Name+"　　"+game.track.Route.name+(game.Practice?"　１周":"　　"+Levels[(int)game.Plan.difficulty]),.038f,Frost,true,TextAnchor.MiddleCenter);
-        Button(PauseItem(0),"つづける",true);
+        Button(PauseItem(0),"レースに戻る",true);
         Button(PauseItem(1),"オプション");
         Button(PauseItem(2),"このレースをやり直す");
-        Button(PauseItem(3),"メニューにもどる");
+        Button(PauseItem(3),"メニューに戻る");
     }
 
     static readonly float[] CupColumns={0f,.078f,.256f,.422f,.526f,.66f,.79f,.887f,1f};

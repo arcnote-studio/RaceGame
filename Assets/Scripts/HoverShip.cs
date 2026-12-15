@@ -120,10 +120,13 @@ public partial class HoverShip : MonoBehaviour
     }
 
     public int Blocks { get; private set; }
-    public bool BlockRear(Vector3 approach)
+    int lastBeamBlockFrame=-2;
+    public bool BlockRear(Vector3 approach,bool continuous=false)
     {
         if (!RearGuard || Vector3.Dot(approach,MoveDir)<=0) return false;
-        Blocks++;
+        // ビームを防ぎ続けている間は演出を更新し、実績には最初の1回だけ加算。
+        if (!continuous || Time.frameCount-lastBeamBlockFrame>1) Blocks++;
+        if (continuous) lastBeamBlockFrame=Time.frameCount;
         blockedAt=Time.time;
         return true;
     }
@@ -200,14 +203,19 @@ public partial class HoverShip : MonoBehaviour
     }
 
     // バリアで吸収した場合は、失速・振動・命中の通知を発生させない。
-    public bool TakeHit(float damage)
+    public bool TakeHit(float damage,bool continuous=false,bool feedback=true)
     {
         if (RocketActive || Recovering || damage <= 0 || Progress >= FinishDistance) return false;
         Speed = Mathf.Max(0f, Speed - HitSlow * damage / Armor);
-        HitsTaken++;
-        HitFlash = 1f;
-        Impact = Mathf.Max(Impact, 0.25f);
-        Hull = Mathf.Max(0,Hull - Mathf.RoundToInt(damage*DamagePerPoint));
+        if (feedback)
+        {
+            HitsTaken++;
+            HitFlash = 1f;
+            Impact = Mathf.Max(Impact, 0.25f);
+        }
+        // 連続照射だけは小数を残す。フレームごとの丸めで威力が変わらないようにする。
+        float loss=damage*DamagePerPoint;
+        Hull = Mathf.Max(0,Hull - (continuous?loss:Mathf.RoundToInt(loss)));
         if (Hull <= 0) BeginRecovery();
         return true;
     }

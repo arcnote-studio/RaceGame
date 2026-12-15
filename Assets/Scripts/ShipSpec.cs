@@ -14,7 +14,10 @@ public sealed class WeaponSpec
     public readonly float interval, damage, energy, bulletSpeed, assistCone, assistRange, bulletSize;
     public bool Missile => this==Long || this==Wide;
     public int Pellets => this==Spread ? 5 : 1;
-    public const float BeamDuration=.30f, Delay=.12f;
+    public const float Delay=.12f;
+    // 旧ビーム1周期分の威力と消費を、照射した時間に比例させる。
+    public float PowerPerSecond => damage / interval;
+    public float EnergyPerSecond => energy / interval;
 
     WeaponSpec(string name, string label, string sound, float seconds, float power, float cost,
                float speed, float cone, float range, float size)
@@ -38,7 +41,7 @@ public sealed class WeaponSpec
     public static readonly WeaponSpec Wide = new("SWARM", "広角ミサイル", "HEAVY", .72f,2f,11f,0,22,460,1f);
     public static readonly WeaponSpec Spread = new("SPREAD", "拡散弾", "WIDE", .34f,3.25f,10f,510,13,450,.92f);
     public static readonly WeaponSpec Heavy = new("CANNON", "爆発弾", "FLUX", .67f,4.2f,14f,695,8,630,2.4f);
-    public static readonly WeaponSpec Beam = new("BEAM", "ビーム", "ECHO", .43f,2.5f,9f,0,9,480,1f);
+    public static readonly WeaponSpec Beam = new("BEAM", "ビーム", "ECHO", .43f,2.5f,9f,0,3,480,1f);
     public static readonly WeaponSpec Rail = new("RAIL", "レール砲", "FOCUS", .52f,3.6f,12f,0,1.5f,865,1f);
     public static readonly WeaponSpec Surge = new("SURGE", "高威力弾", "SURGE", .32f,3f,12f,410,7,525,2f);
 }
@@ -74,18 +77,18 @@ public sealed class ShipSpec
         new(HullType.NovaA, "NOVA-A", "万能型", "速さ・加速・旋回　標準",
             100, 100, 100, 100, 100, WeaponSpec.Rapid, new Color(.97f, .13f, .09f)),
         new(HullType.NovaB, "NOVA-B", "加速型", "加速1位　／　ブースト短め",
-            99, 116, 96, 106, 91, WeaponSpec.Wide, new Color(.2f, .45f, 1f)),
+            100, 116, 96, 106, 91, WeaponSpec.Wide, new Color(.2f, .45f, 1f)),
         new(HullType.BoltA, "BOLT-A", "直線型", "最高速同率1位　／　ブースト最短",
             104, 94, 92, 90, 84, WeaponSpec.Long, new Color(1f, .85f, .15f)),
         new(HullType.BoltB, "BOLT-B", "高速型", "最高速同率1位　／　耐久低め",
             104, 99, 93, 88, 98, WeaponSpec.Rail, new Color(1f, .5f, .1f)),
-        new(HullType.WispA, "WISP-A", "旋回型", "旋回1位　／　最高速8位",
-            96, 106, 118, 92, 96, WeaponSpec.Spread, new Color(.3f, 1f, .45f)),
+        new(HullType.WispA, "WISP-A", "旋回型", "旋回1位　／　最高速低め",
+            98, 106, 118, 92, 96, WeaponSpec.Spread, new Color(.3f, 1f, .45f)),
         new(HullType.WispB, "WISP-B", "持続型", "ブースト最長　／　耐久8位",
-            97, 96, 108, 87, 130, WeaponSpec.Beam, new Color(.65f, 1f, .2f)),
+            98, 96, 108, 87, 130, WeaponSpec.Beam, new Color(.65f, 1f, .2f)),
         new(HullType.TitanA, "TITAN-A", "重装型", "耐久1位　／　旋回8位",
             98, 92, 90, 125, 112, WeaponSpec.Heavy, new Color(.11f, .82f, 1f)),
         new(HullType.TitanB, "TITAN-B", "重装型", "耐久2位　／　加速8位",
-            99, 89, 94, 114, 103, WeaponSpec.Surge, new Color(.85f, .3f, 1f)),
+            100, 89, 94, 114, 103, WeaponSpec.Surge, new Color(.85f, .3f, 1f)),
     };
 }

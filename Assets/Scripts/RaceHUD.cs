@@ -286,10 +286,10 @@ public partial class RaceHUD : MonoBehaviour
         new Rect(47,435,378,378),new Rect(513,514,226,226),new Rect(824,431,382,382),
         new Rect(697,81,486,486),new Rect(472,867,308,308)
     };
-    static readonly Color Frost = new Color(.68f,.964f,1f);
-    static readonly Color Lemon = new Color(1,.91f,.32f);
-    static readonly Color Navy = new Color(.012f,.056f,.139f,.82f);
-    static readonly Color Tint = new Color(.015f,.104f,.206f,.8f);
+    static readonly Color Frost = new Color(.68f,.93f,1f);
+    static readonly Color Lemon = new Color(1,.86f,.24f);
+    static readonly Color Navy = new Color(.009f,.039f,.106f,.89f);
+    static readonly Color Tint = new Color(.020f,.072f,.158f,.94f);
 
     void Icon(int index,Vector2 at,float width,float alpha=1,float angle=0,bool outline=false)
     {
@@ -330,15 +330,18 @@ public partial class RaceHUD : MonoBehaviour
         if(style==null) style=new GUIStyle(GUI.skin.label) { padding=new RectOffset(),wordWrap=false,clipping=TextClipping.Overflow };
         if(string.IsNullOrEmpty(message)) return;
         bool local=Japanese(message);
+        bool menu=game.phase==GameBootstrap.Phase.Select || game.phase==GameBootstrap.Phase.Results || game.Paused;
+        if(menu) outline=false;
 #if UNITY_WEBGL && !UNITY_EDITOR
-        if(local && DrawJapanese(r,message,size,align,color,outline)) return;
+        int emphasis=!italic?0:menu && size>=.042f?2:1;
+        if(local && DrawJapanese(r,message,size,align,color,outline,emphasis)) return;
 #else
         style.font=local?LocalFont:null;
-        if(local) { italic=false; fitWidth=true; }
+        if(local) { italic=italic && menu && size>=.042f; fitWidth=true; }
 #endif
         style.fontSize=Mathf.Max(8,Mathf.RoundToInt(Unit*size));
         style.alignment=align;
-        style.fontStyle=italic ? FontStyle.BoldAndItalic : FontStyle.Bold;
+        style.fontStyle=italic ? FontStyle.BoldAndItalic : local && menu ? FontStyle.Normal : FontStyle.Bold;
         if(fitWidth)
         {
             float width=style.CalcSize(new GUIContent(message)).x;
@@ -376,7 +379,7 @@ public partial class RaceHUD : MonoBehaviour
         else if(game.phase==GameBootstrap.Phase.Select) DrawSelect();
         else if(game.phase==GameBootstrap.Phase.Finish) DrawFinish();
         else if(game.phase==GameBootstrap.Phase.Results) DrawResults();
-        else { DrawRace(); Button(PauseRect,"休む",false,.031f); }
+        else { DrawRace(); Button(PauseRect,"一時停止",false,.029f); }
         if(Screen.height>Screen.width && page!=Page.Title && page!=Page.Options && page!=Page.Guide)
         {
             var r=new Rect(0,Screen.height*.42f,Screen.width,Screen.height*.12f);
@@ -425,7 +428,7 @@ public partial class RaceHUD : MonoBehaviour
         if (rocket)
         {
             float t=ship.RocketFraction;
-            Label(new Rect(0,h*.112f,w,.047f*u),ship.Restarts>0?"RELAUNCH":"ROCKET START",.042f,center,Lemon,true);
+            Label(new Rect(0,h*.112f,w,.047f*u),ship.Restarts>0?"再スタート":"ROCKET START",.042f,center,Lemon,true);
             var bar=new Rect(mid-u*.17f,.162f*h,.34f*u,.009f*u);
             Fill(bar,Navy);
             bar.width*=t;
@@ -567,7 +570,7 @@ public partial class RaceHUD : MonoBehaviour
         if(Time.time<ship.ObstacleUntil)
         {
             Fill(plate,Navy);
-            Label(plate,"IMPACT    -"+ship.ObstacleDamage+" HULL",.034f,center,new Color(1,.52f,.33f),true);
+            Label(plate,"HP  -"+ship.ObstacleDamage,.034f,center,new Color(1,.52f,.33f),true);
             return;
         }
         var h=track.Approach(ship.Progress,525,out float distance);
@@ -589,7 +592,7 @@ public partial class RaceHUD : MonoBehaviour
                 if(miss>rock.radius+22 || Vector3.Dot(ship.MoveDir,ray)<0) return;
             }
             Fill(plate,Navy);
-            Label(plate,hit?"IMPACT    -"+HoverShip.MeteorDamage+" HULL":"METEOR    "+Mathf.CeilToInt(gap)+" m",
+            Label(plate,hit?"HP  -"+HoverShip.MeteorDamage:"METEOR    "+Mathf.CeilToInt(gap)+" m",
                 .034f,center,new Color(1,.51f,.36f),true);
             return;
         }
@@ -627,17 +630,17 @@ public partial class RaceHUD : MonoBehaviour
         Rect panel=new Rect(.054f*u,.144f*u,.431f*u,.055f*u);
         Fill(panel,Navy);
         Label(new Rect(panel.x+.011f*u,panel.y,.21f*u,panel.height),
-            "HULL  "+ship.Hull.ToString("0")+"/"+ship.MaxHull.ToString("0"),.0265f,TextAnchor.MiddleLeft,color);
+            "HP  "+Mathf.CeilToInt(ship.Hull)+"/"+ship.MaxHull.ToString("0"),.028f,TextAnchor.MiddleLeft,color);
         Rect line=new Rect(.307f*u,panel.y+.017f*u,.162f*u,.020f*u);
         Fill(line,new Color(.43f,.58f,.76f,.55f));
         line.width*=fraction;
         Fill(line,color);
         if (ship.RepairFlash>0)
-            Label(new Rect(0,.314f*u,Screen.width,.069f*u),"REPAIR  +"+ship.Restored.ToString("0"),.044f,TextAnchor.MiddleCenter,RepairMint,true);
+            Label(new Rect(0,.314f*u,Screen.width,.069f*u),"HP  +"+Mathf.CeilToInt(ship.Restored),.044f,TextAnchor.MiddleCenter,RepairMint,true);
         if (cam==null || ship.Recovering) return;
         if (ship.GateActive)
-            Label(new Rect(0,.314f*u,Screen.width,.069f*u),ship.GateStreak>1 ? ship.GateStreak+" GATES IN A ROW":"GATE BOOST",.044f,TextAnchor.MiddleCenter,Lemon,true);
-        if (fraction<1) DrawGateMarker(ship,cam,game.track.Repairs,"REPAIR",RepairMint);
+            Label(new Rect(0,.314f*u,Screen.width,.069f*u),ship.GateStreak>1 ? "BOOST  ×"+ship.GateStreak:"BOOST!",.044f,TextAnchor.MiddleCenter,Lemon,true);
+        if (fraction<1) DrawGateMarker(ship,cam,game.track.Repairs,"HP+",RepairMint);
         DrawGateMarker(ship,cam,game.track.BoostGates,"BOOST",Lemon);
     }
 
@@ -652,10 +655,11 @@ public partial class RaceHUD : MonoBehaviour
             if(ship.OnWall && game.track.InTube(gate.s))
             {
                 float turn=Mathf.DeltaAngle(ship.ControlRoll*Mathf.Rad2Deg,gate.RollDegrees);
-                string cue=Mathf.Abs(turn)<23 ? "BOOST" : turn>0 ? "ROLL RIGHT" : "ROLL LEFT";
+                string cue=Mathf.Abs(turn)<23 ? "BOOST" : turn>0 ? "右に回転" : "左に回転";
                 var strip=new Rect((Screen.width-.39f*u)*.5f,.218f*u,.39f*u,.05f*u);
                 Fill(strip,Navy);
-                Label(strip,cue+"  "+Mathf.CeilToInt(ahead)+" m",.027f,TextAnchor.MiddleCenter,color,true);
+                Label(new Rect(strip.x,strip.y,.22f*u,strip.height),cue,.027f,TextAnchor.MiddleCenter,color,true);
+                Label(new Rect(strip.x+.22f*u,strip.y,.15f*u,strip.height),Mathf.CeilToInt(ahead)+" m",.027f,TextAnchor.MiddleRight,color,true);
                 return;
             }
             if (ahead>430) continue;
@@ -869,7 +873,7 @@ public partial class RaceHUD : MonoBehaviour
                 if(sp.z>0) Icon(7,aim,u*(.069f+.021f*gun.ShotFlash),1);
                 arrow=DrawRoute(cam,ship,aim,w,h);
             }
-            if(gun.HasLock && (game.Signal<0 || (game.Signal==0 && gun.weapon.Missile)))
+            if(gun.HasLock && !gun.BeamActive && (game.Signal<0 || (game.Signal==0 && gun.weapon.Missile)))
             {
                 var tp=cam.WorldToScreenPoint(gun.LockPos);
                 if(tp.z>0)
@@ -924,10 +928,12 @@ public partial class RaceHUD : MonoBehaviour
         var scoreBox=new Rect(l,.08f*u,line.width,line.height);
         Fill(line,Navy);
         Fill(scoreBox,Navy);
-        Label(line,game.Practice?"練習　1周":$"走行　{me.position}位",.038f*hudFit,middle,Frost,true,true);
+        Fill(new Rect(line.x,line.y,.006f*u,line.height),Frost);
+        Fill(new Rect(scoreBox.x,scoreBox.y,.006f*u,scoreBox.height),Lemon);
+        Label(line,game.Practice?"練習　1周":$"走行　{me.position}位",.036f*hudFit,middle,Frost,true,true,false);
         string standing=game.Practice?"的　"+me.targetsDestroyed+"個":
             game.Signal>0?"得点　―":$"得点　{game.ScorePlace}位";
-        Label(scoreBox,standing,.038f*hudFit,middle,Lemon,true,true);
+        Label(scoreBox,standing,.036f*hudFit,middle,Lemon,true,true,false);
         float leftX=line.xMax+.016f*unit;
         float available=Mathf.Max(.23f*unit,w*.5f-.105f*u-leftX);
         string lap=game.Practice?"TIME":$"LAP {Mathf.Clamp(game.lap,1,game.LapCount)}/{game.LapCount}";
@@ -954,7 +960,7 @@ public partial class RaceHUD : MonoBehaviour
         if(!me.finished) Label(new Rect(r-.58f*u,.105f*u,.58f*u,.053f*u),next+"   "+distance+" m",.034f*speedFit,right,Color.white,true);
         if(ship.slip>.6f) Label(new Rect(r-.55f*u,.158f*u,.55f*u,.046f*u),"SLIPSTREAM",.032f*speedFit,right,Frost,true);
         if(ship.ApexQueued || ship.Drifting || Time.time<ship.DriftExitUntil)
-            Label(new Rect(w*.33f,h*.642f,w*.34f,u*.058f),ship.ApexQueued?"ブレーキをはなそう":ship.Drifting?"DRIFT":"CLEAN EXIT",
+            Label(new Rect(w*.33f,h*.642f,w*.34f,u*.058f),ship.ApexQueued?"ブレーキを離す":ship.Drifting?"DRIFT":"ドリフト加速",
                 .041f,middle,Lemon,true,true);
         if(debugInfo)
             Label(new Rect(w*.15f,h*.25f,w*.7f,u*.06f),string.Format("FPS {0:0}  {1:0}m  X {2:0}  Y {3:0}  ROLL {4:0}  WALL {5}",fps,ship.Progress,ship.X,ship.Y,ship.ControlRoll*Mathf.Rad2Deg,ship.OnWall),.033f,middle,Color.white,true);
@@ -967,12 +973,12 @@ public partial class RaceHUD : MonoBehaviour
 
         Color hot=new Color(1,.40f,.21f);
         bool touch=usedTouch || Input.touchSupported || stickId>=0;
-        bool notice=ship.RearGuard || ship.Incoming || ship.ReleaseBrake;
+        bool notice=ship.ReleaseBrake || (ship.RearGuard ? ship.Deflected : ship.Incoming);
         if (notice)
         {
             bool guard=ship.RearGuard;
-            string cue=ship.ReleaseBrake ? "ブレーキをはなそう" : guard ? (ship.Deflected?"BLOCKED":"REAR SHIELD") :
-                ship.BoostOverheated ? "REAR  /  NO SHIELD" : (touch?"後ろに注意！ ブレーキ":"後ろに注意！ Shift");
+            string cue=ship.ReleaseBrake ? "ブレーキを離す" : guard ? "ブロック成功" :
+                ship.BoostOverheated ? "後方注意！ 冷却中" : (touch?"後方注意！ ブレーキ":"後方注意！ Shift");
             float center=touch?Mathf.Min(w*.5f,BrakeCenter.x-.31f*u):w*.5f-(gun.Overheated?.16f*u:0);
             var box=new Rect(center-.204f*u,h-.151f*u,.408f*u,.056f*u);
             Color ink=guard ? Frost : new Color(1,.83f,.39f);
@@ -988,15 +994,15 @@ public partial class RaceHUD : MonoBehaviour
             Icon(4,new Vector2(thumb.x,h-thumb.y),u*.106f,.85f);
             Pad(0,FireCenter,FireR,ShipInput.Fire || gun.ShotFlash>.35f,!gun.Overheated);
             Pad(1,BoostCenter,BoostR,ship.Boosting || ShipInput.Boost,ship.BoostReady);
-            string boostLabel = ship.RocketActive ? "SHIELD" : ship.BoostOverheated ? "OVERHEAT" : ship.RearGuard ? "BOOST" :
-                !ship.BoostReady ? "CHARGE  " + ChargeTime(ship) : "BOOST";
+            string boostLabel = ship.RocketActive || ship.RearGuard || ship.BoostReady ? "BOOST" :
+                ship.BoostOverheated ? "冷却中" : "CHARGE  " + ChargeTime(ship);
             Label(BoostLabelRect,boostLabel,.03f,middle,ship.BoostOverheated ? hot :
                 !ship.BoostReady || ship.Boosting ? Lemon : Color.white,true);
             Pad(2,BrakeCenter,BrakeR,ShipInput.Brake,true);
-            Label(BrakeLabelRect,ship.RearGuard?"GUARD":"BRAKE",.029f,middle,ship.RearGuard ? Frost : ship.Incoming ? Lemon : Color.white,true);
+            Label(BrakeLabelRect,"BRAKE",.029f,middle,ship.RearGuard ? Frost : ship.Incoming ? Lemon : Color.white,true);
         }
         else if(!notice && ship.BoostOverheated)
-            Label(new Rect(w*.5f-u*.36f,h-u*.15f,u*.376f,u*.056f),"ENERGY HOT",.032f,middle,hot,true);
+            Label(new Rect(w*.5f-u*.36f,h-u*.15f,u*.376f,u*.056f),"ブースト冷却中",.032f,middle,hot,true);
         else if(!notice && game.countdown>-6f)
             Label(new Rect(0,h*.815f,w,u*.066f),"WASD  FLY       J  FIRE       SPACE  BOOST       SHIFT  BRAKE",.034f,middle,Color.white,true);
 
@@ -1007,7 +1013,10 @@ public partial class RaceHUD : MonoBehaviour
             var status=new Rect(x-u*.113f,h-u*(touch?.092f:.15f),u*.226f,u*.053f);
             Fill(status,new Color(.195f,.031f,.025f,.95f));
             float seconds=Mathf.Ceil(gun.RecoverySeconds*10)*.1f;
-            Label(status,"COOL  "+seconds.ToString("0.0")+"s",.031f,middle,new Color(1,.88f,.62f));
+            Color amber=new(1,.88f,.62f);
+            Label(new Rect(status.x,status.y,status.width*.54f,status.height),"冷却中",.03f,middle,amber,true);
+            Label(new Rect(status.x+status.width*.52f,status.y,status.width*.45f,status.height),
+                seconds.ToString("0.0")+"s",.032f,middle,amber);
         }
         // 横幅の狭いタブレットでも BRAKE の文字とゲージが重ならない位置に寄せる。
         float gaugeCenter = touch ? Mathf.Min(w*.5f, BrakeLabelRect.xMin-u*.325f) : w*.5f;

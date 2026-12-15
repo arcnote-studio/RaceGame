@@ -2,38 +2,63 @@ using UnityEngine;
 
 public partial class MainCannon
 {
-    // ビームは発光開始時の向きを機体基準で記録する。照射中にロックが変わっても吸い付かない。
     public const float RailFlash=.16f;
     float lightLeft;
-    Vector3 lightAxis,lightEnd;
-    int pulses;
+    Vector3 lightEnd;
+    public bool BeamActive { get; private set; }
+    Vector3 beamAxis;
+    float beamTime, nextBeamHit;
 
-    void StartLight(Vector3 muzzle,Vector3 direction)
+    void UpdateBeam(float dt)
     {
-        bool beam=weapon==WeaponSpec.Beam;
-        lightLeft=beam?WeaponSpec.BeamDuration:RailFlash;
-        lightAxis=ship.transform.InverseTransformDirection(direction);
-        lightEnd=muzzle+direction*assistRange;
-        pulses=0;
-        var hit=FirstTouch(muzzle,lightEnd,0,!beam);
-        if (!beam || !hit.Found) return;
-        lightEnd=hit.Point;
-        Apply(hit,weapon.damage*.6f,direction);
-    }
+        bool tap=ship.usePlayerInput && ShipInput.FirePressed;
+        if (tap && Overheated) DryFires++;
+        if (!ship.controlEnabled || Overheated || !(tap || ship.input.fire))
+        {
+            BeamActive=false;
+            return;
+        }
 
-    void AdvanceLight(float dt)
-    {
-        if (lightLeft<=0) return;
-        lightLeft=Mathf.Max(0,lightLeft-dt);
-        if (weapon!=WeaponSpec.Beam) return;
-        Vector3 start=Muzzle;
-        lightEnd=start+ship.transform.TransformDirection(lightAxis)*assistRange;
+        // 押し始めだけ照準補助。以後は機首で追い続ける。相手の動きでは向きを変えない。
+        var aim=Quaternion.LookRotation(ship.MoveDir,ship.ShipUp);
+        if (!BeamActive)
+        {
+            BeamActive=true;
+            beamTime=0;
+            ShotsFired++;
+            ShotFlash=1;
+            Vector3 forward=ship.MoveDir;
+            if (HasLock)
+                forward=Vector3.RotateTowards(forward,(LockPos-Muzzle).normalized,
+                    weapon.assistCone*Mathf.Deg2Rad,0);
+            if (aimError>0)
+                forward=Quaternion.AngleAxis(Random.Range(-aimError,aimError),ship.ShipUp)*
+                        Quaternion.AngleAxis(Random.Range(-aimError,aimError),ship.transform.right)*forward;
+            beamAxis=Quaternion.Inverse(aim)*forward;
+        }
+        var start=Muzzle;
+        var direction=aim*Vector3.Lerp(beamAxis,Vector3.forward,Mathf.SmoothStep(0,1,beamTime/.18f)).normalized;
+        lightEnd=start+direction*assistRange;
         var hit=FirstTouch(start,lightEnd,0);
-        if (hit.Found) lightEnd=hit.Point;
-        // 残り4割は3回。フレーム数で威力が変動しないよう、経過時間を使う。
-        int due=Mathf.Min(3, Mathf.FloorToInt(3*(1-lightLeft/WeaponSpec.BeamDuration)+.0001f));
-        if (due>pulses && hit.Found) Apply(hit,weapon.damage*.4f*(due-pulses)/3,lightEnd-start);
-        pulses=due;
+        float seconds=Mathf.Min(dt,GunEnergy/weapon.EnergyPerSecond);
+        if (hit.Found)
+        {
+            lightEnd=hit.Point;
+            // 判定と消費は毎フレーム。命中音と火花だけを間引き、撃破は必ず知らせる。
+            bool feedback=Time.time>=nextBeamHit;
+            if (Apply(hit,weapon.PowerPerSecond*seconds,direction,feedback) && feedback)
+                nextBeamHit=Time.time+.10f;
+        }
+        beamTime+=seconds;
+        gunWait=gunRegenDelay;
+        GunEnergy=Mathf.Max(0,GunEnergy-dt*weapon.EnergyPerSecond);
+        if (GunEnergy<=.0001f)
+        {
+            GunEnergy=0;
+            BeamActive=false;
+            Overheated=true;
+            OverheatCount++;
+        }
     }
 
     // 1ボタンで出す編隊。各光点の軌道は演出で、接触と消費は編隊あたり1回だけ。
@@ -168,11 +193,8 @@ public partial class MainCannon
                 if (bLife[i]>0) fx.Pulse(bPos[i],bVel[i],weapon==WeaponSpec.Heavy,owner.isPlayer);
         }
         if (delay>0) fx.Charge(Muzzle,1-delay/WeaponSpec.Delay);
-        if (lightLeft>0)
-        {
-            bool beam=weapon==WeaponSpec.Beam;
-            fx.Light(Muzzle,lightEnd,beam,beam?1:lightLeft/RailFlash,owner.isPlayer);
-        }
+        if (BeamActive || lightLeft>0)
+            fx.Light(Muzzle,lightEnd,BeamActive,BeamActive?1:lightLeft/RailFlash,owner.isPlayer);
         foreach (var w in waves)
         {
             if (!w.active) continue;

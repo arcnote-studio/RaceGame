@@ -163,13 +163,13 @@ public class TargetField : MonoBehaviour
     }
 
     // 得点は破壊した機体だけに入る。ブーストには影響させない。
-    public void Damage(AirTarget t, float damage, Racer owner)
+    public void Damage(AirTarget t, float damage, Racer owner, bool feedback=true)
     {
         if (!t.alive || !Eligible(owner)) return;
         t.hp -= damage;
         bool destroyed = t.hp <= 0.00001f; // 端数の誤差だけを許容し、威力179では壊さない。
         t.flash = 1f;
-        if (owner.isPlayer)
+        if (owner.isPlayer && (feedback || destroyed))
         {
             PlayerHits++;
             owner.gun?.Confirm(new HitCue(t.Position, t.Velocity, null, destroyed));
@@ -278,8 +278,6 @@ public partial class MainCannon : MonoBehaviour
     float delay;
     int bulletIndex;
 
-    public float shotEnergy => weapon.energy;
-
     Racer owner;
     HoverShip ship;
     TargetField field;
@@ -350,6 +348,7 @@ public partial class MainCannon : MonoBehaviour
         lockedRacer=pinged=null;
         lockedBeacon=null;
         delay=lightLeft=0;
+        BeamActive=false;
         foreach (var wave in waves) wave.active=false;
         for (int i=0;i<Pool;i++)
         {
@@ -379,7 +378,12 @@ public partial class MainCannon : MonoBehaviour
         }
         if (ship.controlEnabled) FindLock();
         else bufferedShot=false;
-        AdvanceLight(dt);
+        if (weapon==WeaponSpec.Beam)
+        {
+            UpdateBeam(dt);
+            return;
+        }
+        lightLeft=Mathf.Max(0,lightLeft-dt);
         AdvanceWaves(dt);
         if (delay>0)
         {
@@ -476,7 +480,7 @@ public partial class MainCannon : MonoBehaviour
             LaunchWave(muzzle);
             return;
         }
-        bool instant=weapon==WeaponSpec.Beam || weapon==WeaponSpec.Rail;
+        bool instant=weapon==WeaponSpec.Rail;
         var dir=ship.MoveDir;
         if (HasLock)
         {
@@ -488,7 +492,9 @@ public partial class MainCannon : MonoBehaviour
             dir=Quaternion.AngleAxis(Random.Range(-aimError,aimError),t.up)*Quaternion.AngleAxis(Random.Range(-aimError,aimError),t.right)*dir;
         if (instant)
         {
-            StartLight(muzzle,dir);
+            lightLeft=RailFlash;
+            lightEnd=muzzle+dir*assistRange;
+            FirstTouch(muzzle,lightEnd,0,true);
             return;
         }
         for (int j=0;j<weapon.Pellets;j++)
@@ -564,17 +570,19 @@ public partial class MainCannon : MonoBehaviour
         return nearest;
     }
 
-    bool Apply(Contact hit,float power,Vector3 approach)
+    bool Apply(Contact hit,float power,Vector3 approach,bool feedback=true)
     {
         if (hit.target!=null)
         {
             if (!hit.target.alive || !field.Eligible(owner)) return false;
-            field.Damage(hit.target,power,owner);
+            field.Damage(hit.target,power,owner,feedback);
             return true;
         }
         if (hit.pilot==null || hit.pilot==owner || hit.pilot.finished || owner.finished) return false;
         var other=hit.pilot.ship;
-        if (other.BlockRear(approach) || !other.TakeHit(power)) return false;
+        bool continuous=weapon==WeaponSpec.Beam;
+        if (other.BlockRear(approach,continuous) || !other.TakeHit(power,continuous,feedback)) return false;
+        if (!feedback && !other.Recovering) return true;
         ShipHits++;
         if (owner.isPlayer)
             Confirm(new HitCue(other.transform.position,other.Velocity,other.spec.name,other.Recovering));
