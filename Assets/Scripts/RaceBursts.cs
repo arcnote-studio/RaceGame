@@ -9,6 +9,9 @@ public sealed class RaceBursts : MonoBehaviour
     Transform view;
     Mesh frame;
     MeshRenderer display;
+    MeshRenderer curtain;
+    Material curtainLight;
+    static readonly int Approach = Shader.PropertyToID("_Approach");
     readonly List<Vector3> points=new(1536);
     readonly List<Vector2> coords=new(1536);
     readonly List<Color32> colors=new(1536);
@@ -29,7 +32,55 @@ public sealed class RaceBursts : MonoBehaviour
         var material=RaceArt.Own(new Material(Resources.Load<Shader>("Spark")));
         display=AeroMesh.Put(transform,frame,material);
         display.enabled=false;
+        BuildFinishCurtain(owner.track);
         game.cannon.Confirmed+=OnStrike;
+    }
+
+    // チェッカーのある周回面にだけ置く。断面は飛行範囲と同じ形で、衝突判定は持たない。
+    void BuildFinishCurtain(Track track)
+    {
+        track.Frame(0,out var center,out var forward,out _,out var up);
+        var half=track.Bounds2D(0);
+        float power=track.BoundsPower(0);
+        var quad=new MeshBuilder();
+        quad.AddQuad(new Vector3(-half.x,-half.y,0),new Vector3(-half.x,half.y,0),
+                     new Vector3(half.x,half.y,0),new Vector3(half.x,-half.y,0),Vector3.back);
+        curtainLight=RaceArt.Own(new Material(Resources.Load<Shader>("FinishCurtain")));
+        curtainLight.SetVector("_Opening",new Vector4(half.x,half.y,power,1f/power));
+        curtain=AeroMesh.Put(track.transform,RaceArt.Own(quad.ToMesh("Lap curtain")),curtainLight);
+        curtain.transform.SetPositionAndRotation(center,Quaternion.LookRotation(forward,up));
+        curtain.enabled=false;
+    }
+
+    void LapPassage()
+    {
+        bool finish=game.phase==GameBootstrap.Phase.Finish;
+        bool racing=game.phase==GameBootstrap.Phase.Race;
+        // 次に計時する面までの距離を使い、スタート直後の同じ場所では表示しない。
+        float remaining=game.lap*game.track.Length-game.ship.Progress;
+        bool visible=racing && remaining>0 && remaining<900;
+        if (curtain.enabled!=visible) curtain.enabled=visible;
+        if (visible)
+        {
+            float fade=Mathf.SmoothStep(0,1,(900-remaining)/270)*Mathf.SmoothStep(0,1,remaining/24);
+            curtainLight.SetVector(Approach,new Vector4(fade,game.lap==game.LapCount?1:0,
+                Mathf.SmoothStep(0,1,remaining/150),0));
+        }
+
+        // 通過後は幕がカメラの背後になるので、同じ色の光を既存の火花と一緒に描く。
+        if (!finish && (!racing || game.lap<2)) return;
+        float t=(finish?game.FinishElapsed:game.CurrentLapTime)/.42f;
+        if (t>=1) return;
+        Color tint=finish?Gold:Ice;
+        for(int i=0;i<42;i++)
+        {
+            float angle=i*2.39996f;
+            Vector3 dir=view.right*(1.6f*Mathf.Cos(angle))+view.up*Mathf.Sin(angle);
+            float spread=Mathf.Repeat(i*.618f,1);
+            float radius=1.4f+t*(3.6f+spread*2);
+            var p=view.position+view.forward*5+dir*radius;
+            Ray(p-dir*(.24f+spread*.65f),p,.036f+spread*.045f,i%4==0?Color.white:tint,.84f*(1-t));
+        }
     }
 
     void OnStrike(HitCue hit)
@@ -215,6 +266,7 @@ public sealed class RaceBursts : MonoBehaviour
     void LateUpdate()
     {
         if (game==null || game.Paused) return;
+        LapPassage();
         if (game.phase==GameBootstrap.Phase.Finish)
         {
             for(int i=0;i<5;i++)
