@@ -19,7 +19,7 @@ public class TargetField : MonoBehaviour
 {
     public const float HitRadius = 4.5f;
     public const int Points = 200;
-    public const float MaxHp = 3f;
+    public const float MaxHp = 1.8f; // 機体選択の威力表示で180（機関銃1発＝100）
     int activeLap=1;
     public int ActiveLap => activeLap;
     // 先頭の周回で一斉補充。後続も表示中の的をその場で狙える。
@@ -167,13 +167,14 @@ public class TargetField : MonoBehaviour
     {
         if (!t.alive || !Eligible(owner)) return;
         t.hp -= damage;
+        bool destroyed = t.hp <= 0.00001f; // 端数の誤差だけを許容し、威力179では壊さない。
         t.flash = 1f;
         if (owner.isPlayer)
         {
             PlayerHits++;
-            owner.gun?.Confirm(new HitCue(t.Position, t.Velocity, null, t.hp<=.01f));
+            owner.gun?.Confirm(new HitCue(t.Position, t.Velocity, null, destroyed));
         }
-        if (t.hp > 0.01f) return;
+        if (!destroyed) return;
         t.alive = false;
         t.tf.gameObject.SetActive(false);
         owner.DestroyTarget();
