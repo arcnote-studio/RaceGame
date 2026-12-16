@@ -1,11 +1,12 @@
 using UnityEngine;
 
-// エンジンや操作音は実行時に合成。装備音・加速音は Tools/FlightEffects.py、コース曲と声は Tools/RaceAudio.py、画面別の曲は Tools/MenuMusic.py で事前制作。
+// 効果音は Tools/FlightEffects.py で事前制作。声やBGMとは別に扱う。
 public class SoundFx : MonoBehaviour
 {
     public GameBootstrap game;
 
-    const int Rate = 22050;
+    AudioClip crashClip, repairClip, beamStart, beamLoop, titleHit;
+    AudioClip[] rapid;
     AudioSource engine, wind, boost, skid, oneShot;
     AudioClip hitClip, beepLow, beepHigh, lapClip, driftBoostClip;
     int lastHits, lastDriftBoosts, lastCount = -1, lastLap;
@@ -37,8 +38,9 @@ public class SoundFx : MonoBehaviour
     bool loopsPlaying;
     float musicEpoch, sampleUntil;
     string message;
+    public bool Previewing => Time.unscaledTime<sampleUntil;
     public string SampleMessage => Blocked ? "音が止まったら「音を戻す」を押してね" :
-        Time.unscaledTime < sampleUntil ? message : "音量をえらぶと自動で保存。下のボタンで音を聞けます。";
+        Time.unscaledTime < sampleUntil ? message : "音量を選ぶと自動で保存します。";
 
     public bool PollInterruption()
     {
@@ -110,7 +112,7 @@ public class SoundFx : MonoBehaviour
             screenMusic.Play();
         }
         float gain=MusicGain*(options ? .52f : title ? .68f : .64f);
-        if (sampleUntil>0 && menu.clip!=null) gain*=.18f;
+        if (sampleUntil>0 && menu.clip!=null) gain*=PlayingDemo>=0 ? .08f : .18f;
         screenMusic.volume=Mathf.MoveTowards(screenMusic.volume,gain,dt*1.65f);
     }
 
@@ -131,33 +133,79 @@ public class SoundFx : MonoBehaviour
         menu.Stop();
         menu.clip = null;
         sampleUntil = 0;
+        PlayingDemo = -1;
     }
 
-    public static readonly string[] Samples = { "加速", "リング", "爆発", "ロック", "耐久低下", "銃の過熱", "加速の過熱", "後ろ注意", "射撃", "的" };
+    // 試聴は実戦用クリップと音量を共有。連射だけは12発分を事前に合成してフレーム落ちを避ける。
+    public readonly struct Demo
+    {
+        public readonly string label;
+        public readonly AudioClip clip;
+        public readonly float volume;
+        public readonly bool ambient;
+        public Demo(string text, AudioClip audio, float scale, bool engineSound=false)
+        {
+            label=text; clip=audio; volume=scale; ambient=engineSound;
+        }
+    }
+    public static readonly string[] Groups = { "命中・爆発", "射撃", "警告・回復", "飛行", "操作・合図" };
+    public Demo[][] Demos { get; private set; }
+    public int PlayingDemo { get; private set; } = -1;
+    void SetDemos()
+    {
+        var weapons = new Demo[ShipSpec.All.Length];
+        for (int i=0;i<weapons.Length;i++)
+        {
+            var spec=ShipSpec.All[i];
+            weapons[i]=new Demo(spec.name+"　"+spec.Weapon.label,
+                spec.Weapon==WeaponSpec.Rapid ? Read("RapidBurst") : shots[i],.59f);
+        }
+        Demos = new[] {
+            new Demo[] {
+                new("的に命中",targetHitClip,.86f), new("的を破壊",breakClip,.82f), new("自機の被弾",hitClip,.63f),
+                new("機体に命中",shipHitClip,.97f), new("機体を撃墜",explodeClip,1), new("障害物に衝突",crashClip,.78f)
+            },
+            weapons,
+            new Demo[] {
+                new("後方から接近",rear.clip,.68f), new("耐久低下",hullLowClip,.68f), new("銃の過熱",gunHotClip,.68f), new("エネルギー過熱",boostHotClip,.68f),
+                new("ロック成功",lockTone.clip,.84f), new("発射不可",dryClip,.30f), new("耐久回復",repairClip,.4f), new("エネルギー回復",readyClip,.56f)
+            },
+            new Demo[] {
+                new("ブースト",burnClip,.84f), new("リング通過",gateClip,.94f), new("ドリフト加速",driftBoostClip,.6f), new("滝を通過",sprayClip,.8f),
+                new("巡航",engine.clip,.32f,true), new("風切り音",wind.clip,.26f,true), new("噴射中",boost.clip,.42f,true), new("逆噴射",skid.clip,.26f,true)
+            },
+            new Demo[] {
+                new("タイトル",titleHit,.85f), new("選択",select,.32f), new("決定",confirm,.32f), new("カウント",beepLow,.24f),
+                new("スタート",beepHigh,.24f), new("チェックポイント",cpClip,.50f), new("周回",lapClip,.24f)
+            }
+        };
+    }
 
     public void TitleImpact()
     {
         if (Blocked || FxGain<=0) return;
-        menu.clip=Read("TitleHit");
+        menu.clip=titleHit;
         menu.pitch=1;
         menu.volume=FxGain*.85f;
         menu.Play();
     }
 
-    public void PreviewEffect(int id)
+    public void PreviewEffect(int group, int id)
     {
         StopSample();
-        sampleUntil=Time.unscaledTime+1.8f;
-        message=FxGain==0 ? "効果音がオフです" : id==3 ? "ロック音　NOVA-B ／ BOLT-A" : id==8 ? "射撃音　"+ShipSpec.All[game.selected].name :
-            id==9 ? "的をこわした音" : id==7 ? "後ろから攻撃が来るよ！" : Samples[id];
-        if (FxGain<=0 || Blocked) return;
-        menu.clip=id switch {
-            0=>burnClip, 1=>gateClip, 2=>explodeClip, 3=>lockTone.clip,
-            4=>hullLowClip, 5=>gunHotClip, 6=>boostHotClip, 8=>Shot, 9=>breakClip, _=>rear.clip
-        };
+        Demo d=Demos[group][id];
+        float gain=d.ambient ? AmbienceGain : FxGain;
+        sampleUntil=Time.unscaledTime+Mathf.Max(1.3f,d.clip.length+.12f);
+        message=gain>0 ? d.label : (d.ambient ? "エンジン" : "効果音")+"の音量がオフです";
+        if (gain<=0 || Blocked) return;
+        PlayingDemo=id;
+        // 短い命中音の先頭がBGMに埋もれないよう、鳴らす直前に音楽を下げる。
+        screenMusic.volume=Mathf.Min(screenMusic.volume,MusicGain*.04f);
+        menu.clip=d.clip;
         menu.pitch=1;
-        menu.volume=id switch { 0=>FxGain*.84f, 1=>FxGain*.94f, 2=>FxGain, 3=>LockVolume, 8=>FxGain*.59f, 9=>FxGain*.82f, _=>WarningGain };
+        menu.volume=gain*d.volume;
         menu.Play();
+        if (d.clip==beamLoop) menu.PlayOneShot(beamStart,.84f);
     }
 
     public void RestoreAudio()
@@ -180,7 +228,7 @@ public class SoundFx : MonoBehaviour
         sampleUntil = Time.unscaledTime+1.8f;
         if (value == 0 || Blocked) return;
         if (channel==0) screenMusic.volume=0;
-        menu.clip = channel==0 ? raceMusic : channel==1 ? signals[0] : channel==2 ? Shot : engine.clip;
+        menu.clip = channel==0 ? raceMusic : channel==1 ? signals[0] : channel==2 ? Demos[1][game.selected].clip : engine.clip;
         menu.pitch = channel==3 ? 1.12f : 1;
         menu.volume = channel==0 ? MusicGain*.54f : channel==1 ? VoiceGain :
             channel==2 ? FxGain*.59f : AmbienceGain*.36f;
@@ -248,8 +296,9 @@ public class SoundFx : MonoBehaviour
         menu.playOnAwake = false;
         menu.ignoreListenerPause = true;
         screenMusic = Loop(null, 0);
-        select = MakeBeep(784f,.056f);
-        confirm = MakeBeep(1175f,.105f);
+        select = Read("Select");
+        titleHit = Read("TitleHit");
+        confirm = Read("Accept");
         signals = new[] { Read("Go"), Read("One"), Read("Two"), Read("Three") };
         secondLap = Read("SecondLap");
         finalLap = Read("FinalLap");
@@ -261,26 +310,31 @@ public class SoundFx : MonoBehaviour
         raceMusic = Read(g.track.Route.music);
         radio.volume = VoiceGain;
         music.volume = MusicGain;
-        engine = Loop(AirLoop(Air.Cruise), 0f);
-        wind = Loop(AirLoop(Air.Slipstream), 0f);
-        boost = Loop(AirLoop(Air.Burn), 0f);
-        skid = Loop(AirLoop(Air.Brake), 0f);
+        engine = Loop(Read("Cruise"), 0f);
+        wind = Loop(Read("Wind"), 0f);
+        boost = Loop(Read("Burn"), 0f);
+        skid = Loop(Read("Brake"), 0f);
         oneShot = gameObject.AddComponent<AudioSource>();
         oneShot.playOnAwake = false;
-        hitClip = MakeHit();
-        beepLow = MakeBeep(660f, 0.18f);
-        beepHigh = MakeBeep(1320f, 0.45f);
-        lapClip = MakeChime();
+        hitClip = Read("HullHit");
+        crashClip = Read("Crash");
+        repairClip = Read("Repair");
+        beepLow = Read("Count");
+        beepHigh = Read("Launch");
+        lapClip = Read("Lap");
         gateClip = Read("Gate");
         burnClip = Read("Afterburn");
         sprayClip = Read("Spray");
         thrust = gameObject.AddComponent<AudioSource>();
         thrust.playOnAwake=false;
         readyClip = Read("Ready");
-        driftBoostClip = MakeWhoosh(0.35f, 0.6f);
+        driftBoostClip = Read("Ignition");
         gunSrc = gameObject.AddComponent<AudioSource>();
         gunSrc.playOnAwake = false;
         shots = System.Array.ConvertAll(ShipSpec.All, spec => Read("Shot" + spec.Weapon.sound));
+        rapid = new[] { Read("ShotRAPID"), Read("RapidB"), Read("RapidC") };
+        beamStart = Read("BeamStart");
+        beamLoop = Read("ShotECHO");
         targetHitClip = Read("Tag");
         explodeClip = Read("Blast");
         breakClip = Read("Break");
@@ -292,9 +346,9 @@ public class SoundFx : MonoBehaviour
         hullLowClip = Read("HullLow");
         gunHotClip = Read("GunHot");
         boostHotClip = Read("Vent");
-        dryClip = MakeBeep(220f, 0.06f);
+        dryClip = Read("Dry");
         shipHitClip = Read("Contact");
-        cpClip = MakeBeep(1568f, 0.2f);
+        cpClip = Read("Checkpoint");
         contact = gameObject.AddComponent<AudioSource>();
         contact.playOnAwake = false;
         contact.volume = FxGain;
@@ -303,6 +357,7 @@ public class SoundFx : MonoBehaviour
         lockTone.playOnAwake=false;
         lockTone.clip=Read("LockOn");
         lockTone.volume=LockVolume;
+        SetDemos();
         game.cannon.RivalLocked += PlayLock;
         game.cannon.Confirmed += PlayImpact;
     }
@@ -331,14 +386,14 @@ public class SoundFx : MonoBehaviour
     }
 
     // 同時撃破や至近の被弾でも、大きい音の先頭を重ねない。命中の後に爆発の山を作る。
-    float ImpactRoom => Time.time<blastUntil ? .54f : 1f;
+    float ImpactRoom => Time.time<blastUntil ? .48f : 1f;
 
     void PlayBlast(float gain)
     {
         if (FxGain<=0 || blastFrame==Time.frameCount) return;
         blastFrame=Time.frameCount;
         contact.PlayOneShot(explodeClip,gain*ImpactRoom);
-        blastUntil=Time.time+.23f;
+        blastUntil=Time.time+.38f;
     }
 
     void PlayImpact(HitCue hit)
@@ -347,7 +402,7 @@ public class SoundFx : MonoBehaviour
         if (hitFrame != Time.frameCount)
         {
             hitFrame=Time.frameCount;
-            float gain=(hit.OnShip ? .97f : .86f)*(hit.destroyed ? .82f : 1f);
+            float gain=(hit.OnShip ? .97f : .86f)*(hit.destroyed ? .70f : 1f);
             contact.PlayOneShot(hit.OnShip ? shipHitClip : targetHitClip,gain*ImpactRoom);
         }
         if (hit.destroyed && hit.OnShip) PlayBlast(1f);
@@ -449,7 +504,8 @@ public class SoundFx : MonoBehaviour
                 bool play=gun.BeamActive && FxGain>0;
                 if (play && !gunSrc.isPlaying)
                 {
-                    gunSrc.clip=Shot;
+                    oneShot.PlayOneShot(beamStart,.49f);
+                    gunSrc.clip=beamLoop;
                     gunSrc.loop=true;
                     gunSrc.Play();
                 }
@@ -459,7 +515,8 @@ public class SoundFx : MonoBehaviour
             {
                 lastShots = gun.ShotsFired;
                 gunSrc.pitch = 1 + .025f*Mathf.Sin(lastShots * 2.4f);
-                if (FxGain > 0) gunSrc.PlayOneShot(Shot, .59f);
+                var clip=gun.weapon==WeaponSpec.Rapid ? rapid[(lastShots+rapid.Length-1)%rapid.Length] : Shot;
+                if (FxGain > 0) gunSrc.PlayOneShot(clip, .59f);
             }
             if (gun.DryFires != lastDry) { lastDry = gun.DryFires; oneShot.PlayOneShot(dryClip, 0.3f); }
         }
@@ -473,7 +530,7 @@ public class SoundFx : MonoBehaviour
                 EmphasizeImpact(false);
                 contact.PlayOneShot(hitClip,.63f*ImpactRoom);
             }
-            // チェックポイント通過（順位がよいほど高い音）
+            // チェックポイント通過。周回の音は別に鳴らす。
             if (me.cp != lastCp)
             {
                 lastCp = me.cp;
@@ -535,7 +592,7 @@ public class SoundFx : MonoBehaviour
         else if (game.lap > 1 && game.lap != lastLap)
         {
             Call(game.lap == GameBootstrap.Laps ? finalLap : secondLap);
-            oneShot.PlayOneShot(lapClip, .19f);
+            oneShot.PlayOneShot(lapClip, .24f);
         }
         lastLap = game.lap;
     }
@@ -574,7 +631,11 @@ public class SoundFx : MonoBehaviour
         // HUDと同じ連続通過数を使う。2個目から半音ずつ上げ、次の単発や手動点火は原音に戻す。
         float pitch=gate && ship.GateStreak>1 ? Mathf.Pow(2f,(ship.GateStreak-1)/12f) : 1f;
         if(ignite) ignitionUntil=Time.time+(gate ? gateClip : burnClip).length/pitch;
-        if(game.cannon.ShotsFired!=lastShots || game.cannon.BeamActive) shotUntil=Time.time+Shot.length;
+        if(game.cannon.weapon==WeaponSpec.Beam)
+        {
+            if(game.cannon.BeamActive) shotUntil=Time.time+.065f;
+        }
+        else if(game.cannon.ShotsFired!=lastShots) shotUntil=Time.time+Shot.length;
         float overlap=Mathf.Clamp01((Mathf.Min(shotUntil,ignitionUntil)-Time.time)*16);
         float roomForPair=Mathf.Lerp(1,SharedHeadroom,overlap);
         float strength=(ignite ? gate : thrust.clip==gateClip) ? .94f : .84f;
@@ -617,7 +678,7 @@ public class SoundFx : MonoBehaviour
         if (ship.Repairs != lastRepairs)
         {
             lastRepairs=ship.Repairs;
-            oneShot.PlayOneShot(lapClip,.35f);
+            oneShot.PlayOneShot(repairClip,.40f);
         }
         if (ship.Charges != lastCharges)
         {
@@ -646,7 +707,7 @@ public class SoundFx : MonoBehaviour
         {
             lastHits = ship.WallHits;
             float room=impactMix>0 ? .46f : 1;
-            oneShot.PlayOneShot(hitClip,room*(.5f + ship.Impact * .5f));
+            oneShot.PlayOneShot(crashClip,room*(.5f + ship.Impact * .5f));
         }
         if (ship.DriftBoosts != lastDriftBoosts)
         {
@@ -655,138 +716,5 @@ public class SoundFx : MonoBehaviour
         }
 
         UpdateWeapons();
-    }
-
-    // ---------------- 波形づくり ----------------
-
-    static AudioClip Clip(string name, float[] data)
-    {
-        // Web Audio の加算時にも余裕を残す。小さい波形の音量は上げない。
-        float peak=0;
-        foreach (var v in data) peak=Mathf.Max(peak,Mathf.Abs(v));
-        if (peak>.91f)
-            for (int i=0;i<data.Length;i++) data[i] *= .91f/peak;
-        var c = AudioClip.Create(name, data.Length, 1, Rate, false);
-        c.SetData(data, 0);
-        return RaceArt.Own(c);
-    }
-
-    // 通常推進は低い排気の共鳴、加速中は圧のある広帯域の噴流。固定音程や周期的な音量変調は使わない。
-    enum Air { Cruise, Slipstream, Burn, Brake }
-
-    static AudioClip AirLoop(Air kind)
-    {
-        const int overlap=Rate/8;
-        int n=Rate*(kind==Air.Brake?2:3);
-        var d=new float[n];
-        var rng=new System.Random(831+(int)kind);
-        float rumble=0,body=0,jet=0,hiss=0,low=0,turbulence=0,voice=0,previous=0;
-        float angle=2*Mathf.PI*(kind==Air.Burn?428:184)/Rate;
-        float decay=kind==Air.Burn?.966f:.994f;
-        float a=2*decay*Mathf.Cos(angle), b=decay*decay, gain=Mathf.Sin(angle)*(1-decay);
-        // 先にフィルタを安定させ、末尾から連続する余剰分を冒頭へ重ねる。
-        for(int i=-overlap;i<n+overlap;i++)
-        {
-            float noise=(float)rng.NextDouble()*2-1;
-            turbulence+=.0012f*(noise-turbulence);
-            low+=.014f*(noise-low);
-            rumble+=.043f*(low-rumble);
-            body+=.087f*(noise-body);
-            jet+=.29f*(noise-jet);
-            hiss+=.72f*(noise-hiss);
-            float y=a*voice-b*previous+gain*noise;
-            previous=voice;
-            voice=y;
-            if(i<0) continue;
-            float value=kind switch {
-                Air.Cruise => (body-rumble)*.41f+(low-turbulence)*1.52f+voice*1.68f,
-                Air.Burn => (low-turbulence)*2.7f+(body-low)*1.16f+(jet-body)*.52f+(hiss-jet)*.11f+voice*.7f,
-                Air.Brake => (hiss-jet)*.82f+(jet-body)*.51f,
-                _ => (jet-body)*.42f+(body-low)*.69f
-            };
-            value*=1+Mathf.Clamp(turbulence*5,-.17f,.17f);
-            if(i<n) d[i]=value;
-            else
-            {
-                float cross=Mathf.SmoothStep(0,1,(i-n)/(float)overlap);
-                d[i-n]=Mathf.Sqrt(1-cross)*value+Mathf.Sqrt(cross)*d[i-n];
-            }
-        }
-        float power=0;
-        foreach(float v in d) power+=v*v;
-        float level=(kind==Air.Burn?.205f:.16f)/Mathf.Sqrt(power/n);
-        for(int i=0;i<n;i++)
-        {
-            float v=d[i]*level;
-            d[i]=v/(1+.29f*v*v);
-        }
-        return Clip(kind.ToString(),d);
-    }
-
-    // 壁ヒット: ドンという低音 + ガシャッというノイズ
-    static AudioClip MakeHit()
-    {
-        int n = (int)(Rate * 0.4f);
-        var d = new float[n];
-        var rnd = new System.Random(9);
-        for (int i = 0; i < n; i++)
-        {
-            float t = i / (float)Rate;
-            float env = Mathf.Exp(-t * 12f);
-            float thump = Mathf.Sin(2f * Mathf.PI * (90f - t * 100f) * t) * Mathf.Exp(-t * 9f);
-            float crash = ((float)rnd.NextDouble() * 2f - 1f) * Mathf.Exp(-t * 25f);
-            d[i] = (thump * 0.9f + crash * 0.6f) * env * 1.2f;
-        }
-        return Clip("Hit", d);
-    }
-
-    static AudioClip MakeBeep(float freq, float len)
-    {
-        int n = (int)(Rate * len);
-        var d = new float[n];
-        for (int i = 0; i < n; i++)
-        {
-            float t = i / (float)Rate;
-            float env = Mathf.Clamp01(t * 200f) * Mathf.Clamp01((len - t) * 20f);
-            d[i] = Mathf.Sin(2f * Mathf.PI * freq * t) * 0.5f * env;
-        }
-        return Clip("Beep", d);
-    }
-
-    // 周回: 3音のチャイム
-    static AudioClip MakeChime()
-    {
-        float[] notes = { 880f, 1109f, 1319f };
-        int n = (int)(Rate * 0.9f);
-        var d = new float[n];
-        for (int k = 0; k < notes.Length; k++)
-        {
-            int start = (int)(Rate * 0.12f * k);
-            for (int i = start; i < n; i++)
-            {
-                float t = (i - start) / (float)Rate;
-                d[i] += Mathf.Sin(2f * Mathf.PI * notes[k] * t) * Mathf.Exp(-t * 5f) * 0.3f;
-            }
-        }
-        return Clip("Chime", d);
-    }
-
-    // シュッという加速音（音の高さが上がっていくノイズ）
-    static AudioClip MakeWhoosh(float len, float bright)
-    {
-        int n = (int)(Rate * len);
-        var d = new float[n];
-        var rnd = new System.Random(11);
-        float y = 0f;
-        for (int i = 0; i < n; i++)
-        {
-            float t = i / (float)Rate;
-            float p = t / len;
-            float x = (float)rnd.NextDouble() * 2f - 1f;
-            y += (x - y) * Mathf.Lerp(0.05f, bright, p);
-            float env = Mathf.Sin(Mathf.PI * Mathf.Min(1f, p * 1.3f));
-            d[i] = (y * 2f + Mathf.Sin(2f * Mathf.PI * (200f + 600f * p) * t) * 0.2f) * env;
-        }
-        return Clip("Whoosh", d);
     }
 }

@@ -1,5 +1,19 @@
 # 効果音の素材
 
+## 追加の効果音素材
+
+次の7点は各配布ページで [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/deed.ja) と確認した素材です。2026年12月16日に入手しました。
+
+| 配布ページ | 作者 | 使用したファイル |
+| --- | --- | --- |
+| [Glass Break](https://opengameart.org/content/glass-break) | Till Behrend | glass_breaking.wav |
+| [Mechanical Explosion](https://opengameart.org/content/mechanical-explosion) | Spring Spring | mechanical_explosion.wav |
+| [Metal Impact Sounds](https://opengameart.org/content/metal-impact-sounds) | Brian MacIntosh | thud3.wav、clink2.wav |
+| [Mechanical Sounds](https://opengameart.org/content/mechanical-sounds) | Brian MacIntosh | clank1.wav、mechanical1.wav、rattle1.wav |
+
+元のWAVを `ffmpeg -i 入力.wav -ac 1 -ar 48000 -c:a pcm_s16le -map_metadata -1 出力.wav` で変換し、元と同名で収録。ゲームに使うのは残響や音程、減衰を調整して合成した音です。
+
+試聴用の42秒分は、プロジェクト直下で再生成のあとに `python -c "from Tools.FlightEffects import audition; audition('Logs/SGRFxPreview.wav')"` で作れます。MP3への変換は48 kHz、モノラル、192 kbpsです。
 Kenney の各パッケージに同梱された License.txt で CC0 1.0、商用利用可、クレジット任意と確認しています。
 
 | 配布元 | パッケージ内の Audio フォルダから使用した素材 |

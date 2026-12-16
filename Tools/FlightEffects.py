@@ -1,6 +1,5 @@
-"""Original flight and combat cues. Run python Tools/FlightEffects.py at the project root.
-Synthesis and layered CC0 sound design (Python 3.12 / numpy 2.3.5).
-Source files and provenance are in Tools/AudioSources.
+"""SKY GUN RACE effects. Run python Tools/FlightEffects.py at the project root.
+Original DSP and dry CC0 layers. See AudioSources/README.md for sources.
 """
 from pathlib import Path
 import wave
@@ -34,7 +33,7 @@ def env(t, attack, release):
     return (1 - np.exp(-t / attack)) * np.exp(-t / release)
 
 
-def write(name, x, level):
+def write_gate(name, x, level):
     # Remove subsonics and tame high fizz before the file goes through Unity.
     f = np.fft.rfftfreq(len(x), 1 / RATE)
     filt = np.exp(-(f / 11700)**6) * (1 - np.exp(-(f / 42)**4))
@@ -49,8 +48,6 @@ def write(name, x, level):
           (np.max(np.abs(x)), 10 * np.log10(np.mean(x*x))))
 
 
-# Fixed source clips from Kenney's CC0 Sci-Fi Sounds and Impact Sounds.
-# The project carries mono 48 kHz PCM stems so rebuilding needs only numpy.
 SOURCES = Path(__file__).with_name("AudioSources")
 
 
@@ -73,94 +70,18 @@ def room(x, seed, duration, low=260):
     return blurred[:len(x)]
 
 
-def pressure(t, f, decay):
-    # Narrow pitch movement. Body is carried by low mids as well as the sub.
-    q = TAU*f*(t+.003*(1-np.exp(-t/.008)))
-    return (np.sin(q)+.53*np.sin(1.94*q)+.22*np.sin(3.04*q))*env(t,.00065,decay)
-
-
-# Duration, metal pitch, core frequency, decay (seconds).
-VOICES = {
-    "RAPID": (.148, 1.64, 153, .024),
-    "HEAVY": (.586, .81, 95, .054),
-    "PULSE": (.515, 1.11, 124, .038),
-    "FOCUS": (.438, 1.31, 102, .057),
-    "WIDE":  (.286, .89, 113, .043),
-    "ECHO":  (.352, 1.77, 170, .031),
-    "FLUX":  (.517, .68, 75, .076),
-    "SURGE": (.341, .74, 88, .050),
-}
-
-
-def shot(name, seed):
-    length, pitch, hz, decay = VOICES[name]
-    t = clock(length)
-    edge = band(t,seed,1250,8900)*env(t,.00016,.0045)
-    air = band(t,seed+1,475,5100)*env(t,.00043,decay*.56)
-    lower = band(t,seed+2,118,885)*env(t,.0015,decay*1.37)
-    plate = sample(t,"impactPlate_medium_001",pitch)*np.exp(-t/.063)
-    core = .87*pressure(t,hz,decay)+.52*lower
-    crack = .74*edge+.56*air+.66*plate
-    if name == "RAPID":
-        # Keep the last 48 ms sparse so the 10 Hz burst stays articulate.
-        x = .63*core + 1.11*crack + .39*later(plate,.037) + .40*lower + .26*later(air,.018)
-        x += .6*sample(t,"explosionCrunch_000",2.35)*np.exp(-t/.052)
-    elif name in ("HEAVY","PULSE"):
-        # Salvo / long lock. A launch accent, then a short, wide jet.
-        plume = band(t,seed+3,380,3550)*env(t,.039,.117)
-        plume += .96*sample(t,"thrusterFire_002",pitch,.75)*env(t,.047,.135)
-        x = .6*crack+.84*core+plume
-        x += .78*later(crack+core,.069 if name=="HEAVY" else .101)
-        if name=="HEAVY":
-            x += .59*later(core+.7*crack,.141)
-    elif name == "FOCUS":
-        # High voltage crack with a briefly ringing metallic tail.
-        modes = sum(np.sin(TAU*f*t) for f in (644,952,1308,2023,3534))
-        x = 1.24*crack+core+.11*modes*env(t,.0003,.042)+.32*band(t,seed+3,1400,7200)*env(t,.006,.059)
-        x += later(.52*air+.54*edge,.024)+.23*later(lower,.089)
-    elif name == "WIDE":
-        x = core+crack+.56*later(air+edge,.011)+.72*later(lower+plate,.024)
-        x += .48*band(t,seed+4,980,4055)*env(t,.012,.042)
-    elif name == "ECHO":
-        # A held beam with stable harmonics, ending with the damage window.
-        hold = np.clip((.311-t)/.034,0,1)*np.clip(t/.013,0,1)
-        phase = TAU*346*t+.49*np.sin(TAU*17*t)+.12*np.sin(TAU*81*t)
-        arc = np.sin(phase)+.34*np.sin(3*phase)+.22*np.cos(5*phase+.9*np.sin(phase*1.5))
-        x = .67*core+.47*crack+hold*(.25*arc+.23*band(t,seed+3,840,5220))
-        x += .49*later(plate,.28)
-    else:
-        depth = sample(t,"explosionCrunch_000",1.68 if name=="FLUX" else 2.27)
-        x = .94*crack+core+.86*depth*env(t,.004,.147)
-        x += .89*later(sample(t,"impactPlate_heavy_002",pitch),.011)
-        if name=="FLUX":
-            x += .32*later(air+lower,.047)
-    write("Shot"+name,x+.28*room(x,seed+9,.115), .76 if name=="RAPID" else .82)
-
-
-def restart():
-    t = clock(.485)
-    k = 391
-    rush = .40*band(t,k,190,1630)*env(t,.057,.15)
-    rush += .32*band(t,k+1,910,6500)*env(t,.027,.134)
-    p = TAU*(72*t + 67*t*t)
-    thrust = np.sin(p)*env(t,.007,.093)
-    whine = TAU*(246*t + 460*t*t)
-    rotor = (np.sin(whine+.35*band(t,k+3,64,740))+.45*np.sin(whine*1.51))*env(t,.046,.164)
-    write("Ignition", rush + .52*thrust + .54*rotor, .81)
-
-
-def turbine(gate):
+# The approved ring is kept sample-for-sample, including the original limiter.
+def ring():
     """Pressure front, expansion, then the wake of a jet. No pitched motor layer."""
-    t = clock(.963 if gate else .782)
-    k = 2210 if gate else 2310
+    t = clock(.963)
+    k = 2210
     # The gate answers with an upward harmonic sweep before the engine kicks.
     tone = np.zeros_like(t)
-    if gate:
-        for i, f in enumerate([523.25, 784, 1046.5, 1568]):
-            phase = TAU*f*(t-.0019*(1-np.exp(-t/.016)))
-            bell = np.sin(phase) + .27*np.sin(phase*2.008)
-            tone += later(.43*bell*env(t,.002,.108+.017*i),.042*i)
-        tone += .36*later(tone,.167)
+    for i, f in enumerate([523.25, 784, 1046.5, 1568]):
+        phase = TAU*f*(t-.0019*(1-np.exp(-t/.016)))
+        bell = np.sin(phase) + .27*np.sin(phase*2.008)
+        tone += later(.43*bell*env(t,.002,.108+.017*i),.042*i)
+    tone += .36*later(tone,.167)
     # Broadband front with a close double impulse rather than a repeating pitch.
     pulse = TAU*(66*t + 1.85*(1-np.exp(-t/.011)))
     pressure = (np.sin(pulse)+.53*np.sin(2.07*pulse))*env(t,.0014,.058)
@@ -174,124 +95,360 @@ def turbine(gate):
     blast += .69*pressure+.55*front+.27*later(front,.019)
     blast += .36*band(t,k+4,80,720)*env(t,.19,.32)
     blast *= 1-np.clip((t-.47)/.28,0,1)
-    dry = later(blast*.84,.061)+tone if gate else blast
-    write("Gate" if gate else "Afterburn",dry+.21*later(dry,.043),.84)
+    dry = later(blast*.84,.061)+tone
+    write_gate("Gate",dry+.21*later(dry,.043),.84)
 
 
-def detonation():
-    t = clock(1.49)
-    # Ship loss has a fast impact, a rolling second break and a long falling tail.
-    crush = sample(t,"explosionCrunch_000",.91)
-    low = sample(t,"lowFrequency_explosion_000",1.09)
-    debris = sample(t,"explosionCrunch_002",1.29)
-    snap = band(t,760,910,9150)*env(t,.00031,.013)
-    mid = band(t,761,112,1300)*env(t,.0029,.171)
-    sub = band(t,762,53,184)*env(t,.033,.326)
-    air = band(t,763,351,4830)*env(t,.021,.217)
-    core = 1.02*crush+.81*low+.82*pressure(t,68,.126)+.86*snap+.48*mid
-    x = core+.49*sub+.36*air+.55*later(debris,.128)+.39*later(mid,.172)
-    for i, at in enumerate((.052,.113,.170,.197,.366,.514,.608)):
-        fragments = band(t,764+i,1650,8260)*env(t,.00025,.012+i*.001)
-        x += later(fragments*(.42-i*.049),at)
-    write("Blast",x+.36*room(core,789,.71,82),.93)
-    # Targets are frequent. Keep their destruction separate from the long tail.
-    t = clock(.357)
-    x = sample(t,"explosionCrunch_002",2.63)*env(t,.001,.122)
-    x += .87*pressure(t,134,.051)+.57*band(t,816,330,5550)*env(t,.001,.045)
-    x += .65*later(sample(t,"impactPlate_heavy_002",1.83),.019)
-    write("Break",x+.31*room(x,817,.192),.79)
+def save(name, x, peak=.8, drive=1.55, loop=False):
+    """Smooth band limits, preserve the leading edge, then control additive peaks."""
+    f = np.fft.rfftfreq(len(x), 1/RATE)
+    filt = np.exp(-(f/13400)**8) * (1 - np.exp(-(f/43)**4))
+    if not loop:
+        x[:12] *= np.linspace(0, 1, 12)
+        tail = min(len(x)//5, 1440)
+        x[-tail:] *= np.linspace(1, 0, tail)**2
+    x = np.fft.irfft(np.fft.rfft(x) * filt, n=len(x))
+    x = np.tanh(x * drive/np.max(np.abs(x)))
+    if not loop:
+        x[:10] *= np.linspace(0, 1, 10)
+        x[-144:] *= np.linspace(1, 0, 144)
+    x *= peak/np.max(np.abs(x))
+    pcm = np.round(32767*x).astype('<i2')
+    with wave.open(str(OUT / (name+'.wav')), 'wb') as dst:
+        dst.setparams((1, 2, RATE, 0, 'NONE', 'NONE'))
+        dst.writeframes(pcm.tobytes())
+    print('%-14s %4d ms   peak %.2f  RMS %5.1f dB' %
+          (name, round(len(x)/48), peak, 10*np.log10(np.mean(x*x))))
 
 
-def spray():
-    t=clock(.644)
-    spray=band(t,177,1430,8260)*env(t,.018,.082)
-    rush=band(t,178,155,1800)*env(t,.031,.11)
-    foam=band(t,179,2820,10600)*env(t,.109,.14)
-    write("Spray",.61*rush+.55*spray+.36*foam,.69)
+def bend(t, start, end, speed):
+    return TAU*(end*t + (start-end)*speed*(1-np.exp(-t/speed)))
 
 
-def lock_on():
-    """One rising three-pip cue, baked as a single clip for consistent timing."""
-    t = clock(.25)
-
-    def pip(hz, length):
-        phase = TAU * (hz*t + .15*(1 - np.exp(-320*t)))
-        tone = .91*np.sin(phase) + .17*np.sin(2*phase) + .055*np.sin(3*phase)
-        gate = (1-np.exp(-t/.0018))*np.exp(-(t/length)**6)
-        return gate*tone
-
-    cue = pip(1568,.045) + later(pip(1760,.045),.079) + later(pip(2093,.055),.158)
-    write("LockOn", cue+.07*later(cue,.009), .84)
+def body(t, high, low, decay):
+    p = bend(t, high, low, decay*.16)
+    return (np.sin(p)+.52*np.sin(2*p)+.25*np.sin(3.04*p))*env(t,.00068,decay)
 
 
-def alert(t, hz, duration, strength=1):
-    # Fixed carriers and independent rhythms, never a whistle-like pitch bend.
-    p = TAU*hz*t
-    envelope = np.clip(t/.004,0,1)*np.clip((duration-t)/.011,0,1)
-    tone = np.sin(p)+.23*np.sin(2*p)+.13*np.sin(3*p+.2)
-    return strength*envelope*(.83+.17*np.cos(TAU*19*t))*tone
+def tail(x, seed, size=.22, wet=.24):
+    return x + wet*room(x,seed,size,194)
 
 
-def warnings():
-    t = clock(.548)
-    low = alert(t,449,.175,.71)+alert(t,474,.175,.49)+alert(t,897,.15,.20)
-    pulse = low+.37*pressure(t,128,.046)
-    write("HullLow",pulse+.87*later(pulse,.253)+.12*later(low,.296),.72)
-
-    t = clock(.34)
-    click = alert(t,1120,.066,.86)+alert(t,560,.066,.43)
-    dry = click+.9*later(click,.101)+.48*band(t,892,910,5480)*env(t,.009,.092)
-    write("GunHot",dry,.68)
-
-    t = clock(.479)
-    release = band(t,893,785,5100)*env(t,.014,.102)
-    latch = sample(t,"impactPlate_medium_001",1.19)*env(t,.00032,.044)
-    write("Vent",.68*alert(t,818,.118)+.61*alert(t,409,.137)+.55*release+.54*latch,.78)
-
-    t = clock(.277)
-    ping = alert(t,1575,.045,.84)+alert(t,1180,.045,.43)
-    write("RearAlert",ping+later(ping,.073)+later(ping,.146),.72)
+def click(t, seed, decay=.006):
+    return band(t,seed,1750,10500)*env(t,.00021,decay)
 
 
-def cues():
-    t = clock(.292)
-    chime = (np.sin(TAU*740*t) + .42*np.sin(TAU*1483*t))*env(t,.002,.044)
-    write("Ready",chime+.83*later(np.sin(TAU*1109*t)*env(t,.002,.062),.067),.64)
-    impacts()
+def ping(t, hz, decay, bend_ratio=1.04):
+    p = bend(t,hz*bend_ratio,hz,.008)
+    return (np.sin(p)+.28*np.sin(2.01*p)+.09*np.sin(3.97*p))*env(t,.0007,decay)
 
 
 def impacts():
-    # Keep the short hit easy to distinguish from the engine on a phone speaker.
-    for name, hz, seed in [("Contact",1260,117), ("Tag",2020,341)]:
-        t = clock(.096 if name == "Contact" else .081)
-        tick = band(t,seed,820,5650)*env(t,.0004,.009)
-        shimmer = (np.sin(TAU*hz*t)+.52*np.sin(TAU*1.47*hz*t))*env(t,.0004,.016)
-        body = np.sin(TAU*(hz*.64*t+1.6*(1-np.exp(-180*t))))*env(t,.001,.036)
-        snap = band(t,seed+1,1140,3980)*env(t,.0016,.022)
-        write(name,.64*tick+.84*shimmer+.82*body+.43*snap+.27*later(tick,.014),.82)
+    # Distinct short materials on the two sides of the hit marker.
+    for i, (file, name, hz, rate) in enumerate([
+            ("thud3","Contact",1515,1.43), ("clink2","Tag",2480,2.03)]):
+        t = clock(.139 if i == 0 else .106)
+        x = sample(t,file,rate)*np.exp(-t/.05)
+        x += .21*click(t,360+i)+.35*body(t,760,257,.013)
+        x += .23*ping(t,hz,.023,1.13)+.14*ping(t,hz*1.47,.032)
+        if i == 0:
+            x += .34*later(sample(t,"clink2",.85),.009)*np.exp(-t/.044)
+        else:
+            x += .16*later(ping(t,3310,.014),.011)
+        save(name,tail(x,123+i,.079,.16),.74,2.25)
+
+    # Destruction: the initial hit is played by the game. Leave room for it.
+    t = clock(.635)
+    x = 1.12*sample(t,"mechanical_explosion",2.24)*np.exp(-t/.198)
+    x += .62*body(t,395,91,.071)+.31*band(t,417,110,1305)*env(t,.002,.069)
+    x += .72*later(sample(t,"glass_breaking",1.67)*np.exp(-t/.26),.025)
+    x += .18*later(ping(t,1238,.066),.043)+.14*later(ping(t,1860,.078),.088)
+    save("Break",later(tail(x,418,.37,.30),.018),.86,2.5)
+
+    t = clock(2.135)
+    core = 1.21*sample(t,"mechanical_explosion",.87)
+    core += .54*sample(t,"explosionCrunch_000",.98)*np.exp(-t/.26)
+    core += .77*body(t,322,57,.129)+.37*band(t,700,120,1290)*env(t,.005,.163)
+    boom = .89*sample(t,"lowFrequency_explosion_000",.78)
+    boom += .51*band(t,701,58,225)*env(t,.096,.47)
+    debris = sample(t,"glass_breaking",.88)+.52*sample(t,"rattle1",.72)
+    wake = band(t,702,148,897)*env(t,.098,.385)
+    x = core+later(boom,.036)+.34*later(debris,.18)+.35*wake
+    x += .56*later(sample(t,"mechanical_explosion",1.41),.171)
+    x += .15*later(sample(t,"clank1",1.83),.445)
+    x += .41*room(core,705,1.3,72)
+    save("Blast",later(x,.024),.87,2.43)
+
+    t = clock(.337)
+    strike = sample(t,"thud3",.76)+.37*sample(t,"impactPlate_heavy_002",.92)
+    strike += .53*body(t,352,88,.054)+.22*click(t,771,.019)
+    save("HullHit",tail(strike,774),.78,1.94)
+    t = clock(.524)
+    scrape = sample(t,"clank1",1.18)+.47*sample(t,"impactPlate_medium_001",.9)
+    scrape += .54*body(t,260,74,.078)+.24*band(t,777,290,3250)*env(t,.017,.11)
+    scrape += .35*later(sample(t,"rattle1",1.33),.079)
+    save("Crash",tail(scrape,778),.75,2.2)
+
+def shots():
+    # Three short articulations keep 50 ms intervals legible, even on a phone.
+    for i, hz in enumerate((143,156,137)):
+        t = clock(.094)
+        x = .80*body(t,544,hz,.015)
+        x += .42*band(t,485+i,380,4700)*env(t,.00031,.008)
+        x += .26*click(t,519+i,.003)+.49*sample(t,"thud3",2.2+i*.12)*np.exp(-t/.024)
+        x += .63*later(sample(t,"mechanical1",2.5+i*.15),.009)*np.exp(-t/.034)
+        x += .32*later(band(t,539+i,162,1740)*env(t,.001,.011),.008)
+        save(["ShotRAPID","RapidB","RapidC"][i],tail(x,600+i,.073,.21),.71,1.74)
+
+    # The menu's 12-shot preview is clocked in samples rather than display frames.
+    train = np.zeros_like(clock(.696))
+    for i in range(12):
+        cue = ("ShotRAPID","RapidB","RapidC")[i%3]
+        with wave.open(str(OUT/(cue+".wav"))) as pcm:
+            data = np.frombuffer(pcm.readframes(pcm.getnframes()),"<i2")/32768
+        at = i*round(.05*RATE)
+        train[at:at+len(data)] += data
+    save("RapidBurst",train,.73,drive=.12)
+
+    # Salvo stagger versus a single receding jet.
+    for salvo in (True, False):
+        t = clock(.662 if salvo else .597)
+        k = 931 if salvo else 941
+        front = .69*body(t,370,89,.039)+.65*sample(t,"clank1",1.7)
+        front += .31*band(t,k,463,6510)*env(t,.0004,.017)
+        rush = .65*band(t,k+1,287,2270)*env(t,.038,.133)
+        rush += .57*band(t,k+2,2530,8540)*env(t,.058,.148)
+        rush += 1.55*sample(t,"thrusterFire_002",1.26,.52)*env(t,.014,.159)
+        fly = np.sin(bend(t,1975 if salvo else 1799,430,.095)+.44*band(t,k+3,20,133))
+        x = .72*front+later(.95*rush+.53*fly*env(t,.035,.138),.018)
+        if salvo:
+            x += 1.18*later(front,.086)+1.06*later(front,.177)+.36*later(rush,.159)
+            x += .25*later(fly*env(t,.013,.096),.172)
+        else:
+            x += .61*later(rush,.092)+.38*later(body(t,305,64,.073),.024)
+        save("ShotHEAVY" if salvo else "ShotPULSE",tail(x,k+6,.27),.78,2.18)
+
+    # Rail: arc discharge, short crack and ionised tail.
+    t = clock(.487)
+    arc = np.sin(bend(t,4370,683,.031)+.68*np.sin(TAU*383*t))
+    x = .4*arc*env(t,.00032,.047)+.48*body(t,721,104,.043)
+    x += .35*click(t,488,.015)+.3*band(t,489,171,1140)*env(t,.002,.035)
+    x += .47*later(sample(t,"mechanical_explosion",2.68)*np.exp(-t/.071),.009)
+    x += .5*later(sample(t,"clink2",.77)*np.exp(-t/.137),.035)
+    save("ShotFOCUS",tail(x,490,.46,.42),.79,1.93)
+
+    t = clock(.302)
+    # A fan of closely spaced transients and a mechanical catch.
+    x = .83*body(t,436,124,.041)+.53*sample(t,"explosionCrunch_002",2.11)*np.exp(-t/.081)
+    for i,at in enumerate((0,.006,.015,.027)):
+        x += later(.29*click(t,61+i,.011)+.31*band(t,71+i,230,2160)*env(t,.0008,.019),at)
+    x += .78*later(sample(t,"mechanical1",2.03),.060)*np.exp(-t/.186)
+    save("ShotWIDE",tail(x,693,.22),.77,1.92)
+
+    # Beam: all oscillators make integer cycles. The arc strike is played only once.
+    t = clock(1.5)
+    mod = np.sin(TAU*46*t)+.3*np.sin(TAU*54*t)
+    core = np.sin(TAU*238*t+.57*mod)+.54*np.sin(TAU*476*t+.2*mod)
+    corona = np.sin(TAU*950*t+1.55*mod+.58*np.sin(TAU*188*t))
+    x = .135*core+.135*corona+.17*band(t,68,397,1850)+.093*band(t,69,2100,6010)
+    x *= .90+.08*np.sin(TAU*38*t)+.06*np.sin(TAU*6*t)
+    save("ShotECHO",x,.62,1.31,loop=True)
+    t = clock(.142)
+    x = .42*body(t,631,159,.03)+.22*click(t,888,.009)
+    x += .33*np.sin(bend(t,230,770,.021))*env(t,.00053,.033)
+    save("BeamStart",tail(x,889,.112),.68)
+
+    t = clock(.619)
+    x = .78*body(t,385,66,.092)+.23*click(t,664,.013)
+    x += .46*sample(t,"thud3",.82)+.67*later(sample(t,"mechanical_explosion",1.49),.005)
+    x += .41*later(band(t,667,140,1190)*env(t,.002,.063),.029)
+    x += .61*later(sample(t,"clank1",1.55),.117)
+    save("ShotFLUX",tail(x,665,.53,.32),.83,2.19)
+    t = clock(.275)
+    p = bend(t,1288,160,.021)
+    x = (.38*np.sin(p+.61*np.sin(1.97*p))+.46*body(t,257,84,.04))*env(t,.0005,.039)
+    x += .62*sample(t,"impactPlate_heavy_002",1.3)*np.exp(-t/.049)
+    x += .33*band(t,441,340,3410)*env(t,.0003,.029)
+    x += .39*later(body(t,416,89,.034),.021)
+    save("ShotSURGE",tail(x,440,.18,.22),.8,1.82)
+
+def warnings():
+    # Lock is three short ascending, cleanly separated pips.
+    t = clock(.301)
+    x = np.zeros_like(t)
+    for i,hz in enumerate((1380,1660,2075)):
+        pip = ping(t,hz,.032+.007*i,1.02)+.18*click(t,517+i,.003)
+        pip *= np.exp(-(t/(.048+.004*i))**8)
+        x += later(pip,.076*i)
+    save("LockOn",tail(x,987,.094,.16),.67,1.29)
+
+    # Incoming is a repeating high/low pair with a fast leading edge.
+    t = clock(.432)
+    def chirp(start, end, length):
+        p = bend(t,start,end,.027)
+        z = np.sin(p)+.27*np.sin(p*2.04)+.19*np.sin(3*p)
+        return z*(1-np.exp(-t/.0013))*np.exp(-(t/length)**5)
+    desc = .61*chirp(1890,1867,.045)+.30*chirp(954,942,.047)
+    desc += .17*click(t,715,.008)
+    desc += later(.54*chirp(1800,1795,.069)+.18*chirp(915,910,.069),.065)
+    save("RearAlert",tail(desc+later(desc,.193),481,.138,.21),.54,1.4)
+
+    # A low, uneven double heartbeat with a clear midrange even on small speakers.
+    t = clock(.815)
+    thump = body(t,128,79,.099)+.27*band(t,881,106,445)*env(t,.004,.049)
+    beat = 1.52*thump+.39*chirp(763,764,.102)+.18*chirp(1140,1135,.103)
+    second = 1.23*thump+.38*chirp(749,741,.143)+.17*chirp(1128,1112,.121)
+    x = beat+later(second,.176)+.21*later(second,.292)
+    save("HullLow",tail(x,889,.565,.39),.79,1.53)
+
+    t = clock(.415)
+    # Hot weapon: latch, two digital cut-outs, then the cooling rail.
+    x = sample(t,"mechanical1",2.15)*np.exp(-t/.15)
+    x += .42*chirp(2057,2019,.038)+.4*later(chirp(1550,1510,.058),.079)
+    x += .33*later(band(t,992,3380,9460)*env(t,.007,.064),.083)
+    save("GunHot",tail(x,996,.215,.17),.72,1.62)
+    t = clock(.664)
+    # Shared energy: a descending turbine and sustained valve release.
+    hiss = band(t,813,2000,9400)*env(t,.009,.125)
+    valve = sample(t,"clank1",1.51)*np.exp(-t/.066)
+    coil = np.sin(bend(t,685,269,.115)+.22*band(t,814,34,590))
+    x = .85*valve+.49*later(hiss,.032)+.29*coil*env(t,.012,.132)
+    x += .28*band(t,815,370,1370)*env(t,.033,.117)
+    save("Vent",tail(x,817,.25),.8,2.23)
 
 
-def title_and_rear():
-    # A single hard join, a low falling chord and a short bright tail.
-    t = clock(.72)
-    p = TAU * (73*t+5.8*(1-np.exp(-t/.027)))
-    thump = (np.sin(p)+.52*np.sin(2*p)+.32*np.sin(3*p))*env(t,.002,.142)
-    edge = band(t,891,1200,7700)*env(t,.0008,.021)
-    air = band(t,892,310,2850)*env(t,.014,.117)
-    ring = sum(np.sin(TAU*f*t) for f in (587,881,1179,1760))*env(t,.005,.176)
-    hit = 1.03*thump+.53*edge+.36*air+.15*ring
-    write("TitleHit",hit+.22*later(hit,.086)+.09*later(hit,.153),.85)
+def interface():
+    # A common glassy attack, with distinct cadences for confirmations and recovery.
+    def sign(name, notes, length, decay, peak):
+        t = clock(length)
+        x = .39*click(t,89,.004)+.55*sample(t,"mechanical1",2.78)*np.exp(-t/.026)
+        for at,hz in notes:
+            z = ping(t,hz,decay)+.28*ping(t,hz*2.995,decay*.57)
+            x += later(z,at)
+        save(name,tail(x,502,length*.65,.23),peak,1.32)
+    sign("Select",[(0,1230)],.104,.019,.66)
+    sign("Accept",[(0,831),(.047,1246)],.219,.042,.71)
+    sign("Count",[(0,830),(.007,1660)],.245,.064,.71)
+    sign("Launch",[(0,1245),(.033,1660),(.08,2490)],.523,.124,.78)
+    sign("Checkpoint",[(0,1319),(.039,1976)],.325,.056,.64)
+    sign("Lap",[(0,740),(.091,1109),(.167,1480),(.256,2217)],.864,.136,.75)
+    sign("Repair",[(0,660),(.045,831),(.091,989),(.139,1319)],.651,.105,.70)
+    sign("Ready",[(0,990),(.058,1485),(.108,1980)],.431,.081,.71)
+    t = clock(.152)
+    dry = sample(t,"mechanical1",2.73)*np.exp(-t/.052)
+    save("Dry",dry+.21*body(t,789,274,.012),.69,1.83)
+    t = clock(1.035)
+    ring = sum(ping(t,hz,.27) for hz in (208,311,623,932,1251))
+    hit = .86*sample(t,"thud3",.85)+.36*sample(t,"clank1",1.45)
+    hit += .67*body(t,340,64,.134)+.14*later(ring,.019)
+    hit += .25*band(t,891,367,3570)*env(t,.021,.104)
+    save("TitleHit",tail(hit,892,.75,.36),.76,1.9)
 
+def flight():
+    # A soft jet bed. All noise fields and their modulations wrap at the same length.
+    for i, (name, duration, low, mid, top, peak) in enumerate([
+            ("Cruise",2.5,1,.58,.09,.64), ("Wind",2.75,.21,.60,.32,.59),
+            ("Burn",2.25,.89,.95,.26,.77), ("Brake",1.75,.48,.6,.72,.65)]):
+        t = clock(duration)
+        k = 1020+i*9
+        slow = np.tanh(band(t,k,1.4,5.1))
+        air = band(t,k+1,132,950)*(1+.08*slow)
+        air += .43*band(t,k+2,743,2700)*(1-.11*slow)
+        hiss = band(t,k+3,1700,6500)*(1+.21*slow)
+        roar = band(t,k+4,60,258)+.34*band(t,k+5,203,465)
+        x = low*roar+mid*air+top*hiss
+        if name=="Burn":
+            x += .46*band(t,k+6,247,467)*(1+.20*band(t,k+7,8,36))
+        if name=="Brake":
+            x += .28*band(t,k+6,786,1321)
+        save(name,x,peak,1.32,loop=True)
+
+    # Ignition transient and speed rush. Drift is shorter with a high fly-by.
+    for drift in (True,False):
+        t = clock(.512 if drift else .918)
+        k = 605 if drift else 620
+        rush = band(t,k,109,647)*env(t,.047,.204)
+        rush += .79*band(t,k+1,302,3090)*env(t,.056,.189)
+        rush += .43*band(t,k+2,3301,9811)*env(t,.099,.178)
+        roar = sample(t,"thrusterFire_002",1.24,.91)*env(t,.051,.245)
+        hiss = band(t,k+3,893,6515)*env(t,.002,.023)
+        x = .64*rush+1.21*roar+.38*hiss+.51*body(t,446,72,.078)
+        if drift:
+            x += .39*ping(t,1175,.071,.44)+.35*later(ping(t,1760,.050),.057)
+            x *= np.clip((.483-t)/.19,0,1)
+        else:
+            streak = np.sin(bend(t,1250,341,.147)+.66*band(t,k+4,18,119))
+            x += .26*streak*env(t,.071,.168)
+            x += .45*later(body(t,207,59,.111),.072)
+            x += .36*later(rush,.085)
+        save("Ignition" if drift else "Afterburn",tail(x,k+5,.256),.78,1.94)
+    t = clock(.752)
+    x = band(t,721,125,1200)*env(t,.016,.089)+.83*band(t,722,1410,8553)*env(t,.019,.127)
+    rng = np.random.default_rng(520)
+    for at,hz in zip(rng.uniform(.035,.487,55),rng.uniform(760,3760,55)):
+        drop = np.sin(bend(t,hz,hz*1.5,.011))*env(t,.001,.004)
+        x += .25*later(drop,at)
+    save("Spray",tail(x,727,.54),.69,1.73)
+
+
+def audition(path):
+    """37 menu sounds on one 42 s timeline. Full default effects / engine volumes."""
+    mix = np.zeros_like(clock(42))
+    def play(at, name, gain, seconds=None, ambient=False):
+        with wave.open(str(OUT/(name+".wav"))) as pcm:
+            x = np.frombuffer(pcm.readframes(pcm.getnframes()),"<i2")/32768
+        if seconds:
+            x = x[:round(seconds*RATE)]
+            x[:960] *= np.linspace(0,1,960)
+            x[-4800:] *= np.linspace(1,0,4800)
+        start = round(at*RATE)
+        mix[start:start+len(x)] += x*gain*(.85 if ambient else .81)
+
+    # Hit then destruction. Use the relative levels of the in-race mix.
+    for at in (.13,.34,.55):
+        play(at,"Tag",.86 if at<.55 else .6)
+    play(.55,"Break",.82)
+    for at in (1.6,1.89,2.18):
+        play(at,"Contact",.97 if at<2 else .68)
+    play(2.18,"Blast",1)
+    play(4.48,"HullHit",.63)
+    play(5.08,"Crash",.78)
+    play(6.12,"RearAlert",.68)
+    play(6.88,"RearAlert",.68)
+    play(7.72,"HullLow",.68)
+    play(8.9,"GunHot",.68)
+    play(9.68,"Vent",.68)
+    play(10.72,"LockOn",.84)
+    play(11.36,"Dry",.30)
+    play(12,"Repair",.4)
+    play(12.98,"Ready",.56)
+    # Hangar order, NOVA-A to TITAN-B.
+    play(14.1,"RapidBurst",.59)
+    for at,key in [(15.3,"HEAVY"),(16.48,"PULSE"),(17.61,"FOCUS"),(18.6,"WIDE"),
+                   (18.94,"WIDE"),(19.8,"ECHO"),(21.73,"FLUX"),(22.86,"SURGE"),(23.18,"SURGE")]:
+        play(at,"Shot"+key,.59)
+    play(19.8,"BeamStart",.49)
+    play(24,"Cruise",.32,1.55,True)
+    play(24.64,"Wind",.26,1.27,True)
+    play(25.80,"Afterburn",.84)
+    play(26.03,"Burn",.42,1.56,True)
+    play(27.63,"Brake",.26,1.07,True)
+    play(28.76,"Ignition",.60)
+    play(29.79,"Spray",.80)
+    play(30.98,"Gate",.94)
+    for at,name,gain in [(32.45,"TitleHit",.85),(34,"Select",.32),(34.51,"Accept",.32),
+                         (35.33,"Count",.24),(36.33,"Count",.24),(37.33,"Count",.24),
+                         (38.33,"Launch",.24),(39.53,"Checkpoint",.50),(40.45,"Lap",.24)]:
+        play(at,name,gain)
+    assert np.max(np.abs(mix)) < .98
+    with wave.open(str(path),"wb") as dst:
+        dst.setparams((1,2,RATE,0,"NONE","NONE"))
+        dst.writeframes(np.round(32767*mix).astype("<i2").tobytes())
 
 if __name__ == "__main__":
-    for i, voice in enumerate(VOICES):
-        shot(voice, 2744+20*i)
-    restart()
-    turbine(False)
-    turbine(True)
-    detonation()
-    spray()
-    lock_on()
+    ring()
+    impacts()
+    shots()
     warnings()
-    cues()
-    title_and_rear()
+    interface()
+    flight()

@@ -84,7 +84,7 @@ public partial class RaceHUD
         if (target == Page.Title) LoadTitle();
         if (target == Page.Home) ReadSaves();
         if (page == Page.Title && target == Page.Difficulty) ReleaseTitle();
-        controlsTab = false;
+        optionTab = demoGroup = 0;
         page = target;
         cursor = target == Page.Difficulty ? (int)difficulty : 0;
         details = false;
@@ -700,14 +700,12 @@ public partial class RaceHUD
         }
     }
 
-    Rect SampleRect(int i) => TallMenu ? Box(.022f+.245f*(i%4),.699f+.095f*(i/4),.222f,.082f)
-        : Box(.022f+.086f*i,.835f,.080f,.113f);
-    Rect RestoreAudioRect => TallMenu ? Box(.512f,.889f,.455f,.082f) : Box(.886f,.835f,.095f,.113f);
+    Rect OpenDemosRect => Box(.097f,.823f,.477f,.116f);
+    Rect RestoreAudioRect => Box(.598f,.823f,.297f,.116f);
 
     void DrawAudio()
     {
-        for(int i=0;i<SoundFx.Samples.Length;i++)
-            Button(SampleRect(i),SoundFx.Samples[i],false,TallMenu?.035f:.031f);
+        Button(OpenDemosRect,"効果音を試聴",false,.043f);
         for(int i=0;i<SoundFx.Channels.Length;i++)
         {
             var row=VolumeRect(i,0);
@@ -717,7 +715,7 @@ public partial class RaceHUD
             for(int k=0;k<=4;k++)
                 Button(VolumeRect(i,k),k==0?"なし":(25*k)+"%",game.Sound.Level(i)==k,.032f);
         }
-        Button(RestoreAudioRect,"音を戻す",false,TallMenu?.035f:.031f);
+        Button(RestoreAudioRect,"音を戻す",false,.039f);
         Label(Box(.097f,.153f,.799f,.062f),game.Sound.SampleMessage,.03f*Fit,TextAnchor.MiddleLeft,Frost,false,true);
     }
 
