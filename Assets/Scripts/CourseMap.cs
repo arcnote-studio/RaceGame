@@ -8,6 +8,7 @@ sealed class CourseMap
     readonly Vector2[] path=new Vector2[Steps+1];
     readonly Track track;
     readonly Vector2[] fork;
+    readonly float scale;
     public readonly Texture2D diagram;
 
     public CourseMap(Track track):this(track.CourseId,track) {}
@@ -43,7 +44,7 @@ sealed class CourseMap
             high=Vector2.Max(high,pt);
             path[i]=pt;
         }
-        float scale=Mathf.Min((Width-36)/(high.x-low.x),(Height-34)/(high.y-low.y));
+        scale=Mathf.Min((Width-36)/(high.x-low.x),(Height-34)/(high.y-low.y));
         var center=new Vector2(Width,Height)*.5f;
         for(int i=0;i<=Steps;i++) path[i]=center+(path[i]-(low+high)*.5f)*scale;
 
@@ -124,11 +125,29 @@ sealed class CourseMap
         heading=Mathf.Atan2(v.x,v.y)*Mathf.Rad2Deg;
         return new Vector2(rect.x+p.x*rect.width/Width,rect.yMax-p.y*rect.height/Height);
     }
+
+    public Vector2 RivalPosition(HoverShip other,HoverShip player,Rect map,Vector2 origin,float clearance)
+    {
+        int branch=other.Branch;
+        var pt=Position(other.Progress,map,out float heading,branch);
+        var delta=pt-origin;
+        float distance=delta.magnitude;
+        if(distance>=clearance) return pt;
+
+        // 矢印に隠れる近さだけ、機体の左右差も使って矢印の縁に寄せる。
+        // 分岐を挟む相手は、コース図上の分岐方向をそのまま使う。
+        float angle=heading*Mathf.Deg2Rad;
+        var right=new Vector2(Mathf.Cos(angle),Mathf.Sin(angle));
+        if(branch==player.Branch)
+            delta+=right*((other.X-player.X)*scale*map.width/Width*(1-distance/clearance));
+        return origin+(delta.sqrMagnitude>.000001f ? delta.normalized : right)*clearance;
+    }
 }
 
 public partial class RaceHUD
 {
     CourseMap courseMap;
+    readonly (Vector2 anchor,Vector2 point,Color color)[] mapDots=new (Vector2,Vector2,Color)[GameBootstrap.ShipCount];
     Rect MapRect
     {
         get
@@ -159,7 +178,9 @@ public partial class RaceHUD
         Fill(map,new Color(.017f,.052f,.127f,.72f));
         GUI.DrawTexture(map,courseMap.diagram);
         var pt=courseMap.Position(ship.Progress,map,out float direction,ship.Branch);
-        Icon(6,pt,Mathf.Max(14,u*.043f),1,direction,outline:true);
+        float arrow=Mathf.Max(14,u*.043f);
+        DrawMapRivals(ship,map,pt,arrow);
+        Icon(6,pt,arrow,1,direction,outline:true);
         float height=game.track.Point(ship.Progress,ship.X,ship.Y).y;
         var caption=new Rect(map.x,map.yMax,map.width,CaptionHeight);
         Fill(caption,Navy);
@@ -173,5 +194,55 @@ public partial class RaceHUD
             return;
         }
         Label(caption,"ALT  "+Mathf.RoundToInt(height)+" m",.024f,TextAnchor.MiddleCenter,Frost);
+    }
+
+    void DrawMapRivals(HoverShip ship,Rect map,Vector2 player,float arrow)
+    {
+        float radius=Mathf.Max(1.7f,Unit*.0052f);
+        float clearance=arrow*.44f+radius;
+        int count=0;
+        foreach(var rival in game.racers)
+        {
+            var other=rival.ship;
+            if(other==ship || other==null || rival.finished || other.Recovering) continue;
+            var pt=courseMap.RivalPosition(other,ship,map,player,clearance);
+            mapDots[count++]=(pt,pt,MarkerColor(rival));
+        }
+
+        // 密集した点だけを均等に離す。分岐で隣の道へ移らないよう、ずらす量は点の直径未満。
+        float gap=radius*2.15f;
+        for(int pass=0;pass<3;pass++)
+        for(int i=0;i<count;i++)
+        for(int j=0;j<i;j++)
+        {
+            var delta=mapDots[i].point-mapDots[j].point;
+            if(delta.sqrMagnitude>=gap*gap) continue;
+            float d=delta.magnitude;
+            var axis=d>.01f ? delta/d : Vector2.right;
+            // 直線で縦に並ぶ集団もコースに沿って伸ばしすぎず、横に少し分ける。
+            if(pass==0) axis+=Vector2.Perpendicular(axis)*((i+j)%2==0?.55f:-.55f);
+            var push=axis*((gap-d)*.5f);
+            mapDots[i].point+=push;
+            mapDots[j].point-=push;
+        }
+
+        float rim=radius*1.46f;
+        for(int i=0;i<count;i++)
+        {
+            var (anchor,point,color)=mapDots[i];
+            var dot=anchor+Vector2.ClampMagnitude(point-anchor,radius*1.8f);
+            var delta=dot-player;
+            if(delta.sqrMagnitude<clearance*clearance) dot=player+delta.normalized*clearance;
+            dot.x=Mathf.Clamp(dot.x,map.x+rim,map.xMax-rim);
+            dot.y=Mathf.Clamp(dot.y,map.y+rim,map.yMax-rim);
+            MapDot(dot,rim,Navy);
+            MapDot(dot,radius,color);
+        }
+    }
+
+    void MapDot(Vector2 at,float radius,Color color)
+    {
+        var rect=new Rect(at.x-radius,at.y-radius,radius*2,radius*2);
+        GUI.DrawTexture(rect,white,ScaleMode.StretchToFill,true,0,color,0,radius);
     }
 }
