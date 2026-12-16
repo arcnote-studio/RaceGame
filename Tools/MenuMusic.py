@@ -23,6 +23,11 @@ SONGS = {
         "A catchy singable high distorted guitar melody, live bass, fierce snare, sparkling "
         "synth arpeggios and metallic percussion, short stop time fills, surges into an "
         "exhilarating soaring refrain. Clean energetic instrumental mix."),
+    "GridRush": (160, "B minor", 78, 963211,
+        "Euphoric instrumental futuristic racing game soundtrack, melodic synth rock, high "
+        "energy drum and bass breakbeats, hard driving groovy distorted bassline and bright "
+        "syncopated chiptune arpeggios, catchy electric guitar melody, punchy snare and double "
+        "time metallic hi-hats, joyful and exhilarating, 160 BPM."),
     "Transit": (120, "D minor", 77, 328919,
         "Instrumental futuristic racing menu soundtrack, sophisticated melodic deep electronic "
         "house, smooth spacey chill groove at 120 BPM, crisp metallic drum machine with "
@@ -100,6 +105,9 @@ def master(title, path):
         x += .038 * np.tanh(7 * mid)
         y = loop(x, 165, 34.818 - 8*240/165, 24, 62)
         y = np.roll(y, -round(8*240*RATE/165), axis=0)
+    elif title == "GridRush":
+        # 静かなイントロを外し、リフ16小節＋ドラムのリズムが変わる8小節を循環。
+        y = loop(x, 160, 24.033, 24, 52)
     elif title == "Transit":
         y = loop(x, 120, 16, 24, 82)
     else:

@@ -19,7 +19,8 @@ public partial class RaceHUD
 
     // 最初の操作で音が解禁される端末でも、難易度を選ぶまではタイトル曲を聴ける。
     public bool UsesTitleMusic => page==Page.Title || page==Page.Difficulty ||
-        ((page==Page.Options || page==Page.Guide) && returnPage==Page.Title);
+        (page==Page.Guide && returnPage==Page.Title);
+    public bool ShowingOptions => page==Page.Options;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     static void ResetTitle()

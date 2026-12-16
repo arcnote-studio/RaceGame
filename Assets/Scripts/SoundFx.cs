@@ -12,9 +12,9 @@ public class SoundFx : MonoBehaviour
     AudioSource radio, music;
     AudioClip[] signals;
     AudioClip raceMusic, afterglow, select, confirm;
-    AudioClip titleMusic, menuMusic;
+    AudioClip titleMusic, selectionMusic, optionsMusic;
     RaceHUD hud;
-    AudioSource menu;
+    AudioSource menu, screenMusic;
     bool racing;
     AudioClip secondLap, finalLap, finish;
     float duckUntil;
@@ -58,7 +58,7 @@ public class SoundFx : MonoBehaviour
         loopsPlaying = false;
         engine.Stop(); wind.Stop(); boost.Stop(); skid.Stop();
         music.Stop(); radio.Stop(); oneShot.Stop(); thrust.Stop(); gunSrc.Stop(); contact.Stop(); lockTone.Stop();
-        if (!racing) music.clip=null;
+        StopScreenMusic();
         // ポーズ中はゲーム内の時計も止まるので、次の耐久警告までの間隔を保つ。
         ClearWarnings(keepHullTimer:game.Paused);
         shotUntil=ignitionUntil=0;
@@ -70,7 +70,7 @@ public class SoundFx : MonoBehaviour
         duckUntil = 0;
     }
 
-    // 同じ音源でタイトル、選択、レース、ゴール、結果を順に再生する。
+    // レース曲の再開位置は、ポーズ中に開くオプションの音楽と分けて保持する。
     void PlayMusic(AudioClip clip, bool loop, float volume=0)
     {
         music.Stop();
@@ -81,29 +81,37 @@ public class SoundFx : MonoBehaviour
         music.Play();
     }
 
-    void UpdateSelectionMusic()
+    void StopScreenMusic()
     {
-        // オプションの試聴音に別の曲を重ねない。
+        if (screenMusic.clip==null) return;
+        screenMusic.Stop();
+        screenMusic.clip=null;
+        screenMusic.volume=0;
+    }
+
+    void UpdateScreenMusic()
+    {
+        // オプションの音量試聴中は、試聴する曲だけを鳴らす。
         if (MusicGain==0 || menu.clip==raceMusic)
         {
-            music.volume=0;
+            screenMusic.volume=0;
             return;
         }
-        bool title=hud.UsesTitleMusic;
-        var wanted=title ? (titleMusic ??= Read("Ignite")) : (menuMusic ??= Read("Transit"));
+        bool options=hud.ShowingOptions, title=hud.UsesTitleMusic;
+        var wanted=options ? (optionsMusic ??= Read("Transit")) :
+            title ? (titleMusic ??= Read("Ignite")) : (selectionMusic ??= Read("GridRush"));
         float dt=Time.unscaledDeltaTime;
-        if (music.clip!=wanted)
+        if (screenMusic.clip!=wanted)
         {
-            if (music.clip!=null)
-            {
-                music.volume=Mathf.MoveTowards(music.volume,0,dt*2.6f);
-                if (music.volume>0) return;
-            }
-            PlayMusic(wanted,true);
+            screenMusic.volume=Mathf.MoveTowards(screenMusic.volume,0,dt*2.6f);
+            if (screenMusic.volume>0) return;
+            screenMusic.Stop();
+            screenMusic.clip=wanted;
+            screenMusic.Play();
         }
-        float gain=MusicGain*(title?.68f:.52f);
+        float gain=MusicGain*(options ? .52f : title ? .68f : .64f);
         if (sampleUntil>0 && menu.clip!=null) gain*=.18f;
-        music.volume=Mathf.MoveTowards(music.volume,gain,dt*1.65f);
+        screenMusic.volume=Mathf.MoveTowards(screenMusic.volume,gain,dt*1.65f);
     }
 
     void ResumeLoops()
@@ -171,7 +179,7 @@ public class SoundFx : MonoBehaviour
         message = Channels[channel] + (value == 0 ? "　なし" : "   "+(25*value)+"%");
         sampleUntil = Time.unscaledTime+1.8f;
         if (value == 0 || Blocked) return;
-        if (channel==0) music.volume=0;
+        if (channel==0) screenMusic.volume=0;
         menu.clip = channel==0 ? raceMusic : channel==1 ? signals[0] : channel==2 ? Shot : engine.clip;
         menu.pitch = channel==3 ? 1.12f : 1;
         menu.volume = channel==0 ? MusicGain*.54f : channel==1 ? VoiceGain :
@@ -184,7 +192,7 @@ public class SoundFx : MonoBehaviour
         level[channel] = Mathf.Clamp(steps, 0, 4);
         PlayerPrefs.SetInt("volume." + channel, level[channel]);
         PlayerPrefs.Save();
-        if (level[0] == 0) music.volume = 0;
+        if (level[0] == 0) music.volume = screenMusic.volume = 0;
         radio.volume = VoiceGain;
         contact.volume = oneShot.volume = gunSrc.volume = thrust.volume = FxGain;
         lockTone.volume = LockVolume;
@@ -239,6 +247,7 @@ public class SoundFx : MonoBehaviour
         menu = gameObject.AddComponent<AudioSource>();
         menu.playOnAwake = false;
         menu.ignoreListenerPause = true;
+        screenMusic = Loop(null, 0);
         select = MakeBeep(784f,.056f);
         confirm = MakeBeep(1175f,.105f);
         signals = new[] { Read("Go"), Read("One"), Read("Two"), Read("Three") };
@@ -535,18 +544,14 @@ public class SoundFx : MonoBehaviour
     {
         if (game == null || game.ship == null || game.ChangingScene || Blocked) return;
         if (sampleUntil > 0 && Time.unscaledTime >= sampleUntil) StopSample();
-        if (game.Paused) return;
-        if (game.phase==GameBootstrap.Phase.Select)
+        if (game.phase==GameBootstrap.Phase.Select || (game.Paused && hud.ShowingOptions))
         {
-            UpdateSelectionMusic();
+            UpdateScreenMusic();
             return;
         }
-        // 同じシーンで発進する場合もカウントダウンに選択曲を持ち越さない。
-        if (!racing && music.clip!=null)
-        {
-            music.Stop();
-            music.clip=null;
-        }
+        // カウントダウンと、オプションを閉じた後のポーズ画面には曲を持ち越さない。
+        StopScreenMusic();
+        if (game.Paused) return;
         ResumeLoops();
         var ship = game.ship;
         float dt = Time.deltaTime;
