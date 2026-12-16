@@ -29,14 +29,17 @@ public partial class RaceHUD : MonoBehaviour
     bool debugInfo;
 
     float Unit => Mathf.Min(Screen.width, Screen.height);
-    Vector2 FireCenter => new Vector2(Screen.width - Unit * 0.165f, Unit * 0.201f);
+    // 3Dと背景は画面いっぱいに保ち、入力判定と表示を同じ安全領域に置く。
+    float SidePad { get; set; }
+    float BottomPad { get; set; }
+    Vector2 FireCenter => new Vector2(Screen.width - SidePad - Unit * 0.165f, BottomPad + Unit * 0.201f);
     float FireR => Unit * 0.104f;
-    Vector2 BoostCenter => new Vector2(Screen.width - Unit * 0.297f, Unit * 0.36f);
+    Vector2 BoostCenter => new Vector2(Screen.width - SidePad - Unit * 0.297f, BottomPad + Unit * 0.36f);
     float BoostR => Unit * 0.082f;
     Rect BoostLabelRect => new Rect(BoostCenter.x-Unit*.14f, Screen.height-BoostCenter.y-Unit*.137f, Unit*.28f, Unit*.045f);
-    Vector2 BrakeCenter => new Vector2(Screen.width - Unit * 0.38f, Unit * 0.159f);
+    Vector2 BrakeCenter => new Vector2(Screen.width - SidePad - Unit * 0.38f, BottomPad + Unit * 0.159f);
     float BrakeR => Unit * 0.082f;
-    Rect BrakeLabelRect => new Rect(BrakeCenter.x-Unit*.084f,Screen.height-Unit*.072f,Unit*.168f,Unit*.046f);
+    Rect BrakeLabelRect => new Rect(BrakeCenter.x-Unit*.084f,Screen.height-BottomPad-Unit*.072f,Unit*.168f,Unit*.046f);
     float StickRange => Unit * 0.15f / (.75f + .25f*sensitivity);
     const float StickDead = 0.15f;
 
@@ -49,7 +52,7 @@ public partial class RaceHUD : MonoBehaviour
 #endif
     const int MaxTouches = 10;
     const int TouchStride = 6; // TouchInput.jslib と共通
-    readonly float[] touchBuf = new float[MaxTouches * TouchStride];
+    readonly float[] touchBuf = new float[MaxTouches * TouchStride + 2]; // 末尾は左右と下端の安全余白
 
     void Awake()
     {
@@ -89,6 +92,9 @@ public partial class RaceHUD : MonoBehaviour
 #if UNITY_WEBGL && !UNITY_EDITOR
         // ブラウザから直接読んだタッチ（複数の指を確実に扱うため）
         int n = RG_GetTouches(touchBuf, MaxTouches, Screen.width, Screen.height);
+        float margin=.02f*Unit;
+        SidePad=Mathf.Max(0,touchBuf[MaxTouches*TouchStride]-margin);
+        BottomPad=Mathf.Max(0,touchBuf[MaxTouches*TouchStride+1]-margin);
         if (n < 0) { ResetPointers(); n = ~n; }
         for (int i = 0; i < n; i++)
         {
@@ -156,20 +162,16 @@ public partial class RaceHUD : MonoBehaviour
 
     Rect CardRect(int i)
     {
-        float W = Screen.width, H = Screen.height;
-        return new Rect(W*(.526f+.225f*(i%2)),H*(.184f+(i/2)*.15f),W*.21f,H*.128f);
+        return Box(.526f+.225f*(i%2),.184f+(i/2)*.15f,.21f,.128f);
     }
     // 余白は最寄りのカードに含める。最下段とスタートの間には離隔を残す。
     Rect CardHitRect(int i)
     {
-        Rect r = CardRect(i);
-        r.size = new Vector2(Screen.width * .225f, Screen.height * .15f);
-        r.position -= new Vector2(Screen.width * .0075f, Screen.height * .011f);
-        return r;
+        return Box(.5185f+.225f*(i%2),.173f+(i/2)*.15f,.225f,.15f);
     }
     Rect PreviewRect => Box(.021f,.2f,.45f,.49f);
-    Rect StartRect => new Rect(Screen.width*.526f,Screen.height*.812f,Screen.width*.435f,Screen.height*.122f);
-    Rect ResultsRect => new Rect(Screen.width*.732f,Screen.height*.84f,Screen.width*.223f,Screen.height*.11f);
+    Rect StartRect => Box(.526f,.812f,.435f,.122f);
+    Rect ResultsRect => Box(.732f,.84f,.223f,.11f);
 
     // Enter（テンキーのEnter、日本語入力オンのときの Enter も含む）
     bool EnterPressed()
@@ -322,6 +324,10 @@ public partial class RaceHUD : MonoBehaviour
     void Fill(Rect r,Color c)
     {
         var old=GUI.color;
+        // 細い枠の両端を描画ピクセルに揃え、縮小時も最低1ピクセルを確保する。
+        if (r.width<=0 || r.height<=0) return;
+        float x=Mathf.Round(r.x), y=Mathf.Round(r.y);
+        r=new Rect(x,y,Mathf.Max(1,Mathf.Round(r.xMax)-x),Mathf.Max(1,Mathf.Round(r.yMax)-y));
         GUI.color=c; GUI.DrawTexture(r,white); GUI.color=old;
     }
 
@@ -627,11 +633,11 @@ public partial class RaceHUD : MonoBehaviour
         float fraction=ship.Hull/ship.MaxHull;
         bool low=ship.LowHull;
         Color color=low ? new Color(1,.38f,.23f) : ship.RepairFlash>0 ? RepairMint : Frost;
-        Rect panel=new Rect(.054f*u,.144f*u,.431f*u,.055f*u);
+        Rect panel=new Rect(SidePad+.054f*u,.144f*u,.431f*u,.055f*u);
         Fill(panel,Navy);
         Label(new Rect(panel.x+.011f*u,panel.y,.21f*u,panel.height),
             "HP  "+Mathf.CeilToInt(ship.Hull)+"/"+ship.MaxHull.ToString("0"),.028f,TextAnchor.MiddleLeft,color);
-        Rect line=new Rect(.307f*u,panel.y+.017f*u,.162f*u,.020f*u);
+        Rect line=new Rect(SidePad+.307f*u,panel.y+.017f*u,.162f*u,.020f*u);
         Fill(line,new Color(.43f,.58f,.76f,.55f));
         line.width*=fraction;
         Fill(line,color);
@@ -921,7 +927,7 @@ public partial class RaceHUD : MonoBehaviour
         }
 
         // レース情報は画面の上端に集約し、飛ぶ先と機体を空ける。
-        float l=.054f*u;
+        float l=SidePad+.054f*u;
         float hudFit=Mathf.Min(1,w/(1.68f*u));
         float unit=u*hudFit;
         var line=new Rect(l,.019f*u,.284f*unit,.056f*u);
@@ -988,7 +994,7 @@ public partial class RaceHUD : MonoBehaviour
         }
         if(touch)
         {
-            Vector2 p=stickId<0?new Vector2(u*.19f,u*.193f):stickOrigin;
+            Vector2 p=stickId<0?new Vector2(SidePad+u*.19f,BottomPad+u*.193f):stickOrigin;
             Icon(3,new Vector2(p.x,h-p.y),u*.27f,stickId<0?.47f:.66f);
             var thumb=p+touchStick*StickRange;
             Icon(4,new Vector2(thumb.x,h-thumb.y),u*.106f,.85f);
@@ -1010,7 +1016,7 @@ public partial class RaceHUD : MonoBehaviour
         {
             // 親指で隠れない位置で、発射不能の理由と再開までの時間を知らせる。
             float x=touch ? FireCenter.x : w*.5f+.17f*u;
-            var status=new Rect(x-u*.113f,h-u*(touch?.092f:.15f),u*.226f,u*.053f);
+            var status=new Rect(x-u*.113f,h-BottomPad-u*(touch?.092f:.15f),u*.226f,u*.053f);
             Fill(status,new Color(.195f,.031f,.025f,.95f));
             float seconds=Mathf.Ceil(gun.RecoverySeconds*10)*.1f;
             Color amber=new(1,.88f,.62f);
@@ -1028,7 +1034,7 @@ public partial class RaceHUD : MonoBehaviour
 
     void Meter(float x,float ratio,string name,Color tint)
     {
-        float u=Unit,y=Screen.height-u*.082f;
+        float u=Unit,y=Screen.height-BottomPad-u*.082f;
         Rect bar=new Rect(x,y,u*.302f,u*.051f);
         Fill(bar,Navy);
         Label(new Rect(x+u*.011f,y,u*.107f,bar.height),name,.024f,TextAnchor.MiddleLeft,tint,false,true);

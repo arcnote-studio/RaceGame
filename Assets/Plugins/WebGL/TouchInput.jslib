@@ -60,28 +60,37 @@ mergeInto(LibraryManager.library, {
     var canvas = document.querySelector('#unity-canvas') || Module.canvas;
     // 画面回転中は CSS の表示領域と Unity の描画バッファが別々のフレームで変わる。
     // 以前の領域の押下と新しい領域の解放を組み合わせない。回転後の最初の押下は残す。
+    var view = window.__rgViewport;
+    if (view) view.measure(); // 読み込み中にアプリのバーが動いた場合も開始時に取り直す。
     var rect, angle;
     function layout() {
-      var r = canvas.getBoundingClientRect();
-      var next = window.screen && window.screen.orientation ? window.screen.orientation.angle : window.orientation;
+      // モバイルの pageX/Y と表示領域の原点は同じページ座標。縦持ち時は描画と逆向きに変換する。
+      var r = view ? { left:view.x, top:view.y, width:view.w, height:view.h } : canvas.getBoundingClientRect();
+      var next = view ? view.revision :
+        (window.screen && window.screen.orientation ? window.screen.orientation.angle : window.orientation);
       if (rect && (angle !== next || rect.left !== r.left || rect.top !== r.top ||
                    rect.width !== r.width || rect.height !== r.height)) {
         clear();
         st.resized = true;
       }
       rect = r;
-      st.landscape = r.width > r.height;
+      st.landscape = view ? view.rw > view.rh : r.width > r.height;
       angle = next;
       return r.width > 0 && r.height > 0;
     }
     function pos(cx, cy) {
-      return { x: (cx - rect.left) / rect.width, y: 1 - (cy - rect.top) / rect.height };
+      var x = (cx - rect.left) / rect.width, y = (cy - rect.top) / rect.height;
+      return view && view.turn ? {x:y, y:x} : {x:x, y:1-y};
     }
+    function xOf(e) { return view ? e.pageX : e.clientX; }
+    function yOf(e) { return view ? e.pageY : e.clientY; }
     layout();
     st.layout = layout;
-    window.addEventListener('resize', layout);
-    window.addEventListener('orientationchange', layout);
-    if (window.visualViewport) window.visualViewport.addEventListener('resize', layout);
+    if (!view) {
+      window.addEventListener('resize', layout);
+      window.addEventListener('orientationchange', layout);
+      if (window.visualViewport) window.visualViewport.addEventListener('resize', layout);
+    }
     function release(ident, cx, cy, cancel) {
       if (!cancel && !layout()) return;
       var key = st.byIdent[ident];
@@ -95,6 +104,7 @@ mergeInto(LibraryManager.library, {
       t.dead = true;
     }
     function start(ident, cx, cy, base) {
+      if (view) view.measure(); // resize 通知よりも先に届いた最初のタップ
       if (!layout()) return;
       release(ident, cx, cy, true); // 古い指を確定せずに破棄
       var key = base + (++st.serial);
@@ -113,15 +123,15 @@ mergeInto(LibraryManager.library, {
     }
     var opt = { passive: true, capture: true };
     canvas.addEventListener('touchstart', function (e) {
-      for (var i = 0; i < e.changedTouches.length; i++) { var t = e.changedTouches[i]; start('t' + t.identifier, t.clientX, t.clientY, 0); }
+      for (var i = 0; i < e.changedTouches.length; i++) { var t = e.changedTouches[i]; start('t' + t.identifier, xOf(t), yOf(t), 0); }
     }, opt);
     canvas.addEventListener('touchmove', function (e) {
-      for (var i = 0; i < e.changedTouches.length; i++) { var t = e.changedTouches[i]; move('t' + t.identifier, t.clientX, t.clientY); }
+      for (var i = 0; i < e.changedTouches.length; i++) { var t = e.changedTouches[i]; move('t' + t.identifier, xOf(t), yOf(t)); }
     }, opt);
     function end(e) {
       for (var i = 0; i < e.changedTouches.length; i++) {
         var t = e.changedTouches[i];
-        release('t' + t.identifier, t.clientX, t.clientY, e.type === 'touchcancel');
+        release('t' + t.identifier, xOf(t), yOf(t), e.type === 'touchcancel');
       }
     }
     // 指が画面外へ出た場合も解放する。
@@ -135,14 +145,14 @@ mergeInto(LibraryManager.library, {
       return e.pointerType !== 'touch' && !(e.sourceCapabilities && e.sourceCapabilities.firesTouchEvents);
     }
     canvas.addEventListener(pointer ? 'pointerdown' : 'mousedown', function (e) {
-      if (e.button === 0 && mouse(e)) start('m', e.clientX, e.clientY, 1000000);
+      if (e.button === 0 && mouse(e)) start('m', xOf(e), yOf(e), 1000000);
     }, opt);
     window.addEventListener(pointer ? 'pointermove' : 'mousemove', function (e) {
-      if (mouse(e)) move('m', e.clientX, e.clientY);
+      if (mouse(e)) move('m', xOf(e), yOf(e));
     }, opt);
     function mouseUp(e) {
       if (mouse(e) && (e.button === 0 || e.type === 'pointercancel'))
-        release('m', e.clientX, e.clientY, e.type === 'pointercancel');
+        release('m', xOf(e), yOf(e), e.type === 'pointercancel');
     }
     window.addEventListener(pointer ? 'pointerup' : 'mouseup', mouseUp, opt);
     window.addEventListener('pointercancel', mouseUp, opt);
@@ -170,13 +180,18 @@ mergeInto(LibraryManager.library, {
   RG_GetTouches: function (buf, max, screenW, screenH) {
     var st = window.__rgTouch;
     if (!st) return 0;
-    // 初回だけ件数のビット反転で C# に旧レイアウトのキャンセルを通知する。
-    // 画面の縦横がまだ入れ替わっていない1フレームは、新しいタップの読み出しを待つ。
+    // タッチ領域の末尾2要素は、画面端の安全余白（描画ピクセル）。
+    var view = window.__rgViewport;
+    var inset = (buf >> 2) + max * 6;
+    HEAPF32[inset] = view ? view.side * view.rw / Math.max(view.w,view.h) : 0;
+    HEAPF32[inset+1] = view ? view.foot * view.rh / Math.min(view.w,view.h) : 0;
+    // 横向き同士でもアプリのバーによって高さが変わる。描画サイズが一致するまで新しいタップを保持。
     var pending = st.resized;
     if (!pending) for (var id in st.touches) { pending = true; break; }
     if (pending) {
-      var valid = st.layout();
-      if (!valid || (screenW && screenH && (screenW > screenH) !== st.landscape)) {
+      var mismatch = view ? screenW !== view.rw || screenH !== view.rh :
+        screenW && screenH && (screenW > screenH) !== st.landscape;
+      if (!st.layout() || mismatch) {
         var reset = st.resized;
         st.resized = false;
         return reset ? -1 : 0;

@@ -58,17 +58,19 @@ public partial class RaceHUD
             var pixels=new byte[width*height*4];
             int used=RG_Caption(text,pixels,width,height,emphasis);
             if(used<=0) { captions[key]=(null,0); return false; }
-            var bitmap=RaceArt.Own(new Texture2D(width,height,TextureFormat.RGBA32,false));
+            // 縮小時に細い線や濁点が消えないよう、段階的に縮小した画像も初回だけ作る。
+            var bitmap=RaceArt.Own(new Texture2D(width,height,TextureFormat.RGBA32,true));
+            bitmap.filterMode=FilterMode.Trilinear;
             bitmap.wrapMode=TextureWrapMode.Clamp;
             bitmap.SetPixelData(pixels,0);
-            bitmap.Apply(false,true);
+            bitmap.Apply(true,true);
             entry=captions[key]=(bitmap,used);
         }
         if(entry.texture==null) return false;
         float scale=Mathf.Min(Unit*size/34,Mathf.Min(r.width/entry.width,r.height/height));
         float w=entry.width*scale,h=height*scale;
         float x=align==TextAnchor.MiddleRight?r.xMax-w:align==TextAnchor.MiddleCenter?r.center.x-w*.5f:r.x;
-        var rect=new Rect(Mathf.Round(x),Mathf.Round(r.center.y-h*.5f),w,h);
+        var rect=new Rect(Mathf.Round(x),Mathf.Round(r.center.y-h*.5f),Mathf.Round(w),Mathf.Round(h));
         var uv=new Rect(0,0,(float)entry.width/entry.texture.width,1);
         Color old=GUI.color;
         if(shadow)

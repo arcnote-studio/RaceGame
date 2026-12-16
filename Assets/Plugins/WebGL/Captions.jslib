@@ -24,6 +24,8 @@ mergeInto(LibraryManager.library, {
       }
       ctx.fillText(text, 0, 0, used - 12);
       var rgba = ctx.getImageData(0, 0, w, h).data;
+      // 色はUnity側で指定する。縮小時に透明な黒が字の縁へにじまないようにする。
+      for (var i = 0; i < rgba.length; i += 4) rgba[i] = rgba[i+1] = rgba[i+2] = 255;
       for (var y = 0; y < h; y++) {
         HEAPU8.set(rgba.subarray(y*w*4, (y+1)*w*4), dst + (h-1-y)*w*4);
       }

@@ -42,8 +42,17 @@ public partial class RaceHUD
     static readonly string[] Modes = { "シングルレース", "クラス６連戦", "カスタムレース", "ショートカップ" };
     static readonly string[] Summaries = { "好きな１コースで勝負", "同じクラスの６コースで合計点を競う", "２～５コースを選んで好きな順に飛ぶ", "決まった２戦か３戦に挑戦" };
     bool TallMenu => Screen.height>Screen.width && (page==Page.Options || page==Page.Guide);
-    float Fit => TallMenu ? 1f : Mathf.Min(1, Screen.width / (Screen.height * 1.68f));
-    static Rect Box(float x,float y,float w,float h) => new(Screen.width*x,Screen.height*y,Screen.width*w,Screen.height*h);
+    float MenuSide => Mathf.Max(0,SidePad-.015f*Screen.width);
+    float MenuWidth => Screen.width-2*MenuSide;
+    float MenuHeight => Screen.height-BottomPad;
+    float Fit => TallMenu ? 1f : Mathf.Min(1,MenuWidth/(MenuHeight*1.68f));
+    Rect Box(float x,float y,float w,float h)
+    {
+        // 全面の下地と左右パネルは画面端まで塗り、文字とボタンだけを安全領域に配置する。
+        if (y==0 && h==1) return new Rect(Screen.width*x,0,Screen.width*w,Screen.height);
+        float width=MenuWidth, height=MenuHeight;
+        return new Rect(MenuSide+width*x,height*y,width*w,height*h);
+    }
     Rect BackRect => Box(.836f,.042f,.125f,.101f);
     Rect DetailsRect => Box(.306f,.696f,.15f,.093f);
     Rect PauseRect => new(Screen.width*.5f-Unit*.089f,Unit*.024f,Unit*.178f,Unit*.088f);
@@ -334,7 +343,7 @@ public partial class RaceHUD
     {
         bool pressed=menuHeld && r.Contains(menuOrigin);
         bool selected=enabled && (pressed || active);
-        bool primary=selected && (r.width>.31f*Screen.width || page==Page.Options);
+        bool primary=selected && (r.width>.31f*MenuWidth || page==Page.Options);
         Color fill=primary?(pressed?new Color(1,.62f,.05f):StartGold):selected?Highlight:enabled?Tint:Panel;
         if (r.height>=Unit*.074f && r.width>=Unit*.22f)
             MenuBar(r,fill,primary?new Color(1,.96f,.68f):selected?Accent:new Color(.31f,.57f,.72f),selected);
@@ -684,7 +693,7 @@ public partial class RaceHUD
                 continue;
             }
             if (i!=1 && i!=5)
-                Icon(i==0?3:i==2?1:i==3?2:0,new Vector2(.091f*Screen.width,(y+.059f)*Screen.height),Unit*.097f);
+                Icon(i==0?3:i==2?1:i==3?2:0,new Vector2(MenuSide+.091f*MenuWidth,(y+.059f)*MenuHeight),Unit*.097f);
             Text(Box(.14f,y+.004f,.128f,.061f),Topics[i],.035f,Lemon,true);
             Text(Box(.14f,y+.06f,.128f,.047f),Keys[i],.025f,Frost);
             Text(Box(.272f,y,.672f,.117f),Tips[i],.032f,Color.white);
@@ -702,8 +711,8 @@ public partial class RaceHUD
         for(int i=0;i<SoundFx.Channels.Length;i++)
         {
             var row=VolumeRect(i,0);
-            row.x=Screen.width*(TallMenu?.047f:.097f);
-            row.width=Screen.width*.269f;
+            row.x=MenuSide+MenuWidth*(TallMenu?.047f:.097f);
+            row.width=MenuWidth*.269f;
             Text(row,SoundFx.Channels[i],.049f,Frost,true);
             for(int k=0;k<=4;k++)
                 Button(VolumeRect(i,k),k==0?"なし":(25*k)+"%",game.Sound.Level(i)==k,.032f);

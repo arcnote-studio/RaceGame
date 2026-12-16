@@ -98,7 +98,7 @@ public partial class RaceHUD
         get
         {
             float side=Unit*(Screen.width<1.58f*Screen.height?.248f:.298f);
-            return new Rect(Screen.width-Unit*.029f-side,Unit*.022f,side,side*.72f);
+            return new Rect(Screen.width-SidePad-Unit*.029f-side,Unit*.022f,side,side*.72f);
         }
     }
 

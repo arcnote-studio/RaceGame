@@ -81,7 +81,7 @@ public partial class RaceHUD
         for(int i=0;i<saves.Count;i++)
         {
             var p=saves[i];
-            float y=SaveRect(i).y/Screen.height;
+            float y=SaveRect(i).y/MenuHeight;
             var ship=ShipSpec.All[p.shipIndex];
             Fill(SaveRect(i),cursor==i?Highlight:Tint);
             Fill(Box(.051f,y,.005f,.096f),ship.color);

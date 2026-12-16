@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="en-us">
   <head>
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
     <meta charset="utf-8">
     <meta http-equiv="Content-Type" content="text/html; charset=utf-8">
     <title>SKY GUN RACE</title>
@@ -13,10 +14,14 @@
       #unity-build-title{font-weight:bold;font-style:italic;color:#09264b;}
       #unity-canvas{touch-action:none;display:block;background:#061329;}
       #unity-logo{position:relative;width:min(68vw,320px);height:min(34vw,160px);background:none;}
-      #unity-logo::before,#unity-logo::after{content:'';position:absolute;inset:0 0 auto;height:66.667%;background:url('TemplateData/Wordmark.png?v=dcbd974be3124a68a2b5755369f03822') no-repeat top/100% 200%;}
+      #unity-logo::before,#unity-logo::after{content:'';position:absolute;inset:0 0 auto;height:66.667%;background:url('TemplateData/Wordmark.png?v=65136f80a5e94942884fb10f9d791a62') no-repeat top/100% 200%;}
       #unity-logo::after{top:auto;bottom:0;background-position:bottom;}
       #unity-progress-bar-empty{margin:14px auto 0;}
-      #unity-container.unity-mobile{inset:0;width:100%;height:100%;width:100dvw;height:100dvh;}
+      #unity-container.unity-mobile{
+        position:absolute;transform-origin:0 0;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none;
+        --safe-left:env(safe-area-inset-left,0px);--safe-right:env(safe-area-inset-right,0px);
+        --safe-top:env(safe-area-inset-top,0px);--safe-bottom:env(safe-area-inset-bottom,0px);
+      }
     </style>
   </head>
   <body>
@@ -64,12 +69,12 @@
       }
 
       var buildUrl = "Build";
-      var loaderUrl = buildUrl + "/docs.loader.js?v=dcbd974be3124a68a2b5755369f03822";
+      var loaderUrl = buildUrl + "/docs.loader.js?v=65136f80a5e94942884fb10f9d791a62";
       var config = {
         arguments: [],
-        dataUrl: buildUrl + "/docs.data.unityweb?v=dcbd974be3124a68a2b5755369f03822",
-        frameworkUrl: buildUrl + "/docs.framework.js.unityweb?v=dcbd974be3124a68a2b5755369f03822",
-        codeUrl: buildUrl + "/docs.wasm.unityweb?v=dcbd974be3124a68a2b5755369f03822",
+        dataUrl: buildUrl + "/docs.data.unityweb?v=65136f80a5e94942884fb10f9d791a62",
+        frameworkUrl: buildUrl + "/docs.framework.js.unityweb?v=65136f80a5e94942884fb10f9d791a62",
+        codeUrl: buildUrl + "/docs.wasm.unityweb?v=65136f80a5e94942884fb10f9d791a62",
         streamingAssetsUrl: "StreamingAssets",
         companyName: "ArcNote",
         productName: "RaceGame",
@@ -99,21 +104,97 @@
       // JS_FileSystem_Sync() behavior, but in future Unity version, this will be
       // expected to change.
 
-      if (/iPhone|iPad|iPod|Android/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) {
-        // Mobile device style: fill the whole browser client area with the game canvas:
+      // WebGLのビルド時に ProjectSetup.PatchIndexHtml がインライン展開する。
+function setupMobileViewport(canvas, config) {
+  const host = canvas.parentElement;
+  const vv = window.visualViewport;
+  const orientation = screen.orientation;
+  host.className = canvas.className = "unity-mobile";
 
-        var meta = document.createElement('meta');
-        meta.name = 'viewport';
-        meta.content = 'width=device-width, initial-scale=1.0, user-scalable=no';
-        document.getElementsByTagName('head')[0].appendChild(meta);
-        document.querySelector("#unity-container").className = "unity-mobile";
-        canvas.className = "unity-mobile";
+  // CSSで90度回した時も、Unityの描画先は常に横長。CSSの外接矩形による自動リサイズを止める。
+  config.matchWebGLToCanvasSize = false;
+  const view = window.__rgViewport = { revision: 0, measure };
+  function measure() {
+    const visible = vv && vv.width > 0 && vv.height > 0;
+    const w = visible ? vv.width : window.innerWidth;
+    const h = visible ? vv.height : window.innerHeight;
+    if (!(w > 0 && h > 0)) return;
+    const x = visible ? vv.pageLeft : window.scrollX;
+    const y = visible ? vv.pageTop : window.scrollY;
+    const turn = w < h;
+    const angle = orientation ? orientation.angle : window.orientation;
+    const width = Math.max(w, h), height = Math.min(w, h);
+    // 高密度スマホの文字を鮮明にし、大画面ではピクセル総数を制限する。
+    const scale = Math.min(window.devicePixelRatio || 1, 2, Math.sqrt(1440000 / (width * height)));
+    const rw = Math.round(width * scale), rh = Math.round(height * scale);
+    const css = getComputedStyle(host);
+    const inset = edge => parseFloat(css.getPropertyValue("--safe-" + edge)) || 0;
+    const left = inset("left"), right = inset("right"), top = inset("top"), bottom = inset("bottom");
+    // 背景は端まで描き、操作パネルにだけノッチとホームバーの余白を渡す。
+    const side = turn ? Math.max(top, bottom) : Math.max(left, right);
+    const foot = turn ? left : bottom;
+    if (view.angle === angle && view.x === x && view.y === y && view.w === w && view.h === h &&
+        view.side === side && view.foot === foot && canvas.width === rw && canvas.height === rh) return;
 
-        // To lower canvas resolution on mobile devices to gain some
-        // performance, uncomment the following line:
-        config.devicePixelRatio = Math.min(window.devicePixelRatio || 1, 1.5);
+    host.style.left = x + "px";
+    host.style.top = y + "px";
+    host.style.width = width + "px";
+    host.style.height = height + "px";
+    host.style.transform = turn ? "translateX(" + w + "px) rotate(90deg)" : "none";
+    if (canvas.width !== rw) canvas.width = rw;
+    if (canvas.height !== rh) canvas.height = rh;
+    Object.assign(view, {x, y, w, h, turn, angle, side, foot, rw, rh, revision: view.revision + 1});
+    if (window.__rgTouch && window.__rgTouch.layout) window.__rgTouch.layout();
+  }
 
+  let raf, settle;
+  function update() {
+    if (!raf) raf = requestAnimationFrame(() => { raf = 0; measure(); });
+    // アプリ内ブラウザのバーが動き終わった後、通知なしで変わった寸法も読み直す。
+    clearTimeout(settle);
+    settle = setTimeout(measure, 320);
+  }
+  function restore() {
+    update();
+    setTimeout(update, 650);
+  }
+  window.addEventListener("resize", update);
+  window.addEventListener("orientationchange", restore);
+  window.addEventListener("pageshow", restore);
+  window.addEventListener("focus", restore);
+  document.addEventListener("visibilitychange", restore);
+  document.addEventListener("fullscreenchange", restore);
+  if (orientation && orientation.addEventListener) orientation.addEventListener("change", restore);
+  if (vv) {
+    vv.addEventListener("resize", update);
+    vv.addEventListener("scroll", update);
+  }
+  if (window.ResizeObserver) new ResizeObserver(update).observe(document.documentElement);
+  measure();
+  restore();
 
+  // 全画面の許可が必要なブラウザは最初の操作時だけ試す。拒否や解除後には強制しない。
+  async function lockLandscape() {
+    canvas.removeEventListener("touchend", lockLandscape);
+    canvas.removeEventListener("click", lockLandscape);
+    if (!orientation || typeof orientation.lock !== "function") return;
+    try {
+      if (!document.fullscreenElement && document.fullscreenEnabled &&
+          !window.matchMedia("(display-mode: standalone)").matches)
+        await document.documentElement.requestFullscreen({navigationUI:"hide"});
+      await orientation.lock("landscape");
+    } catch (_) {
+      // アプリが対応していなくても上の横長表示を保つ。
+    }
+    restore();
+  }
+  canvas.addEventListener("touchend", lockLandscape, { passive:true });
+  canvas.addEventListener("click", lockLandscape);
+}
+
+      if (/iPhone|iPad|iPod|Android/i.test(navigator.userAgent) ||
+          (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) {
+        setupMobileViewport(canvas, config);
       } else {
         // Desktop style: Render the game canvas in a window that can be maximized to fullscreen:
         canvas.style.width = "960px";

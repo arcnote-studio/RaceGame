@@ -189,13 +189,19 @@ public static class ProjectSetup
             string file = "/docs." + suffix;
             html = html.Replace(file + "\"", file + "?v=" + buildId + "\"");
         }
-        // 高解像度スマホで重くなりすぎないよう、描画解像度に上限をつける
-        html = html.Replace("// config.devicePixelRatio = 1;", "config.devicePixelRatio = Math.min(window.devicePixelRatio || 1, 1.5);");
-        // 回転前の device-height を固定せず、ブラウザの表示領域に追従する。デスクトップ版iPadにも適用。
-        html = html.Replace("width=device-width, height=device-height,", "width=device-width,")
-            .Replace("user-scalable=no, shrink-to-fit=yes", "user-scalable=no")
-            .Replace("/iPhone|iPad|iPod|Android/i.test(navigator.userAgent)",
-                "/iPhone|iPad|iPod|Android/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)");
+        // viewport は最初のレイアウト前に確定する。Unity標準のモバイル分岐だけを差し替える。
+        int mobile = html.IndexOf("if (/iPhone|iPad|iPod|Android/i.test(navigator.userAgent))", System.StringComparison.Ordinal);
+        int desktop = html.IndexOf("// Desktop style:", System.StringComparison.Ordinal);
+        if (mobile < 0 || desktop <= mobile)
+            throw new System.IO.InvalidDataException("UnityのWebテンプレートの端末判定を確認してください。");
+        html = html.Substring(0, mobile) + File.ReadAllText("Tools/MobileViewport.js") + @"
+      if (/iPhone|iPad|iPod|Android/i.test(navigator.userAgent) ||
+          (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) {
+        setupMobileViewport(canvas, config);
+      } else {
+        " + html.Substring(desktop);
+        html = html.Replace("<head>", @"<head>
+    <meta name=""viewport"" content=""width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"">");
         // 端末上の既存の保存先を保つため、productName はそのままで表示名だけ変更する。
         string title = System.Net.WebUtility.HtmlEncode(RaceHUD.GameTitle);
         File.Copy("Assets/Resources/Title/Wordmark.png", Path.Combine(BuildDir, "TemplateData/Wordmark.png"), true);
@@ -209,7 +215,11 @@ public static class ProjectSetup
       #unity-logo::before,#unity-logo::after{content:'';position:absolute;inset:0 0 auto;height:66.667%;background:url('TemplateData/Wordmark.png?v=" + buildId + @"') no-repeat top/100% 200%;}
       #unity-logo::after{top:auto;bottom:0;background-position:bottom;}
       #unity-progress-bar-empty{margin:14px auto 0;}
-      #unity-container.unity-mobile{inset:0;width:100%;height:100%;width:100dvw;height:100dvh;}
+      #unity-container.unity-mobile{
+        position:absolute;transform-origin:0 0;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none;
+        --safe-left:env(safe-area-inset-left,0px);--safe-right:env(safe-area-inset-right,0px);
+        --safe-top:env(safe-area-inset-top,0px);--safe-bottom:env(safe-area-inset-bottom,0px);
+      }
     </style>
   </head>");
         html = html.Replace("<title>Unity Web Player | RaceGame</title>", "<title>" + title + "</title>")
