@@ -663,7 +663,12 @@ public partial class RaceHUD : MonoBehaviour
             Label(new Rect(0,.314f*u,Screen.width,.069f*u),"HP  +"+Mathf.CeilToInt(ship.Restored),.044f,TextAnchor.MiddleCenter,RepairMint,true);
         if (cam==null || ship.Recovering) return;
         if (ship.GateActive && ship.RepairFlash<=0)
-            Label(new Rect(0,.314f*u,Screen.width,.069f*u),ship.SuperActive?"SUPER BOOST":ship.GateStreak>1 ? "BOOST  ×"+ship.GateStreak:"BOOST!",.044f,TextAnchor.MiddleCenter,Lemon,true);
+        {
+            string title=ship.SuperActive ? "SUPER BOOST" : "BOOST";
+            if(ship.GateStreak>1) title+="  ×"+ship.GateStreak;
+            else if(!ship.SuperActive) title+="!";
+            Label(new Rect(0,.314f*u,Screen.width,.069f*u),title,.044f,TextAnchor.MiddleCenter,Lemon,true);
+        }
         if (fraction<1) DrawGateMarker(ship,cam,game.track.Repairs,"HP+",RepairMint);
         DrawGateMarker(ship,cam,game.track.BoostGates,"BOOST",Lemon);
     }
@@ -995,7 +1000,7 @@ public partial class RaceHUD : MonoBehaviour
         DrawMap(ship);
         float r=MapRect.x-.021f*u;
         float speedFit=narrow?.736f:1f;
-        Label(new Rect(r-.475f*u,.018f*u,(.475f-.096f*speedFit)*u,.093f*u),ship.KmH.ToString("0"),.084f*speedFit,right,Color.white,true);
+        Label(new Rect(r-.475f*u,.018f*u,(.475f-.096f*speedFit)*u,.093f*u),ship.KmH.ToString("0"),.084f*speedFit,right,Color.white,true,true);
         Label(new Rect(r-.108f*u,.056f*u,.108f*u,.047f*u),"km/h",.032f*speedFit,right,Frost,true);
         int distance=Mathf.Max(0,Mathf.CeilToInt((me.cp+1)*game.track.Length/GameBootstrap.CpPerLap-ship.Progress));
         string next = me.cp+1==game.CpTotal?"FINISH":"NEXT CP";

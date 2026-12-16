@@ -522,9 +522,8 @@ public class SoundFx : MonoBehaviour
         // 同時に鳴る銃声と点火音にだけ余裕を作る。単独時の音量は維持する。
         bool gate=ship.GatePasses!=lastGate;
         bool ignite=gate || (ship.Boosting && !wasBoosting);
-        // HUDと同じ連続通過数を使う。2個目から半音ずつ上げ、次の単発や手動点火は原音に戻す。
-        float pitch=gate && ship.GateStreak>1 ? Mathf.Pow(2f,(ship.GateStreak-1)/12f) : 1f;
-        if(gate && ship.SuperActive) pitch=1.26f;
+        // 通過時の音程を使う。赤の残り時間と、今くぐったリングの色は別。
+        float pitch=gate ? ship.GatePitch : 1f;
         if(ignite) ignitionUntil=Time.time+(gate ? gateClip : burnClip).length/pitch;
         if(game.cannon.weapon==WeaponSpec.Beam)
         {
@@ -584,7 +583,7 @@ public class SoundFx : MonoBehaviour
         {
             lastGate = ship.GatePasses;
             Ignite(gate,pitch);
-            if(gate && ship.SuperActive && FxGain>0) oneShot.PlayOneShot(burnClip,.69f);
+            if(gate && ship.LastGateSuper && FxGain>0) oneShot.PlayOneShot(burnClip,.69f);
         }
         float spray=game.track.DistancePastFalls(ship.Progress);
         if(spray>=0 && spray<48 && lastWaterLap!=game.lap)

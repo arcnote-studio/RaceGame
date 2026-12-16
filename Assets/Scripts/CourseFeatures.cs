@@ -113,9 +113,7 @@ public partial class HoverShip
             {
                 LastPassage=Passage.None;
                 if (input.brake) return;
-                GateStreak=1;
-                lastGateIndex=-1;
-                IgniteGate();
+                IgniteGate(ring:false);
             }
             else
             {

@@ -34,7 +34,7 @@ public partial class Track
             gates.Add(new Gate(this,s,offset));
         }
 
-        // 最高速を上乗せせず約0.9秒間隔で加速をつなぐ。間隔はコース長に依存しない。
+        // 連続通過で速度が上がっても追えるよう、間隔はコース長に依存しない固定距離。
         void Single(float at,float x,float y) => gates.Add(new Gate(this,at,x,y));
         void Series(float at,float spacing,params Vector2[] line)
         {

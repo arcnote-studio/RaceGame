@@ -85,14 +85,27 @@ public partial class HoverShip : MonoBehaviour
     }
     public bool BoostOverheated { get; private set; }
     public const float GateDuration = 1.25f;
-    float gateEnd = -1f;
+    const float GateStep = .05f; // 2個目以降、機体のブースト最高速の5％ずつ加算
+    const float SuperPitch = 1.26f;
+    static readonly float Semitone = Mathf.Pow(2f,1f/12f);
+    float gateEnd = -1f, superEnd = -1f;
+    bool lastWasRing;
     public bool GateActive => Time.time < gateEnd;
-    public bool SuperActive => GateActive && superGate;
-    bool superGate;
+    public bool SuperActive => GateActive && Time.time < superEnd;
+    public bool LastGateSuper { get; private set; }
+    public float GatePitch { get; private set; } = 1f;
     public int GatePasses { get; private set; }
     public int GateStreak { get; private set; }
     public int BestGateStreak { get; private set; }
-    int lastGateIndex=-1;
+    float TargetSpeed
+    {
+        get
+        {
+            float limit=Boosting ? boostMaxSpeed : maxSpeed;
+            if(GateActive) limit*=1f+GateStep*(GateStreak-1);
+            return limit*speedMul*(1f+SlipBonus*slip);
+        }
+    }
     public const float RocketDuration = 1.5f;
     float rocketEnd = -1f, rocketLength = RocketDuration;
     public float RocketFraction => Mathf.Clamp01(RocketRemaining/rocketLength);
@@ -344,21 +357,9 @@ public partial class HoverShip : MonoBehaviour
         if (!controlEnabled || from >= FinishDistance) return;
         int index=track.CrossedBoostIndex(from,Progress,previous,new Vector2(X,Y));
         if(index<0) return;
-        if(input.brake && !track.BoostGates[index].apex) return;
         var gate=track.BoostGates[index];
-        bool linked=lastGateIndex+1==index;
-        // 交差の一点だけ共有する二列でも同じステップから次のアーチへつなげる。
-        if(gate.chain!=0 && lastGateIndex>=0)
-        {
-            var prev=track.BoostGates[lastGateIndex];
-            bool junction=track.CourseId==Track.Infinity && prev.total==5 && gate.total==5 &&
-                (prev.step==3 || gate.step==3) && gate.s-prev.s<230;
-            linked=gate.step==prev.step+1 && (prev.chain==gate.chain || junction);
-        }
-        GateStreak=GateActive && linked && gate.step>1 ? GateStreak+1:1;
-        BestGateStreak=Mathf.Max(BestGateStreak,GateStreak);
-        lastGateIndex=index;
-        if(track.BoostGates[index].apex)
+        if(input.brake && !gate.apex) return;
+        if(gate.apex)
         {
             ApexPasses++;
             // イン側のリングは、通過と同時にブレーキを離せなくても立ち上がりに使える。
@@ -367,17 +368,27 @@ public partial class HoverShip : MonoBehaviour
         IgniteGate(gate.super);
     }
 
-    void IgniteGate(bool extended=false)
+    void IgniteGate(bool extended=false, bool ring=true)
     {
         apexUntil=-1;
-        // 連続通過でも最高速は1回分。ブレーキで加速を解除できる。
+        // 赤から隣の黄色列へ移っても、加速中に実際に拾ったリングをつなぐ。
+        bool linked=ring && lastWasRing && GateActive;
+        lastWasRing=ring;
+        GateStreak=linked ? GateStreak+1 : 1;
+        BestGateStreak=Mathf.Max(BestGateStreak,GateStreak);
         GatePasses++;
+        LastGateSuper=extended;
+        GatePitch=linked ? GatePitch*Semitone : 1f;
+        if(extended) GatePitch=Mathf.Max(SuperPitch,GatePitch);
+
         launchTime=Time.time;
-        float until=Time.time+GateDuration*(extended?2.5f:1);
-        if(until>=gateEnd) { gateEnd=until; superGate=extended; }
+        if(!linked) superEnd=-1f;
+        if(extended) superEnd=Time.time+GateDuration*2.5f;
+        gateEnd=Mathf.Max(superEnd,Time.time+GateDuration);
         manualBoost = queuedBoost = false;
         boostTapLeft = 0;
-        Speed = Mathf.Max(Speed, .90f * boostMaxSpeed * speedMul);
+        // 連続通過の瞬間に新しい最高速まで押し上げ、次のフレームでもその速度を維持。
+        Speed=Mathf.Max(Speed,linked ? TargetSpeed : .90f*boostMaxSpeed*speedMul);
     }
 
     void LeaveTube()
@@ -468,7 +479,7 @@ public partial class HoverShip : MonoBehaviour
         if (brake) Speed = Mathf.Max(0f, Speed - brakePower * (Drifting ? driftBrakeScale * (driftArc>0 ? .56f : 1) : 1f) * dt);
         else if (controlEnabled)
         {
-            float target = (Boosting ? boostMaxSpeed : maxSpeed) * speedMul * (1f + SlipBonus * slip);
+            float target = TargetSpeed;
             if (Speed < target)
             {
                 float rate = Boosting ? 1.3f : accelRate;
