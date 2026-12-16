@@ -17,6 +17,10 @@ public partial class RaceHUD
     bool titleDrawn;
     const float ClashTime=.46f;
 
+    // 最初の操作で音が解禁される端末でも、難易度を選ぶまではタイトル曲を聴ける。
+    public bool UsesTitleMusic => page==Page.Title || page==Page.Difficulty ||
+        ((page==Page.Options || page==Page.Guide) && returnPage==Page.Title);
+
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     static void ResetTitle()
     {
@@ -132,6 +136,13 @@ public partial class RaceHUD
             if (flash>0) Fill(Box(0,0,1,1),new Color(.8f,.96f,1,.46f*flash*flash));
         }
         else Label(logo,GameTitle,.09f,TextAnchor.MiddleCenter,Color.white,true,true);
+
+        if (game.Sound.Blocked && game.Sound.Level(0)>0 && titleAge>=ClashTime)
+        {
+            var hint=new Rect((w-.54f*Unit)*.5f,TitleButton(0).y-.069f*Unit,.54f*Unit,.055f*Unit);
+            Fill(hint,Navy);
+            Label(hint,"タップで音楽スタート",.031f,TextAnchor.MiddleCenter,Color.white,true,true);
+        }
 
         for (int i=0;i<TitleLabels.Length;i++)
         {

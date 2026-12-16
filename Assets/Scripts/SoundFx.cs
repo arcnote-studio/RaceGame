@@ -1,6 +1,6 @@
 using UnityEngine;
 
-// エンジンや操作音は実行時に合成。装備音・加速音は Tools/FlightEffects.py、曲と声は Tools/RaceAudio.py で事前制作。
+// エンジンや操作音は実行時に合成。装備音・加速音は Tools/FlightEffects.py、コース曲と声は Tools/RaceAudio.py、画面別の曲は Tools/MenuMusic.py で事前制作。
 public class SoundFx : MonoBehaviour
 {
     public GameBootstrap game;
@@ -12,6 +12,8 @@ public class SoundFx : MonoBehaviour
     AudioSource radio, music;
     AudioClip[] signals;
     AudioClip raceMusic, afterglow, select, confirm;
+    AudioClip titleMusic, menuMusic;
+    RaceHUD hud;
     AudioSource menu;
     bool racing;
     AudioClip secondLap, finalLap, finish;
@@ -56,6 +58,7 @@ public class SoundFx : MonoBehaviour
         loopsPlaying = false;
         engine.Stop(); wind.Stop(); boost.Stop(); skid.Stop();
         music.Stop(); radio.Stop(); oneShot.Stop(); thrust.Stop(); gunSrc.Stop(); contact.Stop(); lockTone.Stop();
+        if (!racing) music.clip=null;
         // ポーズ中はゲーム内の時計も止まるので、次の耐久警告までの間隔を保つ。
         ClearWarnings(keepHullTimer:game.Paused);
         shotUntil=ignitionUntil=0;
@@ -65,6 +68,42 @@ public class SoundFx : MonoBehaviour
         blastUntil=0;
         StopSample();
         duckUntil = 0;
+    }
+
+    // 同じ音源でタイトル、選択、レース、ゴール、結果を順に再生する。
+    void PlayMusic(AudioClip clip, bool loop, float volume=0)
+    {
+        music.Stop();
+        music.clip=clip;
+        music.loop=loop;
+        musicEpoch=Time.time;
+        music.volume=volume;
+        music.Play();
+    }
+
+    void UpdateSelectionMusic()
+    {
+        // オプションの試聴音に別の曲を重ねない。
+        if (MusicGain==0 || menu.clip==raceMusic)
+        {
+            music.volume=0;
+            return;
+        }
+        bool title=hud.UsesTitleMusic;
+        var wanted=title ? (titleMusic ??= Read("Ignite")) : (menuMusic ??= Read("Transit"));
+        float dt=Time.unscaledDeltaTime;
+        if (music.clip!=wanted)
+        {
+            if (music.clip!=null)
+            {
+                music.volume=Mathf.MoveTowards(music.volume,0,dt*2.6f);
+                if (music.volume>0) return;
+            }
+            PlayMusic(wanted,true);
+        }
+        float gain=MusicGain*(title?.68f:.52f);
+        if (sampleUntil>0 && menu.clip!=null) gain*=.18f;
+        music.volume=Mathf.MoveTowards(music.volume,gain,dt*1.65f);
     }
 
     void ResumeLoops()
@@ -132,6 +171,7 @@ public class SoundFx : MonoBehaviour
         message = Channels[channel] + (value == 0 ? "　なし" : "   "+(25*value)+"%");
         sampleUntil = Time.unscaledTime+1.8f;
         if (value == 0 || Blocked) return;
+        if (channel==0) music.volume=0;
         menu.clip = channel==0 ? raceMusic : channel==1 ? signals[0] : channel==2 ? Shot : engine.clip;
         menu.pitch = channel==3 ? 1.12f : 1;
         menu.volume = channel==0 ? MusicGain*.54f : channel==1 ? VoiceGain :
@@ -193,6 +233,7 @@ public class SoundFx : MonoBehaviour
     public void Init(GameBootstrap g)
     {
         game = g;
+        hud = GetComponent<RaceHUD>();
         for (int i = 0; i < level.Length; i++)
             level[i] = Mathf.Clamp(PlayerPrefs.GetInt("volume." + i, 4), 0, 4);
         menu = gameObject.AddComponent<AudioSource>();
@@ -463,27 +504,24 @@ public class SoundFx : MonoBehaviour
         if (game.phase == GameBootstrap.Phase.Race && !racing)
         {
             racing = true;
-            music.clip = raceMusic;
-            music.loop = true;
-            music.volume = 0;
-            musicEpoch = Time.time;
-            music.Play();
+            PlayMusic(raceMusic,true);
         }
         if (game.player.finished)
         {
-            if (finishPlayed) return;
+            if (finishPlayed)
+            {
+                // 早めに結果を開いてもゴール曲を最後まで聴かせる。
+                if (music.clip==afterglow && Time.time-musicEpoch>=afterglow.length)
+                    PlayMusic(Read("Podium"),true);
+                return;
+            }
             finishPlayed = true;
             lockTone.Stop();
             if (gunSrc.loop) gunSrc.Stop();
             thrust.Stop();
             lockUntil=0;
             Call(finish);
-            music.Stop();
-            music.loop = false;
-            music.clip = afterglow;
-            musicEpoch = Time.time;
-            music.volume = MusicGain * .48f;
-            music.Play();
+            PlayMusic(afterglow,false,MusicGain*.48f);
         }
         else if (game.lap > 1 && game.lap != lastLap)
         {
@@ -497,7 +535,18 @@ public class SoundFx : MonoBehaviour
     {
         if (game == null || game.ship == null || game.ChangingScene || Blocked) return;
         if (sampleUntil > 0 && Time.unscaledTime >= sampleUntil) StopSample();
-        if (game.Paused || game.phase == GameBootstrap.Phase.Select) return;
+        if (game.Paused) return;
+        if (game.phase==GameBootstrap.Phase.Select)
+        {
+            UpdateSelectionMusic();
+            return;
+        }
+        // 同じシーンで発進する場合もカウントダウンに選択曲を持ち越さない。
+        if (!racing && music.clip!=null)
+        {
+            music.Stop();
+            music.clip=null;
+        }
         ResumeLoops();
         var ship = game.ship;
         float dt = Time.deltaTime;
@@ -527,7 +576,8 @@ public class SoundFx : MonoBehaviour
         thrust.volume=FxGain*strength*roomForPair*(1-.32f*alert)*(1-impactMix*.54f)*(1-cue*.44f)*(speaking?.51f:1);
         float bed = (1-alert*.4f) * (1-cue*.33f) * (1-impactMix*.57f) * AmbienceGain * .78f * (finishPlayed ? .17f : speaking ? .43f : 1);
         radio.volume = VoiceGain*Mathf.Lerp(1,SharedHeadroom,cue);
-        float mix = finishPlayed ? 1 : .54f*(1-.38f*alert)*(1-.48f*impactMix)*(1-.30f*cue);
+        float mix = finishPlayed ? (music.clip==afterglow ? 1f : .60f)
+            : .54f*(1-.38f*alert)*(1-.48f*impactMix)*(1-.30f*cue);
         music.volume = Mathf.MoveTowards(music.volume, MusicGain * mix * (speaking ? .48f : 1), dt*1.3f);
         oneShot.volume = FxGain * (finishPlayed ? .08f : speaking ? .56f : 1);
         gunSrc.volume = oneShot.volume * roomForPair * (1-alert*.40f) * (1-impactMix*.76f) * (1-cue*.44f);
