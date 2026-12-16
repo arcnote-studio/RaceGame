@@ -193,7 +193,7 @@ internal sealed class RaceSales : MonoBehaviour
             }
             catch (Exception) { consent = false; }
         }
-        if (initialized && consent && loadForRace && game && !game.Practice && !game.ChangingScene &&
+        if (initialized && consent && loadForRace && game && !game.ChangingScene &&
             (game.phase == GameBootstrap.Phase.Countdown || game.phase == GameBootstrap.Phase.Race))
         {
             loadForRace = false;

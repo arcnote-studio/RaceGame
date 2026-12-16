@@ -31,7 +31,17 @@ def stage(tmp):
         shutil.copyfile(ROOT / relative, tmp / relative)
     subprocess.run(["git", "apply", "--check", PATCH], cwd=tmp, check=True)
     subprocess.run(["git", "apply", PATCH], cwd=tmp, check=True)
-    print("PASS: staged hooks against current result and option screens")
+    # Practice draws a separate result screen, then returns early from DrawResults.
+    scripts = tmp / "Assets/Scripts"
+    menus = (scripts / "RaceHUD.Menus.cs").read_text(encoding="utf-8-sig")
+    draw = menus.split("void DrawResults()", 1)[1]
+    if draw.index("game.ResultsPainted();") > draw.index("if (game.Practice)"):
+        raise AssertionError("Practice results bypassed the result exit hook")
+    bootstrap = (scripts / "GameBootstrap.cs").read_text(encoding="utf-8-sig")
+    sales = (RUNTIME / "RaceSales.cs").read_text(encoding="utf-8-sig")
+    if re.search(r"resultExit\.(Presented|Leave)\([^;]*\bPractice\b", bootstrap) or "game.Practice" in sales:
+        raise AssertionError("Practice must use the same preload and exit checks as every race")
+    print("PASS: staged race and practice result hooks, ad preload and option screen")
 
 
 def font_check(tmp):

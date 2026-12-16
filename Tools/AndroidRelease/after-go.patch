@@ -5,7 +5,7 @@
 
 +#if UNITY_ANDROID && !UNITY_EDITOR && SGR_GOOGLE_PLAY
 +    readonly ResultExit resultExit = new ResultExit();
-+    internal void ResultsPainted() => resultExit.Presented(player.finished, Practice, TestRun);
++    internal void ResultsPainted() => resultExit.Presented(player.finished, TestRun);
 +#endif
 +
      void Awake()
@@ -23,7 +23,7 @@
 +        var sales = RaceSales.Current;
 +        if (sales != null && phase == Phase.Results)
 +        {
-+            resultExit.Leave(player.finished && !Practice && !TestRun,
++            resultExit.Leave(player.finished && !TestRun,
 +                sales.Rights.CanAdvertise, sales.TryShow, () => LoadRound(plan));
 +            return;
 +        }
@@ -45,12 +45,13 @@
 +#endif
          page = target;
          cursor = target == Page.Difficulty ? (int)difficulty : 0;
-@@ -743,4 +746,7 @@
+@@ -788,5 +791,8 @@
+     void DrawResults()
      {
-         if (game.Practice) { DrawPracticeResults(); return; }
 +#if UNITY_ANDROID && !UNITY_EDITOR && SGR_GOOGLE_PLAY
 +        game.ResultsPainted();
 +#endif
+         if (game.Practice) { DrawPracticeResults(); return; }
          var p=game.Plan;
          bool cup=p.Count>1;
 --- a/Assets/Scripts/RaceHUD.Options.cs

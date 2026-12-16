@@ -17,29 +17,43 @@ static class Offline
         bool Display(Action cb) { ++shown; close = cb; return true; }
         void Move() { ++moved; }
 
-        // Outside results, practice, debug shortcuts, unfinished, paid, and never painted.
+        // Outside results, debug shortcuts, unfinished, paid, and never painted.
         void Excluded(string scenario, bool goal = true, bool results = true, bool free = true,
-                      bool practice = false, bool test = false, bool painted = true)
+                      bool test = false, bool painted = true)
         {
             var gate = new ResultExit();
-            if (painted) gate.Presented(goal, practice, test);
+            if (painted) gate.Presented(goal, test);
             gate.Leave(results, free, Display, Move);
             Expect(shown == 0, scenario);
         }
         Excluded("retire", goal: false);
-        Excluded("practice", practice: true);
         Excluded("purchased", free: false);
         Excluded("not on results", results: false);
         Excluded("developer race", test: true);
         Excluded("no result displayed", painted: false);
-        Expect(moved == 6, "excluded races still advance");
+        Expect(moved == 5, "excluded races still advance");
+
+        // Practice has the same finish gate, whether leaving for the menu or flying again.
+        foreach (string action in new[] { "practice menu", "practice retry" })
+        {
+            shown = moved = 0;
+            var practice = new ResultExit();
+            practice.Presented(true, false);
+            Expect(shown == 0, action + " waits for exit");
+            string destination = null;
+            practice.Leave(true, true, Display, () => destination = action);
+            practice.Leave(true, true, Display, () => destination = "duplicate tap");
+            Expect(shown == 1 && destination == null, action + " shows once");
+            close();
+            Expect(destination == action, action + " resumes");
+        }
 
         shown = moved = 0;
         for (int race = 0; race < 6; ++race)
         {
             var gate = new ResultExit();
-            gate.Presented(true, false, false);
-            gate.Presented(true, false, false);
+            gate.Presented(true, false);
+            gate.Presented(true, false);
             Expect(shown == race, "viewing results or awards");
             gate.Leave(true, true, Display, Move);
             gate.Leave(true, true, Display, Move);
@@ -57,7 +71,7 @@ static class Offline
         })
         {
             var gate = new ResultExit();
-            gate.Presented(true, false, false);
+            gate.Presented(true, false);
             gate.Leave(true, true, send, Move);
             Expect(moved == ++expected, "failed or unavailable ad");
         }
