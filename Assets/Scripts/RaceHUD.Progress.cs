@@ -13,7 +13,7 @@ public partial class RaceHUD
     Rect PracticeRect => Box(.04f,.83f,.193f,.112f);
     Rect LogRect => Box(.246f,.83f,.207f,.112f);
     Rect ResumeRect => Box(.04f,.685f,.413f,.117f);
-    Rect SaveRect(int i) => Box(.051f,.185f+i*.108f,.898f,.096f);
+    Rect SaveRect(int i) => Box(.051f,.163f+i*.101f,.898f,.096f);
     Rect AwardRect => Box(.29f,.009f,.294f,.093f);
     Rect LogTab(int i) => Box(.049f+i*.201f,.145f,.192f,.089f);
     Rect LogLevel => Box(.687f,.145f,.264f,.089f);
@@ -22,7 +22,7 @@ public partial class RaceHUD
     void ReadSaves()
     {
         saves.Clear();
-        for (int i=(int)Mode.CupA;i<=(int)Mode.Extreme;i++)
+        for (int i=(int)Mode.CupA;i<=(int)Mode.Master;i++)
         {
             var plan=RacePlan.LoadProgress((Mode)i);
             if (plan!=null) saves.Add(plan);
@@ -151,7 +151,7 @@ public partial class RaceHUD
     void DrawCourseScores()
     {
         Text(Box(.058f,.242f,.884f,.064f),"得点順位　　１位 金　／　２位 銀　／　３位 銅",.029f,Frost);
-        for(int row=0;row<6;row++)
+        for(int row=0;row<RacePlan.Flights[group].Length;row++)
         {
             int id=RacePlan.Flights[group][row];
             int pts=FlightLog.BestScore(id,bookLevel), medal=FlightLog.Medal(id,bookLevel);
@@ -185,6 +185,7 @@ public partial class RaceHUD
         for (int row=0;row<FlightLog.PerGroup;row++)
         {
             int i=group*FlightLog.PerGroup+row;
+            if(i>=FlightLog.Awards.Length) break;
             var item=FlightLog.Awards[i];
             int progress=FlightLog.Value(i);
             bool earned=FlightLog.Earned(i);

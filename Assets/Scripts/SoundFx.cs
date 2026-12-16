@@ -524,6 +524,7 @@ public class SoundFx : MonoBehaviour
         bool ignite=gate || (ship.Boosting && !wasBoosting);
         // HUDと同じ連続通過数を使う。2個目から半音ずつ上げ、次の単発や手動点火は原音に戻す。
         float pitch=gate && ship.GateStreak>1 ? Mathf.Pow(2f,(ship.GateStreak-1)/12f) : 1f;
+        if(gate && ship.SuperActive) pitch=1.26f;
         if(ignite) ignitionUntil=Time.time+(gate ? gateClip : burnClip).length/pitch;
         if(game.cannon.weapon==WeaponSpec.Beam)
         {
@@ -583,6 +584,7 @@ public class SoundFx : MonoBehaviour
         {
             lastGate = ship.GatePasses;
             Ignite(gate,pitch);
+            if(gate && ship.SuperActive && FxGain>0) oneShot.PlayOneShot(burnClip,.69f);
         }
         float spray=game.track.DistancePastFalls(ship.Progress);
         if(spray>=0 && spray<48 && lastWaterLap!=game.lap)

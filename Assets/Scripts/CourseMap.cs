@@ -7,6 +7,7 @@ sealed class CourseMap
     const int Width=256, Height=184, Steps=512;
     readonly Vector2[] path=new Vector2[Steps+1];
     readonly Track track;
+    readonly Vector2[] fork;
     public readonly Texture2D diagram;
 
     public CourseMap(Track track):this(track.CourseId,track) {}
@@ -18,6 +19,9 @@ sealed class CourseMap
         this.track=track;
         bool coil=id==Track.HelixId;
         var knots=Track.Courses[id].path;
+        // 選択画面は制御点間隔が不均一なので、分岐位置はサンプル番号でなく道のりから求める。
+        float[] distance=id==Track.Split && track==null ? new float[Steps+1] : null;
+        Vector3 previous=default;
         Vector2 low=new(float.MaxValue,float.MaxValue), high=-low;
         for(int i=0;i<=Steps;i++)
         {
@@ -31,6 +35,8 @@ sealed class CourseMap
                 int k=Mathf.FloorToInt(t)%n;
                 p=Track.Centripetal(knots[(k+n-1)%n],knots[k],knots[(k+1)%n],knots[(k+2)%n],t-Mathf.Floor(t));
                 p.y*=Track.Pace/Track.HScale;
+                if(distance!=null && i>0) distance[i]=distance[i-1]+Vector3.Distance(p,previous)*Track.HScale;
+                previous=p;
             }
             var pt=new Vector2(p.x,coil?p.z*.58f+p.y*.815f:p.z);
             low=Vector2.Min(low,pt);
@@ -41,6 +47,22 @@ sealed class CourseMap
         var center=new Vector2(Width,Height)*.5f;
         for(int i=0;i<=Steps;i++) path[i]=center+(path[i]-(low+high)*.5f)*scale;
 
+        if(id==Track.Split)
+        {
+            // 上下の分岐も判別できるように横幅を広げて描画。橙の線が短縮・加速側。
+            fork=new Vector2[Steps+1];
+            float length=track!=null ? track.Length : distance[Steps];
+            for(int i=1;i<Steps;i++)
+            {
+                float s=distance!=null ? distance[i] : length*i/Steps;
+                bool upper=s>length*.42f;
+                float d=s-Track.ForkStart(length,upper);
+                float ramp=Mathf.SmoothStep(0,1,Mathf.Min(d,Track.ForkLength-d)/400);
+                Vector2 v=(path[i+1]-path[i-1]).normalized;
+                fork[i]=new Vector2(v.y,-v.x)*(ramp*9);
+            }
+        }
+
         var plot=new Color32[Width*Height];
         Color32 edge=new(7,23,53,245), air=new(197,237,255,255), tube=new(46,204,255,255);
         void Stroke(Vector2 a,Vector2 b,float r,Color32 ink)
@@ -49,6 +71,8 @@ sealed class CourseMap
             float inv=1/Mathf.Max(.000001f,v.sqrMagnitude);
             int x0=(int)(Mathf.Min(a.x,b.x)-r-1),y0=(int)(Mathf.Min(a.y,b.y)-r-1);
             int x1=(int)(Mathf.Max(a.x,b.x)+r+1),y1=(int)(Mathf.Max(a.y,b.y)+r+1);
+            x0=Mathf.Max(0,x0); y0=Mathf.Max(0,y0);
+            x1=Mathf.Min(Width-1,x1); y1=Mathf.Min(Height-1,y1);
             for(int y=y0;y<=y1;y++)
             for(int x=x0;x<=x1;x++)
             {
@@ -57,11 +81,22 @@ sealed class CourseMap
                 if((delta-v*f).sqrMagnitude<=r*r) plot[y*Width+x]=ink;
             }
         }
-        for(int i=0;i<Steps;i++) Stroke(path[i],path[i+1],5,edge);
+        for(int pass=0;pass<2;pass++)
         for(int i=0;i<Steps;i++)
         {
             bool tunnel=track!=null && track.InTube(track.Length*(i+.5f)/Steps);
-            Stroke(path[i],path[i+1],track==null?4.7f:tunnel?3.8f:2.45f,tunnel?tube:air);
+            float stroke=pass==0?5:track==null?4.7f:tunnel?3.8f:2.45f;
+            if(fork!=null && (fork[i]!=Vector2.zero || fork[i+1]!=Vector2.zero))
+            {
+                for(int side=-1;side<=1;side+=2)
+                {
+                    bool upper=distance!=null ? distance[i]>distance[Steps]*.42f : i>Steps*.42f;
+                    bool fast=upper?side>0:side<0;
+                    Stroke(path[i]+fork[i]*side,path[i+1]+fork[i+1]*side,stroke,
+                        pass==0?edge:fast?new Color32(255,189,68,255):tube);
+                }
+            }
+            else Stroke(path[i],path[i+1],stroke,pass==0?edge:tunnel?tube:air);
         }
         for(int i=0;i<(track==null?1:GameBootstrap.CpPerLap);i++)
         {
@@ -79,11 +114,12 @@ sealed class CourseMap
         diagram.Apply(true,true);
     }
 
-    public Vector2 Position(float progress,Rect rect,out float heading)
+    public Vector2 Position(float progress,Rect rect,out float heading,int branch=0)
     {
         float cursor=track.Wrap(progress)*Steps/track.Length;
         int i=Mathf.Min(Steps-1,(int)cursor);
         var p=Vector2.Lerp(path[i],path[i+1],cursor-i);
+        if(fork!=null && branch!=0) p+=Mathf.Sign(branch)*Vector2.Lerp(fork[i],fork[i+1],cursor-i);
         Vector2 v=path[(i+2)%Steps]-path[(i+Steps-1)%Steps];
         heading=Mathf.Atan2(v.x,v.y)*Mathf.Rad2Deg;
         return new Vector2(rect.x+p.x*rect.width/Width,rect.yMax-p.y*rect.height/Height);
@@ -122,7 +158,7 @@ public partial class RaceHUD
         float u=Unit;
         Fill(map,new Color(.017f,.052f,.127f,.72f));
         GUI.DrawTexture(map,courseMap.diagram);
-        var pt=courseMap.Position(ship.Progress,map,out float direction);
+        var pt=courseMap.Position(ship.Progress,map,out float direction,ship.Branch);
         Icon(6,pt,Mathf.Max(14,u*.043f),1,direction,outline:true);
         float height=game.track.Point(ship.Progress,ship.X,ship.Y).y;
         var caption=new Rect(map.x,map.yMax,map.width,CaptionHeight);

@@ -12,6 +12,7 @@ public partial class Track
     // 先頭は各磁気チューブの内壁。その後に、自由飛行のリングを進行順で格納する。
     void BuildBoostGates()
     {
+        if(MasterCourse) { BuildMasterBoosts(); return; }
         int[] angles=CourseId switch
         {
             0 => new[]{0, 90, -90}, 1 => new[]{-90, 180, 90},
@@ -119,7 +120,8 @@ public partial class Track
             origin=gate.world,
             rotation=Quaternion.LookRotation(f,up)*Quaternion.AngleAxis(roll*Mathf.Rad2Deg,Vector3.forward)
         };
-        var glow = new Color32(255,216,68,255);
+        var glow = gate.super ? new Color32(255,56,67,255) : new Color32(255,216,68,255);
+        var trimColor=gate.super ? White : Gold;
         var shell = new Color32(49,33,53,180);
         // 筒では走行面と交わる位置までのアーチ。空中では中央を開けた二重の加速リング。
         const float r = BoostRadius;
@@ -128,12 +130,12 @@ public partial class Track
         int steps = wall ? 24 : 48;
         mesh.Arc(shell,steps,trim,end,R(-2,r),R(-2,r+3.4f),R(1,r+4),R(3,r+2.6f),R(3,r),R(-2,r));
         mesh.Arc(glow,steps,trim,end,R(-2.15f,r+1.65f),R(-2.15f,r-.1f),R(3,r-.1f));
-        mesh.Arc(Gold,steps,trim,end,R(5,r+1),R(6,r+2.5f),R(7,r+1));
+        mesh.Arc(trimColor,steps,trim,end,R(5,r+1),R(6,r+2.5f),R(7,r+1));
         int parts=wall?4:10;
         for (int j=0; j<parts; j++)
         {
             float mid=Mathf.Lerp(trim,end,(j+.5f)/parts);
-            mesh.Arc(Orange,5,mid-13,mid+13,R(-2.22f,r+2),R(-2.22f,r+3.4f),R(1,r+4.1f));
+            mesh.Arc(gate.super?White:Orange,5,mid-13,mid+13,R(-2.22f,r+2),R(-2.22f,r+3.4f),R(1,r+4.1f));
             mesh.Arc(Ivory,2,mid-2,mid+2,R(-2.35f,r+2),R(-2.35f,r+3.8f),R(2,r+4.3f));
         }
 
@@ -152,7 +154,7 @@ public partial class Track
             {
                 float a=j*3.5f,b=a+3.5f,z=-53+k*17;
                 float l=z-Mathf.Abs(a)*.48f, h=z-Mathf.Abs(b)*.48f;
-                mesh.Face(k==2?glow:Gold,Mark(a,l),Mark(b,h),Mark(b,h+7),Mark(a,l+7));
+                mesh.Face(k==2?glow:trimColor,Mark(a,l),Mark(b,h),Mark(b,h+7),Mark(a,l+7));
                 mesh.Face(Ivory,Mark(a,l+7),Mark(b,h+7),Mark(b,h+8),Mark(a,l+8));
             }
         }
@@ -164,11 +166,22 @@ public partial class Track
             {
                 float x=side*(r+5+k*7);
                 foreach (int half in new[]{-1,1})
-                    mesh.Face(k==0?glow:Gold,new Vector3(x,0,-2),new Vector3(x+side*6,half*11,0),
+                    mesh.Face(k==0?glow:trimColor,new Vector3(x,0,-2),new Vector3(x+side*6,half*11,0),
                         new Vector3(x+side*11,half*11,0),new Vector3(x+side*5,0,-2));
             }
         }
         // 内側のゲートは金の輪と二重の白い縁。ブレーキを離すまで加速を予約できる。
+        if(gate.super)
+        {
+            mesh.origin=gate.world;
+            mesh.rotation=Quaternion.LookRotation(f,up)*Quaternion.AngleAxis(gate.RollDegrees,Vector3.forward);
+            if (!wall) mesh.rotation=Quaternion.LookRotation(f,up);
+            for(int j=0;j<3;j++)
+            {
+                float z=-7-j*6, ring=r+4+j*2;
+                mesh.Arc(j==1?White:glow,steps,wall?21:0,wall?159:360,R(z,ring),R(z,ring+1.6f),R(z+2,ring));
+            }
+        }
         if(gate.apex)
         {
             mesh.Arc(Ivory,48,0,360,R(-2.6f,r+5.5f),R(-2.6f,r+7),R(1,r+6));

@@ -42,7 +42,7 @@ public sealed class FlightGuide
         float lastPitch = float.NegativeInfinity;
         for (float s=spacing*.86f; s<track.Length-72; s+=spacing)
         {
-            if (track.InTube(s,82) || track.NearFeature(s,108,108,out _,out _)) continue;
+            if (track.ForkAt(s,out _) || track.InTube(s,82) || track.NearFeature(s,108,108,out _,out _)) continue;
             float cp=track.Length/GameBootstrap.CpPerLap;
             if (Mathf.Abs(s-Mathf.Round(s/cp)*cp)<58) continue;
             track.Frame(s,out var p,out var f,out var right,out var up);
@@ -83,7 +83,7 @@ public sealed class FlightGuide
         float lastTurnSign = float.NegativeInfinity;
         for (float s = 0; s < track.Length; s += Track.LightSpacing)
         {
-            if (track.InTube(s, 65) || track.NearFeature(s,80,80,out _,out _)) continue;
+            if (track.ForkAt(s,out _) || track.InTube(s, 65) || track.NearFeature(s,80,80,out _,out _)) continue;
             track.Frame(s, out var p, out var forward, out var right, out var up);
             track.Frame(s-45, out _, out var before, out _, out _);
             track.Frame(s+120, out _, out var after, out _, out _);

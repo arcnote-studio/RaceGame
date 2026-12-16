@@ -14,7 +14,7 @@ public static class FlightLog
         }
     }
 
-    public static readonly string[] Groups={"飛行","順位","得点","射撃","操縦","連戦"};
+    public static readonly string[] Groups={"飛行","順位","得点","射撃","操縦","連戦","マスター"};
     public const int PerGroup=6;
     // 保存済みの番号と対応するので並べ替えない。
     public static readonly Award[] Awards={
@@ -22,7 +22,7 @@ public static class FlightLog
         new("常連パイロット","通算10レース完走",10),
         new("空のベテラン","通算50レース完走",50),
         new("遠征隊","6コースを完走",6),
-        new("世界一周","全24コースを完走",24),
+        new("世界一周","24コースを完走",24),
         new("乗りこなし","全8機で完走",8),
 
         new("表彰台","得点3位以内"),
@@ -37,7 +37,7 @@ public static class FlightLog
         new("スコアマスター","1レースで16,000点",16000),
         new("十万点突破","通算100,000点",100000),
         new("オールラウンダー","4機でそれぞれ10,000点",4),
-        new("メダルコレクター","全24コースでメダル獲得",24),
+        new("メダルコレクター","24コースでメダル獲得",24),
 
         new("最初の一撃","的を1個破壊"),
         new("狙い撃ち","1レースで的を10個破壊",10),
@@ -57,8 +57,12 @@ public static class FlightLog
         new("スラローム制覇","スラローム6連戦を完走"),
         new("テクニカル制覇","テクニカル6連戦を完走"),
         new("極限飛行","エクストリーム6連戦を完走"),
-        new("全クラス完走","4クラスの6連戦を完走",4),
-        new("総合チャンピオン","クラス6連戦で総合1位")
+        new("４クラス完走","４つの６連戦を完走",4),
+        new("総合チャンピオン","クラス連戦で総合1位"),
+        new("マスター制覇","マスター4連戦を完走"),
+        new("全コース踏破","全28コースを完走",28),
+        new("宝石ハンター","PRISM SEAで的の得点6,000点",6000),
+        new("マスター王者","マスター4連戦で総合1位")
     };
 
     const string Key="flight.log.1";
@@ -124,7 +128,7 @@ public static class FlightLog
     static void Recount()
     {
         int courses=Qualified(data.scores,1);
-        Best(3,courses); Best(4,courses);
+        Best(3,courses); Best(4,courses); Best(37,courses);
         Best(5,Qualified(data.ships,1));
         Best(16,Qualified(data.ships,10000));
         Best(17,Qualified(data.medals,1));
@@ -159,9 +163,15 @@ public static class FlightLog
         if (rocket) Best(24,1);
         Best(25,s.GatePasses); Best(26,s.BestGateStreak);
         Best(27,s.DriftBoosts); Best(28,s.ApexPasses); Best(29,s.Blocks);
+        if (plan.Course==Track.Prism) Best(38,player.targetScore);
         if (plan.ClassSeries && !plan.HasNext)
         {
-            Best(30+(int)plan.mode-(int)RacePlan.Mode.Cruise,1);
+            if (plan.mode==RacePlan.Mode.Master)
+            {
+                Best(36,1);
+                if (overall==1) Best(39,1);
+            }
+            else Best(30+plan.ClassIndex,1);
             Best(34,Value(30)+Value(31)+Value(32)+Value(33));
             if (overall==1) Best(35,1);
         }

@@ -10,14 +10,15 @@ public partial class Track
         public readonly Vector2 offset;
         public readonly Vector3 world;
         public readonly int step, total;
-        public readonly bool apex;
+        public readonly bool apex,super;
+        public readonly int chain;
         public float RollDegrees => Mathf.Atan2(offset.x,-offset.y)*Mathf.Rad2Deg;
         public Gate(Track track,float fraction,float x,float y)
             : this(track, track.Length * fraction, new Vector2(x,y)) { }
 
-        public Gate(Track track,float distance,Vector2 location,int step=1,int total=1,bool apex=false)
+        public Gate(Track track,float distance,Vector2 location,int step=1,int total=1,bool apex=false,bool super=false,int chain=0)
         {
-            this.apex=apex;
+            this.apex=apex; this.super=super; this.chain=chain;
             this.step=step; this.total=total;
             s = distance;
             offset = location;
@@ -34,12 +35,21 @@ public partial class Track
             new Gate(this,CourseId==2?.478f:.60f,31,CourseId==HighriseId?1:-14),
             new Gate(this,.934f,-8,CourseId==HighriseId?2:-5)
         };
-        if(NewCircuit)
+        if(CourseId==Split)
+            Repairs=new[]{new Gate(this,.279f,20,-16),new Gate(this,.514f,-22,5),new Gate(this,.934f,12,-8)};
+        else if(CourseId==Infinity)
+            Repairs=new[]{WallGate(.266f,-92),WallGate(.516f,150),WallGate(.827f,-70)};
+        else if(NewCircuit)
             for(int i=0;i<Repairs.Length;i++)
                 Repairs[i]=new Gate(this,OpenStation(Repairs[i].s,avoidRepairs:false),Repairs[i].offset);
         foreach (var gate in Repairs)
         {
             Frame(gate.s,out _,out var f,out _,out var u);
+            if(InTube(gate.s))
+            {
+                WallRepair(gate,f,u);
+                continue;
+            }
             var hoop = new AeroMesh { origin=gate.world, rotation=Quaternion.LookRotation(f,u) };
             var mint=new Color32(48,255,135,255);
             var dark=new Color32(7,62,65,180);

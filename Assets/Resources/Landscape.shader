@@ -169,6 +169,42 @@ Shader "RaceGame/Landscape"
                 else if(i.color.a<.7) col=stone(i.world,n);
                 else if(i.color.a<.9) col=river(i.world,v);
                 else col=albedo*(.71+.82*saturate(dot(n,half3(-.53,.52,.67))));
+                if(_Route>23.5 && _Route<26.5)
+                {
+                    if(_Route<24.5 && i.color.a>.5 && i.color.a<.7)
+                    {
+                        half wet=sin(i.world.y*.075+i.world.x*.055);
+                        col=col*half3(.85,1.08,1.04)+half3(.014,.046,.06)*(.9+.23*wet);
+                    }
+                    if(_Route>24.5 && _Route<25.5 && i.color.a>.5)
+                    {
+                        float strata=.76+.13*sin(i.world.y*.24+i.world.x*.018)+.1*sin(i.world.z*.06);
+                        if(i.color.a>.7)
+                        {
+                            half dune=sin(i.world.x*.033+sin(i.world.z*.021)*3);
+                            col=half3(.55,.15,.037)*(.82+.114*dune+.068*sin(i.world.z*.32+dune*4));
+                        }
+                        else col=(col.g+.032)*half3(2.4,.64,.27)*strata;
+                    }
+                    if(_Route>25.5)
+                    {
+                        half w=saturate(dot(reflect(-v,n),normalize(float3(-.47,.2,.89))));
+                        if(i.color.a>.9)
+                        {
+                            half3 facet=albedo*(.35+.28*n.x+.37*n.z+.24*n.y);
+                            half3 glint=.33+.25*cos(6.28*(float3(.24,.51,.83)+dot(n,v)+i.world.y*.001));
+                            col=facet+glint*(.24+.56*pow(1-saturate(dot(n,v)),2));
+                            col+=half3(1,.64,.45)*(.47*pow(w,6)+1.7*pow(w,26));
+                        }
+                        else if(i.color.a>.7)
+                        {
+                            float swell=sin(i.world.x*.044+_Time.y+sin(i.world.z*.073))+sin(i.world.z*.34+_Time.y*2);
+                            col=col*half3(.76,.36,1.33)+half3(.1,.024,.17);
+                            col+=half3(1,.41,.16)*(.86+.35*swell)*pow(w,13);
+                            col+=half3(.15,.087,.27)*smoothstep(.35,.85,ripple(i.world.xz*.009+swell*.025));
+                        }
+                    }
+                }
                 // 峡谷では手前の岩の陰影を残し、対岸の稜線から青い霞に溶かす。
                 float haze=_Route>3.5 ? smoothstep(295,2160,d) : smoothstep(150,2010,d);
                 half3 sky=Horizon(_Route);

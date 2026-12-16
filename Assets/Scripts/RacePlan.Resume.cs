@@ -32,7 +32,7 @@ public sealed partial class RacePlan
 
     public static RacePlan LoadProgress(Mode mode)
     {
-        if ((int)mode<(int)Mode.CupA || (int)mode>(int)Mode.Extreme) return null;
+        if ((int)mode<(int)Mode.CupA || mode==Mode.Practice || (int)mode>(int)Mode.Master) return null;
         string json=PlayerPrefs.GetString(Slot(mode),"");
         if (string.IsNullOrEmpty(json)) return null;
         SaveData data;

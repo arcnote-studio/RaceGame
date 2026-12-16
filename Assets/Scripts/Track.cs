@@ -289,7 +289,26 @@ public partial class Track : MonoBehaviour
             new(0,150,0,0),new(0,241,1400,330),new(890,428,2200,193),new(2200,237,1180,304),
             new(1120,212,788,199),new(2790,463,110,244),new(1790,189,-1630,247),
             new(910,280,-540,201),new(0,146,-1130,290))),
-        Expansion("STORM EYE","Star turns / lightning","Fulminate",.166f,.622f,Star())
+        Expansion("STORM EYE","Star turns / lightning","Fulminate",.166f,.622f,Star()),
+        new("SPLIT FALLS","Twin canyon forks","Whitewater",Round(
+            new(0,190,0,0),new(0,220,2930,330),new(780,330,3460,325),new(1690,244,2770,340),
+            new(1690,257,-210,304),new(2360,170,-755,212),new(1140,144,-1390,405),
+            new(0,192,-825,314)),new[]{.036f,.113f,.16f,.205f,.296f,.454f,.489f,.574f,.62f,.66f,.77f,.883f,.944f},
+            new Vector2(.33f,.409f)),
+        new("MASS DRIVER","Launch / super boost","Railburst",Round(
+            new(0,142,0,0),new(0,150,3740,395),new(1120,571,5300,365),new(2780,231,5040,245),
+            new(2780,139,3300,220),new(1510,117,3300,208),new(1510,121,2830,208),
+            new(3090,299,2150,300),new(3120,180,-980,345),new(1980,120,-1460,225),
+            new(1160,270,-720,318),new(0,126,-1000,337)),System.Array.Empty<float>(),
+            new Vector2(.125f,.201f),new Vector2(.657f,.718f)),
+        new("PRISM SEA","Crystal score run","Refraction",Round(
+            new(0,113,0,0),new(0,113,1860,646),new(-770,161,2980,596),new(690,105,4090,760),
+            new(2470,142,2820,683),new(1700,100,1240,728),new(2470,202,130,600),
+            new(1330,124,-1210,592),new(0,104,-910,500)),System.Array.Empty<float>(),new Vector2(.414f,.481f)),
+        new("INFINITY TUBE","360 degree wall ride","Axial",Round(
+            new(0,302,0,0),new(0,301,1430,486),new(-840,490,2400,497),new(390,666,3340,484),
+            new(1970,393,2810,453),new(1010,275,1500,517),new(2370,480,870,481),
+            new(1680,693,-980,496),new(0,314,-1240,508)),System.Array.Empty<float>(),new Vector2(.053f,.952f))
     };
     public int CourseId { get; private set; }
     public Course Route => Courses[CourseId];
@@ -311,7 +330,7 @@ public partial class Track : MonoBehaviour
         BuildSamples(cp);
         tubes.Clear();
         foreach (var t in Route.tunnels)
-            tubes.Add(NewCircuit ? PlaceTube(t*Length) : t.y > 1 ? t : t * Length);
+            tubes.Add(MasterCourse ? t*Length : NewCircuit ? PlaceTube(t*Length) : t.y > 1 ? t : t * Length);
         BuildFeatures();
         BuildMeteors();
         BuildMeshes();
@@ -483,6 +502,17 @@ public partial class Track : MonoBehaviour
         // 絞り込みは区間の前後で滑らかに戻す。誘導灯、機体とCPUは同じ断面を使う。
         switch(CourseId)
         {
+            case Split:
+                width=149; height=105;
+                if(ForkAt(s,out var fork))
+                {
+                    if(fork.vertical) height+=fork.Span;
+                    else width+=fork.Span;
+                }
+                break;
+            case Driver: width=104; height=88; break;
+            case Prism: width=133; height=87; break;
+            case Infinity: width=124; height=82; break;
             case Mirage: width=145; break;
             case Coral: width=125; break;
             case Garden: width=101; height=116; break;
@@ -581,7 +611,10 @@ public partial class Track : MonoBehaviour
     {
         foreach (var tube in tubes)
         {
-            TubeShell(tube.x,tube.y);
+            // 長い筒は視錐台の外を描画しないよう、短いメッシュに分ける。
+            if(CourseId==Infinity)
+                for(float s=tube.x;s<tube.y;s+=375) TubeShell(s,Mathf.Min(s+375,tube.y),tube.x);
+            else TubeShell(tube.x,tube.y,tube.x);
             Portal(tube.x,1);
             Portal(tube.y,-1);
         }
@@ -633,7 +666,7 @@ public partial class Track : MonoBehaviour
         gate.Attach(finish ? "Finish" : "Scoring gate",transform);
     }
 
-    void TubeShell(float begin,float end)
+    void TubeShell(float begin,float end,float origin)
     {
         const int segments=48;
         int length=Mathf.CeilToInt((end-begin)/5f);
@@ -648,7 +681,7 @@ public partial class Track : MonoBehaviour
                 Vector3 dir=right*Mathf.Cos(a)+up*Mathf.Sin(a);
                 b.verts.Add(p+dir*TubeVisualR);
                 b.normals.Add(-dir);
-                b.uvs.Add(new Vector2(j/(float)segments,s-begin));
+                b.uvs.Add(new Vector2(j/(float)segments,s-origin));
                 if(j==0 || i==0) continue;
                 int v=b.verts.Count-1, prev=v-segments-1;
                 b.tris.Add(prev-1); b.tris.Add(v-1); b.tris.Add(v);

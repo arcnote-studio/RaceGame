@@ -46,6 +46,12 @@ public partial class HoverShip
         // 筒の中なら底面、吸着区間ならそこから自然に底面へ達する高さ。
         returnX = Mathf.Sign(X)*track.Divider(Progress);
         returnY = -track.RideWeight(Progress)*(Track.TubeR-rideGap);
+        if(track.ForkAt(Progress,out var fork))
+        {
+            var lane=fork.Offset(Mathf.Sign(fork.Axis(X,Y)));
+            returnX=lane.x;
+            returnY=lane.y;
+        }
         input = default;
         Speed = slip = Yaw = Pitch = ControlRoll = entryAngle = 0;
         DriftAngle = SteerVisual = pitchVisual = driftTime = boostTapLeft = 0;

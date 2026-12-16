@@ -87,6 +87,8 @@ public partial class HoverShip : MonoBehaviour
     public const float GateDuration = 1.25f;
     float gateEnd = -1f;
     public bool GateActive => Time.time < gateEnd;
+    public bool SuperActive => GateActive && superGate;
+    bool superGate;
     public int GatePasses { get; private set; }
     public int GateStreak { get; private set; }
     public int BestGateStreak { get; private set; }
@@ -231,6 +233,11 @@ public partial class HoverShip : MonoBehaviour
         }
         else
         {
+            if(track.ForkAt(Progress,out var fork))
+            {
+                if(fork.vertical) dy=Mathf.Sign(Y)*Mathf.Max(fork.Span+10,Mathf.Sign(Y)*(Y+dy))-Y;
+                else dx=Mathf.Sign(X)*Mathf.Max(fork.Span+10,Mathf.Sign(X)*(X+dx))-X;
+            }
             float min=track.Divider(Progress);
             X=min>0 ? Mathf.Sign(X)*Mathf.Max(min,Mathf.Sign(X)*(X+dx)) : X+dx;
             Y+=dy;
@@ -338,7 +345,17 @@ public partial class HoverShip : MonoBehaviour
         int index=track.CrossedBoostIndex(from,Progress,previous,new Vector2(X,Y));
         if(index<0) return;
         if(input.brake && !track.BoostGates[index].apex) return;
-        GateStreak=GateActive && lastGateIndex+1==index && track.BoostGates[index].step>1 ? GateStreak+1:1;
+        var gate=track.BoostGates[index];
+        bool linked=lastGateIndex+1==index;
+        // 交差の一点だけ共有する二列でも同じステップから次のアーチへつなげる。
+        if(gate.chain!=0 && lastGateIndex>=0)
+        {
+            var prev=track.BoostGates[lastGateIndex];
+            bool junction=track.CourseId==Track.Infinity && prev.total==5 && gate.total==5 &&
+                (prev.step==3 || gate.step==3) && gate.s-prev.s<230;
+            linked=gate.step==prev.step+1 && (prev.chain==gate.chain || junction);
+        }
+        GateStreak=GateActive && linked && gate.step>1 ? GateStreak+1:1;
         BestGateStreak=Mathf.Max(BestGateStreak,GateStreak);
         lastGateIndex=index;
         if(track.BoostGates[index].apex)
@@ -347,16 +364,17 @@ public partial class HoverShip : MonoBehaviour
             // イン側のリングは、通過と同時にブレーキを離せなくても立ち上がりに使える。
             if(input.brake) { apexUntil=Time.time+.65f; return; }
         }
-        IgniteGate();
+        IgniteGate(gate.super);
     }
 
-    void IgniteGate()
+    void IgniteGate(bool extended=false)
     {
         apexUntil=-1;
         // 連続通過でも最高速は1回分。ブレーキで加速を解除できる。
         GatePasses++;
         launchTime=Time.time;
-        gateEnd = Time.time + GateDuration;
+        float until=Time.time+GateDuration*(extended?2.5f:1);
+        if(until>=gateEnd) { gateEnd=until; superGate=extended; }
         manualBoost = queuedBoost = false;
         boostTapLeft = 0;
         Speed = Mathf.Max(Speed, .90f * boostMaxSpeed * speedMul);
@@ -479,6 +497,7 @@ public partial class HoverShip : MonoBehaviour
             OnWall=track.InTube(Progress);
             if (!OnWall) LeaveTube();
             CheckGate(from,previous);
+            CheckRepair(from,previous);
             UpdateTransform();
             return;
         }
@@ -520,7 +539,15 @@ public partial class HoverShip : MonoBehaviour
             pos+=shift;
             recoil-=shift;
         }
+        if(track.ForkAt(Progress,out var fork))
+        {
+            // 支流を横切る余分な距離と、右側の迂回分を進捗に反映。
+            float slope=(new Track.Fork(fork.vertical,fork.distance+1)).Span-fork.Span;
+            advance/=Mathf.Sqrt(1+slope*slope);
+            if(!fork.vertical && X>0) advance*=.942f;
+        }
         Progress += advance * Mathf.Cos(Yaw) * cp * dt;
+        if(track.CourseId==Track.Split) FollowFork(from,previous,ref pos);
 
         // 入口の手前で最も近い内壁へ。中央から入る場合は下側を選ぶ。
         float next=track.RideWeight(Progress);

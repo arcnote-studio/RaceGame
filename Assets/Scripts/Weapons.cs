@@ -1,21 +1,23 @@
 using System.Collections.Generic;
 using UnityEngine;
 
-// 撃つ対象（空中に浮かぶ中立ターゲット）。壊すと200点。先頭の周回時に全機共有で復活。
+// 撃つ対象（空中に浮かぶ中立ターゲット）。通常は200点。先頭の周回時に全機共有で復活。
 public class AirTarget
 {
     public Transform tf;
     public Vector3 basePos;
     public Vector3 up;
     public float phase;
-    public float hp;
+    public float hp, maxHp=TargetField.MaxHp, radius=TargetField.HitRadius, scale=1, sway=4;
+    public int points=TargetField.Points, branch;
+    public bool gem;
     public bool alive = true;
     public float flash;
     public Vector3 Position => tf.position;
     public Vector3 Velocity;
 }
 
-public class TargetField : MonoBehaviour
+public partial class TargetField : MonoBehaviour
 {
     public const float HitRadius = 4.5f;
     public const int Points = 200;
@@ -31,7 +33,7 @@ public class TargetField : MonoBehaviour
         activeLap=lap;
         foreach(var t in targets)
         {
-            t.hp=MaxHp;
+            t.hp=t.maxHp;
             t.alive=true;
             t.flash=0;
             t.tf.position=t.basePos;
@@ -78,7 +80,26 @@ public class TargetField : MonoBehaviour
                 basePos=track.Point(sPos,side*bounds.x*spread.x,side*(pair%2==0?-1:1)*bounds.y*spread.y),
                 up=u,phase=i*1.81f,hp=MaxHp
             };
-            var go = AeroMesh.Put(transform,mesh,mat).gameObject;
+            if(track.MasterCourse) PlaceSpecial(t,track,pair,side,sPos);
+            var shape=mesh;
+            var skin=mat;
+            if(t.gem)
+            {
+                int cut=t.points/200-1;
+                shape=cuts[cut]??=Cut(cut);
+                skin=GemMaterial(cut);
+            }
+            else if(t.points>Points)
+            {
+                if(goldMarker==null)
+                {
+                    goldMarker=RaceArt.Own(new Material(mat));
+                    goldMarker.SetFloat("_Gold",1);
+                }
+                skin=goldMarker;
+            }
+            var go = AeroMesh.Put(transform,shape,skin).gameObject;
+            go.transform.localScale=Vector3.one*t.scale;
             go.name="Target"+i;
             go.transform.position=t.basePos;
             t.tf = go.transform;
@@ -135,10 +156,11 @@ public class TargetField : MonoBehaviour
         {
             if (!t.alive) continue;
             Vector3 prev = t.tf.position;
-            t.tf.position = t.basePos + t.up * Mathf.Sin(time * 0.9f + t.phase) * 4f;
+            t.tf.position = t.basePos + t.up * Mathf.Sin(time * 0.9f + t.phase) * t.sway;
             t.Velocity = (t.tf.position - prev) / Mathf.Max(dt, 0.0001f);
             t.flash = Mathf.Max(0f, t.flash - dt * 6f);
-            t.tf.localScale = Vector3.one * (1f + t.flash * 0.35f);
+            t.tf.localScale = Vector3.one * (t.scale*(1f+t.flash*(t.gem?.12f:.35f)));
+            if(t.gem) t.tf.localRotation=Quaternion.Euler(6*Mathf.Sin(time*1.7f+t.phase),time*56+45*t.phase,0);
         }
 
         for (int i = 0; i < DebrisCount; i++)
@@ -148,7 +170,7 @@ public class TargetField : MonoBehaviour
             debrisVel[i] *= Mathf.Exp(-1.5f * dt);
             debris[i].position += debrisVel[i] * dt;
             debris[i].Rotate(400f * dt, 300f * dt, 0f);
-            debris[i].localScale = Vector3.one * Mathf.Max(0f, debrisLife[i]) * 1.6f;
+            debris[i].localScale = Vector3.one * Mathf.Max(0f, debrisLife[i]) * (shard[i]?.24f:1.6f);
             if (debrisLife[i] <= 0f) debris[i].gameObject.SetActive(false);
         }
         for (int i = 0; i < flashes.Length; i++)
@@ -177,18 +199,31 @@ public class TargetField : MonoBehaviour
         if (!destroyed) return;
         t.alive = false;
         t.tf.gameObject.SetActive(false);
-        owner.DestroyTarget();
+        owner.DestroyTarget(t.points);
         if (owner.isPlayer) PlayerDestroyed++;
-        Explode(t.Position, owner.ship.Velocity * 0.6f, 14);
+        Explode(t.Position, owner.ship.Velocity * 0.6f, t.gem?10+t.points/50:14,t.scale,t.gem?t.points/200-1:-1);
     }
 
     // 爆発の見た目。carry は破片が一瞬で後ろへ消えないよう足す速さ
-    public void Explode(Vector3 p, Vector3 carry, int pieces, float size=1)
+    public void Explode(Vector3 p, Vector3 carry, int pieces, float size=1,int cut=-1)
     {
         for (int k = 0; k < pieces; k++)
         {
             int i = debrisNext;
             debrisNext = (debrisNext + 1) % DebrisCount;
+            if(cut>=0 || shard[i])
+            {
+                if(!shard[i])
+                {
+                    var filter=debris[i].GetComponentInChildren<MeshFilter>(true);
+                    shardMeshes[i]=filter;
+                    shardMaterials[i]=filter.GetComponent<MeshRenderer>();
+                    boxMesh=filter.sharedMesh;
+                }
+                shard[i]=cut>=0;
+                shardMeshes[i].sharedMesh=cut>=0?cuts[cut]:boxMesh;
+                shardMaterials[i].sharedMaterial=cut>=0?GemMaterial(cut):Mats.Get(i%2==0?"GlowOrange":"GlowYellow");
+            }
             debris[i].gameObject.SetActive(true);
             debris[i].position = p;
             debris[i].localScale=Vector3.one;
@@ -269,6 +304,7 @@ public partial class MainCannon : MonoBehaviour
     public Vector3 LockPos { get; private set; }
     public Vector3 LockVel { get; private set; }
     public HoverShip LockShip => lockedRacer?.ship;
+    public int LockPoints => lockedBeacon?.points??0;
     public float LockAge => Time.time - lockStart;
     public event System.Action RivalLocked;
 
@@ -449,10 +485,10 @@ public partial class MainCannon : MonoBehaviour
         }
         if (field.Eligible(owner))
             foreach (var t in field.targets)
-                if (t.alive) Consider(t.Position,t.Velocity,null,t);
+                if (t.alive && !Track.Divided(ship.Branch,t.branch)) Consider(t.Position,t.Velocity,null,t);
         foreach (var r in racers)
         {
-            if (r==owner || r.finished || r.ship==null || r.ship.Recovering || r.ship.RocketActive) continue;
+            if (r==owner || r.finished || r.ship==null || Track.Divided(ship.Branch,r.ship.Branch) || r.ship.Recovering || r.ship.RocketActive) continue;
             Consider(r.ship.transform.position,r.ship.Velocity,r,null);
         }
         HasLock=lockedRacer!=null || lockedBeacon!=null;
@@ -543,8 +579,8 @@ public partial class MainCannon : MonoBehaviour
         {
             foreach(var t in field.targets)
             {
-                if (!t.alive) continue;
-                float k=Touch(a+t.Velocity*dt,b,t.Position,TargetField.HitRadius);
+                if (!t.alive || Track.Divided(ship.Branch,t.branch)) continue;
+                float k=Touch(a+t.Velocity*dt,b,t.Position,t.radius);
                 if (k>=2) continue;
                 var hit=new Contact(null,t);
                 if (through) Apply(hit,weapon.damage,b-a);
@@ -553,7 +589,7 @@ public partial class MainCannon : MonoBehaviour
         }
         foreach (var r in racers)
         {
-            if (r==owner || r.finished || r.ship==null || r.ship.Recovering) continue;
+            if (r==owner || r.finished || r.ship==null || Track.Divided(ship.Branch,r.ship.Branch) || r.ship.Recovering) continue;
             var center=r.ship.transform.position;
             var start=a+r.ship.Velocity*dt;
             float k=Touch(start,b,center,ShipHitRadius);
@@ -577,6 +613,7 @@ public partial class MainCannon : MonoBehaviour
 
     bool Apply(Contact hit,float power,Vector3 approach,bool feedback=true)
     {
+        if (Track.Divided(ship.Branch,hit.target!=null?hit.target.branch:hit.pilot.ship.Branch)) return false;
         if (hit.target!=null)
         {
             if (!hit.target.alive || !field.Eligible(owner)) return false;

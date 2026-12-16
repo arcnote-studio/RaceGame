@@ -4,6 +4,7 @@ Shader "RaceGame/TargetBeacon"
     {
         _MainTex ("Pilot atlas",2D)="white" {}
         _Flash ("Flash",Float)=0
+        _Gold ("Premium",Float)=0
     }
     SubShader
     {
@@ -19,7 +20,7 @@ Shader "RaceGame/TargetBeacon"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             TEXTURE2D(_MainTex); SAMPLER(sampler_MainTex);
             CBUFFER_START(UnityPerMaterial)
-                float _Flash;
+                float _Flash, _Gold;
             CBUFFER_END
             struct V { float4 pos:SV_POSITION; float2 uv:TEXCOORD0; float fade:TEXCOORD1; };
             V vert(float4 p:POSITION, float2 uv:TEXCOORD0)
@@ -42,6 +43,7 @@ Shader "RaceGame/TargetBeacon"
                     c.rgb=half3(1,.32+.64*c.r,.1+.68*c.r);
                     c.a*=.8;
                 }
+                if(_Gold>.5) c.rgb=lerp(half3(1,.36,.003),half3(1,1,.48),max(c.r,c.g));
                 c.a*=i.fade;
                 return c;
             }

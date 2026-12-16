@@ -19,18 +19,20 @@ public partial class RaceHUD
     static readonly Color[] RouteColor = { new(.32f,.95f,1), new(1,.64f,.27f), new(.77f,.65f,1), new(1,.46f,.71f), new(.32f,1,.73f), new(1,.72f,.27f), new(.31f,.87f,1), new(.88f,.63f,1), new(.23f,1,.82f), new(.5f,.85f,1), new(1,.49f,.23f), new(.74f,.71f,1), new(1,.63f,.41f),
         new(1,.79f,.37f),new(.25f,1,.78f),new(.78f,1,.49f),new(1,.39f,.65f),
         new(.26f,.8f,1),new(.62f,.93f,1),new(1,.67f,.34f),new(.7f,.96f,.96f),
-        new(.66f,.55f,1),new(1,.37f,.14f),new(.84f,.62f,1) };
-    static readonly string[] Tabs={"1  直線","2  左右","3  急カーブ","4  しかけ"};
-    static readonly string[] ClassTips={"直線と緩いカーブ","左右に続くＳ字カーブ","急カーブとイン側のリング","動く障害物と自然現象"};
+        new(.66f,.55f,1),new(1,.37f,.14f),new(.84f,.62f,1),
+        new(.3f,1,.78f), new(1,.52f,.28f), new(1,.64f,.9f), new(.44f,.8f,1) };
+    static readonly string[] Tabs={"1  直線","2  左右","3  急カーブ","4  しかけ","5  MASTER"};
+    static readonly string[] ClassTips={"直線と緩いカーブ","左右に続くＳ字カーブ","急カーブとイン側のリング","動く障害物と自然現象","分岐・超加速・宝石・チューブ"};
     static readonly string[] CourseTips={
         "雲海の３連ブースト","２つの山越え","雪原のＳ字カーブ","夜のビルと低い橋","滝の奥のトンネル","らせん上昇と急降下",
         "海の上でジグザグ","巨大な鍾乳洞","海底のガラス通路","ビル街の低空飛行","工場の熱風","宇宙港の射撃区間",
         "隕石地帯","白い大平原","海の上で８の字","空中庭園の高低差","港で直角に曲がる","開閉する水門",
-        "雪山の３連急カーブ","夜空に光るネオン街","空港でＵターン","回転する障害物","噴火と溶岩","雷雲と落雷"
+        "雪山の３連急カーブ","夜空に光るネオン街","空港でＵターン","回転する障害物","噴火と溶岩","雷雲と落雷",
+        "左右・上下の２つの分岐","加速時間２.５倍の赤いリング","宝石　小200・中400・大600点","内壁を回って連続加速"
     };
     int flight;
     int[] CoursesInClass => RacePlan.Flights[flight];
-    Rect ClassTab(int i) => Box(.524f+.111f*i,.157f,.104f,.093f);
+    Rect ClassTab(int i) => Box(.524f+.0884f*i,.157f,.083f,.093f);
     void SelectClass(int i)
     {
         flight=(i+RacePlan.Flights.Length)%RacePlan.Flights.Length;
@@ -39,8 +41,8 @@ public partial class RaceHUD
     }
     static readonly Color Panel = new(.012f,.055f,.138f,.96f), Highlight = new(.006f,.176f,.325f,.99f);
     static readonly Color Accent = new(.19f,.90f,1), StartGold = new(1,.79f,.085f);
-    static readonly string[] Modes = { "シングルレース", "クラス６連戦", "カスタムレース", "ショートカップ" };
-    static readonly string[] Summaries = { "１コース・３周", "同じクラスで６戦の合計得点", "自由に組み合わせる２～５戦", "２連戦・３連戦のセット" };
+    static readonly string[] Modes = { "シングルレース", "クラス連戦", "カスタムレース", "ショートカップ" };
+    static readonly string[] Summaries = { "１コース・３周", "同じクラスで４戦・６戦の合計得点", "自由に組み合わせる２～５戦", "２連戦・３連戦のセット" };
     bool TallMenu => Screen.height>Screen.width && (page==Page.Options || page==Page.Guide);
     float MenuSide => Mathf.Max(0,SidePad-.015f*Screen.width);
     float MenuWidth => Screen.width-2*MenuSide;
@@ -57,11 +59,11 @@ public partial class RaceHUD
     Rect DetailsRect => Box(.306f,.696f,.15f,.093f);
     Rect PauseRect => new(Screen.width*.5f-Unit*.089f,Unit*.024f,Unit*.178f,Unit*.088f);
     Rect ModeRect(int i) => Box(.524f,.163f+i*.164f,.437f,.147f);
-    Rect SeriesRect(int i) => Box(.036f,.245f+i*.18f,.414f,.163f);
+    Rect SeriesRect(int i) => Box(.036f,.211f+i*.15f,.414f,.138f);
     Rect DifficultyRect(int i) => Box(.524f,.17f+i*.20f,.437f,.174f);
     Rect CourseRect(int i)
     {
-        float step=page==Page.Custom?.179f:.237f;
+        float step=(page==Page.Custom?.537f:.711f)/((CoursesInClass.Length+1)/2);
         return Box(.524f+.222f*(i%2),.265f+i/2*step,.215f,step-.013f);
     }
     Rect SetRect(int i) => Box(.524f,.19f+i*.314f,.437f,.284f);
@@ -527,32 +529,34 @@ public partial class RaceHUD
     void DrawSeries()
     {
         Fill(Box(0,0,.487f,1),Panel);
-        Text(Box(.038f,.03f,.417f,.092f),"クラス６連戦",.067f,Color.white,true);
+        Text(Box(.038f,.03f,.417f,.092f),"クラス連戦",.067f,Color.white,true);
         Text(Box(.04f,.13f,.412f,.074f),LevelName+"　／　合計得点制",.036f,Frost);
         Header("コース順");
         for(int i=0;i<Tabs.Length;i++)
         {
             Rect r=SeriesRect(i);
             bool current=i==flight;
-            var accent=LevelColors[i];
+            var accent=i<LevelColors.Length ? LevelColors[i] : new Color(1,.62f,.94f);
             Fill(r,current?Highlight:Tint);
             Fill(new Rect(r.x,r.y,Unit*.009f,r.height),accent);
             if(current) Fill(new Rect(r.x,r.yMax-Unit*.007f,r.width,Unit*.007f),Frost);
-            Text(Box(.052f,.256f+i*.18f,.212f,.065f),RacePlan.Classes[i],.042f,Color.white,true);
+            Text(Box(.052f,.214f+i*.15f,.212f,.065f),RacePlan.Classes[i],.041f,Color.white,true);
             int record=RaceRecords.Cup((int)RacePlan.ClassMode(i),difficulty);
-            Text(Box(.263f,.256f+i*.18f,.17f,.065f),record>0?"最高 "+record.ToString("N0")+"点":"記録なし",.030f,Lemon,false,TextAnchor.MiddleRight);
-            Text(Box(.052f,.33f+i*.18f,.379f,.061f),ClassTips[i],.034f,Frost);
+            Text(Box(.263f,.214f+i*.15f,.17f,.065f),record>0?"最高 "+record.ToString("N0")+"点":"記録なし",.030f,Lemon,false,TextAnchor.MiddleRight);
+            Text(Box(.052f,.28f+i*.15f,.379f,.061f),RacePlan.Flights[i].Length+"戦　"+ClassTips[i],.031f,Frost);
         }
         for(int i=0;i<CoursesInClass.Length;i++)
         {
             int id=CoursesInClass[i];
-            float y=.17f+i*.104f;
-            var r=Box(.524f,y,.437f,.095f);
+            float step=.624f/CoursesInClass.Length;
+            float y=.17f+i*step;
+            var r=Box(.524f,y,.437f,step-.009f);
             Fill(r,Tint);
             Text(Box(.538f,y,.052f,.095f),(i+1).ToString("00"),.036f,RouteColor[id],true);
             previews[id]??=CourseMap.Preview(id);
             GUI.DrawTexture(Box(.58f,y+.004f,.084f,.087f),previews[id],ScaleMode.ScaleToFit);
             Label(Box(.679f,y,.264f,.095f),Track.Courses[id].name,.041f*Fit,TextAnchor.MiddleLeft,Color.white,true,true);
+            if(step>.13f) Text(Box(.583f,y+.085f,.366f,.052f),CourseTips[id],.028f,Frost);
         }
         Button(StartRect,"機体選択　／　"+RacePlan.Classes[flight],true,.041f);
     }
@@ -580,7 +584,7 @@ public partial class RaceHUD
         }
         string title = setup==Page.Practice ? "練習　"+Track.Courses[course].name :
             setup==Page.Single ? Track.Courses[course].name :
-            setup==Page.Series ? RacePlan.Classes[flight]+" ６連戦" :
+            setup==Page.Series ? RacePlan.Classes[flight]+" "+CoursesInClass.Length+"連戦" :
             setup==Page.Sets ? "セット"+(set==0?"Ａ":"Ｂ")+"　全"+RacePlan.Sets[set].Length+"戦" :
             "カスタム　全"+order.Count+"戦";
         Button(StartRect,"START　　"+title+(setup==Page.Practice?"　１周":"　／　"+LevelName),true,.039f);
@@ -652,7 +656,7 @@ public partial class RaceHUD
         "GO! の瞬間に押すとロケットスタート。\nバリアとエネルギーを共有。使い切ると全回復まで使用不可。",
         "ブレーキで後方バリア。高速旋回中はドリフト。\n内側のリングでブレーキを離すと加速。",
         "長押しで連射・ビーム照射。ミサイルはロック音が合図。",
-        $"通過順位と着順に応じて加点。的１個 {TargetField.Points}点、撃墜１機 {Racer.KnockoutPoints}点。"
+        $"通過順位と着順に応じて加点。的 {TargetField.Points}点、撃墜 {Racer.KnockoutPoints}点。\n宝石は小200・中400・大600点。金の的は600点。"
     };
 
     void DrawGuide()

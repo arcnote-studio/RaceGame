@@ -40,13 +40,16 @@ public readonly struct CpuSettings
 public sealed partial class RacePlan
 {
     // 先頭4モードの値は保存済みの記録と互換。クラス別の連戦は独立して記録する。
-    public enum Mode { Single, CupA, CupB, Custom, Cruise, Slalom, Technical, Extreme, Practice }
+    public enum Mode { Single, CupA, CupB, Custom, Cruise, Slalom, Technical, Extreme, Practice, Master }
     public static readonly int[][] Flights = {
         new[]{0,1,8,11,13,14}, new[]{2,6,4,3,15,16},
-        new[]{7,9,17,18,19,20}, new[]{5,10,12,21,22,23}
+        new[]{7,9,17,18,19,20}, new[]{5,10,12,21,22,23},
+        new[]{Track.Split,Track.Driver,Track.Prism,Track.Infinity}
     };
-    public static readonly string[] Classes={"クルーズ","スラローム","テクニカル","エクストリーム"};
-    public static Mode ClassMode(int index) => (Mode)((int)Mode.Cruise+index);
+    public static readonly string[] Classes={"クルーズ","スラローム","テクニカル","エクストリーム","マスター"};
+    // Practice の既存IDを含め保存番号を変えない。
+    public static Mode ClassMode(int index) => index==4 ? Mode.Master : (Mode)((int)Mode.Cruise+index);
+    public int ClassIndex => mode==Mode.Master ? 4 : (int)mode-(int)Mode.Cruise;
     public const int MaxRounds = 5;
     public static readonly string[] Names = { "シングル", "セットＡ", "セットＢ", "自由にえらぶ" };
     public static readonly int[][] Sets = { new[]{0, 1}, new[]{1, 0, 2} };
@@ -65,14 +68,14 @@ public sealed partial class RacePlan
     public int NextCourse => route[Round + 1];
     public bool HasNext => Round + 1 < Count;
     public bool Practice => mode==Mode.Practice;
-    public bool ClassSeries => (int)mode>=(int)Mode.Cruise && (int)mode<=(int)Mode.Extreme;
-    public string Name => Practice ? "練習" : ClassSeries ? Classes[(int)mode-(int)Mode.Cruise] : Names[(int)mode];
+    public bool ClassSeries => mode==Mode.Master || (int)mode>=(int)Mode.Cruise && (int)mode<=(int)Mode.Extreme;
+    public string Name => Practice ? "練習" : ClassSeries ? Classes[ClassIndex] : Names[(int)mode];
     public RacePlan(Mode mode, int ship, RaceDifficulty difficulty, params int[] courses)
     {
         this.mode = mode;
         this.difficulty = difficulty;
         shipIndex = ship;
-        var stages = ClassSeries ? Flights[(int)mode-(int)Mode.Cruise] :
+        var stages = ClassSeries ? Flights[ClassIndex] :
             mode == Mode.CupA ? Sets[0] : mode == Mode.CupB ? Sets[1] : courses;
         route = (int[])stages.Clone();
     }

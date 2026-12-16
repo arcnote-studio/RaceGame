@@ -45,6 +45,7 @@ public static class RaceArt
             Track.StardockId => new Vector4(.66f,.35f,1.85f,1),
             _ => new Vector4(.61f,.36f,1.6f,1)
         });
+        if(course==Track.Infinity) Tube.SetFloat("_Flux",1);
         Plume = Own(new Material(Resources.Load<Shader>("Jet")));
         // Destroy はフレーム末まで遅れる。リトライ時に前のシーンのメッシュを再利用しない。
         foreach (var spec in ShipSpec.All) Fleet.Add(spec.hull, HullBuilder.Build(spec.hull));

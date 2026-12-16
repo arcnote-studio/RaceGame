@@ -539,6 +539,11 @@ public partial class RaceHUD : MonoBehaviour
             }
             else offset.y=feature.TargetY(ship,d)*Mathf.SmoothStep(0,1,(515-d)/128);
         }
+        if(t.ForkAt(s+look,out var path))
+        {
+            float lane=path.Axis(ship.X,ship.Y);
+            offset=path.Offset(Mathf.Abs(lane)<3?path.FastSide:Mathf.Sign(lane));
+        }
         if(t.Meteors.Length!=0) offset=t.AvoidMeteor(ship,offset);
         var hazard=t.Approach(s,530,out float gap);
         if(hazard!=null)
@@ -582,6 +587,14 @@ public partial class RaceHUD : MonoBehaviour
         {
             Fill(plate,Navy);
             Label(plate,"HP  -"+ship.ObstacleDamage,.034f,center,new Color(1,.52f,.33f),true);
+            return;
+        }
+        if(track.ForkAt(ship.Progress,out var fork,620) && fork.distance<55)
+        {
+            plate.width=u*.70f;
+            plate.center=new Vector2(Screen.width*.5f,plate.center.y);
+            Fill(plate,Navy);
+            Label(plate,fork.vertical?"上  超加速　／　下  金の的":"左  近道　／　右  的",.033f,center,Frost);
             return;
         }
         var h=track.Approach(ship.Progress,525,out float distance);
@@ -649,8 +662,8 @@ public partial class RaceHUD : MonoBehaviour
         if (ship.RepairFlash>0)
             Label(new Rect(0,.314f*u,Screen.width,.069f*u),"HP  +"+Mathf.CeilToInt(ship.Restored),.044f,TextAnchor.MiddleCenter,RepairMint,true);
         if (cam==null || ship.Recovering) return;
-        if (ship.GateActive)
-            Label(new Rect(0,.314f*u,Screen.width,.069f*u),ship.GateStreak>1 ? "BOOST  ×"+ship.GateStreak:"BOOST!",.044f,TextAnchor.MiddleCenter,Lemon,true);
+        if (ship.GateActive && ship.RepairFlash<=0)
+            Label(new Rect(0,.314f*u,Screen.width,.069f*u),ship.SuperActive?"SUPER BOOST":ship.GateStreak>1 ? "BOOST  ×"+ship.GateStreak:"BOOST!",.044f,TextAnchor.MiddleCenter,Lemon,true);
         if (fraction<1) DrawGateMarker(ship,cam,game.track.Repairs,"HP+",RepairMint);
         DrawGateMarker(ship,cam,game.track.BoostGates,"BOOST",Lemon);
     }
@@ -658,16 +671,25 @@ public partial class RaceHUD : MonoBehaviour
     void DrawGateMarker(HoverShip ship,Camera cam,Track.Gate[] gates,string kind,Color color)
     {
         float u=Unit;
-        foreach(var gate in gates)
+        for(int i=0;i<gates.Length;i++)
         {
+            var gate=gates[i];
             float ahead=game.track.Wrap(gate.s-ship.Progress);
+            if(Track.Divided(ship.Branch,game.track.Branch(gate.s,gate.offset.x,gate.offset.y))) continue;
             if (ahead<45 || ahead>720) continue;
             // 壁の反対側は画角の外に隠れる。操縦軸での最短方向を案内する。
             if(ship.OnWall && game.track.InTube(gate.s))
             {
                 float turn=Mathf.DeltaAngle(ship.ControlRoll*Mathf.Rad2Deg,gate.RollDegrees);
-                string cue=Mathf.Abs(turn)<23 ? "BOOST" : turn>0 ? "右に回転" : "左に回転";
-                var strip=new Rect((Screen.width-.39f*u)*.5f,.218f*u,.39f*u,.05f*u);
+                bool choice=i+1<gates.Length && gates[i+1].s==gate.s && gates[i+1].offset!=gate.offset;
+                if(choice)
+                {
+                    float alternate=Mathf.DeltaAngle(ship.ControlRoll*Mathf.Rad2Deg,gates[i+1].RollDegrees);
+                    if(Mathf.Abs(alternate)<Mathf.Abs(turn)) { turn=alternate; gate=gates[i+1]; }
+                }
+                string cue=Mathf.Abs(turn)<23 ? (gate.super?"SUPER":kind) : choice?"左 / 右":turn>0 ? "右に回転" : "左に回転";
+                if(gate.super) color=new Color(1,.52f,.43f);
+                var strip=new Rect((Screen.width-.39f*u)*.5f,(kind=="HP+"?.273f:.218f)*u,.39f*u,.05f*u);
                 Fill(strip,Navy);
                 Label(new Rect(strip.x,strip.y,.22f*u,strip.height),cue,.027f,TextAnchor.MiddleCenter,color,true);
                 Label(new Rect(strip.x+.22f*u,strip.y,.15f*u,strip.height),Mathf.CeilToInt(ahead)+" m",.027f,TextAnchor.MiddleRight,color,true);
@@ -683,7 +705,7 @@ public partial class RaceHUD : MonoBehaviour
             if(rect.Overlaps(MapArea)) continue;
             Fill(rect,Navy);
             string counter=gate.total>1?" "+gate.step+"/"+gate.total:"";
-            Label(rect,(gate.apex?"APEX":kind)+counter+"  "+Mathf.CeilToInt(ahead)+" m",.026f,TextAnchor.MiddleCenter,color);
+            Label(rect,(gate.super?"SUPER":gate.apex?"APEX":kind)+counter+"  "+Mathf.CeilToInt(ahead)+" m",.026f,TextAnchor.MiddleCenter,gate.super?new Color(1,.54f,.46f):color);
             return;
         }
     }
@@ -794,7 +816,7 @@ public partial class RaceHUD : MonoBehaviour
         foreach(var rival in game.racers)
         {
             var other=rival.ship;
-            if(rival.finished || other==null || other==ship || other==locked || other.Recovering) continue;
+            if(rival.finished || other==null || other==ship || other==locked || Track.Divided(ship.Branch,other.Branch) || other.Recovering) continue;
             float ahead=game.track.Wrap(other.Progress-ship.Progress);
             if(ahead<=0 || ahead>=540) continue;
             int index=count++;
@@ -898,6 +920,15 @@ public partial class RaceHUD : MonoBehaviour
                     var rect=new Rect(tp.x-size*.5f,h-tp.y-size*.5f,size,size);
                     var pilot=PilotOf(gun.LockShip);
                     var col=pilot!=null?MarkerColor(pilot):Lemon;
+                    if(gun.LockPoints>0 && game.track.MasterCourse)
+                    {
+                        var badgeRect=new Rect(tp.x-u*.067f,rect.yMax+u*.006f,u*.134f,u*.042f);
+                        if(!badgeRect.Overlaps(MapArea) && !badgeRect.Overlaps(arrow))
+                        {
+                            Fill(badgeRect,Navy);
+                            Label(badgeRect,gun.LockPoints+" PTS",.026f,middle,gun.LockPoints==600?Lemon:Frost);
+                        }
+                    }
                     float badge=pilot!=null?u*.046f:0;
                     if (gun.weapon.Missile)
                     {

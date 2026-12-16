@@ -137,9 +137,9 @@ public partial class MainCannon
         if (contact.pilot!=null)
         {
             var other=contact.pilot;
-            if (other.finished || other.ship.Recovering || other.ship.RocketActive) return false;
+            if (Track.Divided(ship.Branch,other.ship.Branch) || other.finished || other.ship.Recovering || other.ship.RocketActive) return false;
         }
-        else if (!contact.target.alive || wave.lap!=field.ActiveLap || !field.Eligible(owner)) return false;
+        else if (Track.Divided(ship.Branch,contact.target.branch) || !contact.target.alive || wave.lap!=field.ActiveLap || !field.Eligible(owner)) return false;
         // 追い越した相手に対して後ろ向きに命中しない。
         return Vector3.Dot(contact.Point-ship.transform.position,ship.MoveDir)>0;
     }

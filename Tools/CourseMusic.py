@@ -23,6 +23,7 @@ from FlightMusic import BARS
 HERE = Path(__file__).resolve().parent
 OUTPUT = HERE.parent / "Assets/Resources/RaceAudio"
 THEME = {t.name: t for t in THEMES}
+SONGS = json.loads((HERE / "CourseMusic.json").read_text(encoding="utf-8-sig"))
 PRE = 2  # bars of context on each side of the loop
 RATE = 24000
 
@@ -55,18 +56,18 @@ def generate(tracks, app, output):
         raise RuntimeError(status)
     output.mkdir(parents=True, exist_ok=True)
     for name, key, seed, strength, caption in tracks:
-        theme = THEME[name]
+        bpm = SONGS[name].get("render_bpm", SONGS[name]["bpm"])
         dest = output / f"{name}{seed}.wav"
         if dest.exists():
             continue
         print("Rendering", name, seed, flush=True)
         t = time.monotonic()
         with tempfile.TemporaryDirectory(dir=output) as scratch:
-            src, seconds = guide(theme, Path(scratch)) if strength else (None, round(56*240/theme.bpm))
+            src, seconds = guide(THEME[name], Path(scratch)) if strength else (None, round(56*240/bpm))
             params = GenerationParams(
                 task_type="cover" if strength else "text2music", src_audio=src, audio_cover_strength=strength or 1.0,
                 caption=caption, lyrics="[Instrumental]", instrumental=True,
-                bpm=theme.bpm, timesignature="4", keyscale=key, duration=seconds,
+                bpm=bpm, timesignature="4", keyscale=key, duration=seconds,
                 vocal_language="unknown", inference_steps=8, guidance_scale=1.0, seed=seed,
                 thinking=False, use_cot_metas=False, use_cot_caption=False, use_cot_language=False)
             config = GenerationConfig(batch_size=1, seeds=[seed], use_random_seed=False, audio_format="wav")
@@ -144,13 +145,13 @@ def main():
     cli.add_argument("--ace-root", type=Path, help="Regenerate missing takes offline with the ACE-Step venv")
     cli.add_argument("--ffmpeg", default="ffmpeg")
     cli.add_argument("--output", type=Path, default=OUTPUT)
-    cli.add_argument("--track", choices=list(THEME), help="Process only this track")
+    cli.add_argument("--track", choices=list(SONGS), action="append", help="Process only named tracks (repeatable)")
     args = cli.parse_args()
-    songs = json.loads((HERE / "CourseMusic.json").read_text(encoding="utf-8-sig"))
-    if set(songs) != set(THEME):
-        raise ValueError("The course and arrangement lists differ.")
+    songs = SONGS
+    if any(s["strength"] and name not in THEME for name, s in songs.items()):
+        raise ValueError("Missing guide score.")
     if args.track:
-        songs = {args.track: songs[args.track]}
+        songs = {name: songs[name] for name in args.track}
     source = args.source.resolve()
     output = args.output.resolve()
     if args.ace_root:

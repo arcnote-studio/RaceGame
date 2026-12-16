@@ -1,6 +1,10 @@
 // 空と塔の根元を同じ色調で描く。元の雲海は全ルートで共用。
 half3 Horizon(float route)
 {
+    if(route>26.5) return half3(.052,.022,.178);
+    if(route>25.5) return half3(1,.47,.395);
+    if(route>24.5) return half3(.992,.52,.278);
+    if(route>23.5) return half3(.41,.818,.94);
     if(route>22.5) return half3(.137,.167,.355);
     if(route>21.5) return half3(.53,.079,.039);
     if(route>20.5) return half3(.009,.014,.048);
@@ -76,7 +80,8 @@ half3 RouteSky(half3 source, float3 ray, float route)
     if(route>12.5)
     {
         bool harbour=abs(route-19)<.5;
-        bool storm=route>22.5;
+        bool storm=abs(route-23)<.5;
+        if(route>26.5) return OrbitalSky(source,ray);
         bool lava=abs(route-22)<.5;
         half3 high=half3(.026,.25,.64);
         if(harbour || storm) high=half3(.009,.007,.064);
@@ -94,6 +99,8 @@ half3 RouteSky(half3 source, float3 ray, float route)
             return dusk;
         }
         if(abs(route-15)<.5 || abs(route-20)<.5) high=half3(.132,.091,.46);
+        if(abs(route-25)<.5) high=half3(.086,.134,.324);
+        if(abs(route-26)<.5) high=half3(.125,.048,.38);
         half3 sky=lerp(Horizon(route),high,smoothstep(-.04,.47,abs(ray.y)));
         half3 cloud=half3(1,.942,.874);
         if(harbour) cloud=half3(.092,.033,.18);

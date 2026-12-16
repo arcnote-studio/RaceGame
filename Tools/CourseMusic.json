@@ -286,5 +286,57 @@
     "blend_ms": 105,
     "lufs": -13.1,
     "caption": "Power metal, speed metal, progressive metal, instrumental, Final stage of a futuristic flight race. Thunderous instrumental metal and drum and bass, racing snare rolls, high velocity palm muted rhythm guitar, cutting aggressive bass, a brilliant electric lead guitar dueling with a sparkling high piano at dizzying speed. Climactic memorable chorus. Energetic clear production, strong hook, powerful bass, driving drums, no vocals."
+  },
+  "Whitewater": {
+    "key": "E minor",
+    "seed": 729714,
+    "strength": 0,
+    "render_bpm": 166,
+    "bpm": 168,
+    "bars": 32,
+    "start": 22.076,
+    "seconds": 45.714286,
+    "blend_ms": 105,
+    "lufs": -13.1,
+    "caption": "Liquid drum and bass, instrumental arcade racing score. Racing through tropical waterfalls. A hummable tapped electric guitar motif, lush strings, a rolling bright breakbeat, throaty syncopated bass, high cascading plucked piano arpeggios, an uplifting widescreen chorus, no vocals."
+  },
+  "Railburst": {
+    "key": "D minor",
+    "seed": 729831,
+    "strength": 0,
+    "render_bpm": 176,
+    "bpm": 175,
+    "bars": 40,
+    "start": 3.566,
+    "seconds": 54.857143,
+    "blend_ms": 105,
+    "lufs": -13.1,
+    "caption": "Instrumental speed metal and futuristic industrial techno. A catapult firing at full speed across a red desert. Huge punchy kick and tight snare, double tracked palm muted drop D riffs, syncopated digital breakdown, vivid soaring lead electric guitar hook, no vocals."
+  },
+  "Refraction": {
+    "key": "A major",
+    "seed": 730020,
+    "strength": 0,
+    "render_bpm": 144,
+    "bpm": 140,
+    "bars": 24,
+    "start": 22.046,
+    "seconds": 41.142857,
+    "blend_ms": 105,
+    "lufs": -13.1,
+    "caption": "Instrumental melodic progressive house, sunset flight over a crystalline ocean. A bright catchy glass mallet riff answered by clean delayed electric guitar, groovy sidechained synth bass, four on the floor, shimmering stereo pads, euphoric melodic refrain, fresh and airy, no vocals."
+  },
+  "Axial": {
+    "key": "F# minor",
+    "seed": 730320,
+    "strength": 0,
+    "render_bpm": 172,
+    "bpm": 171.575,
+    "bars": 24,
+    "start": 24.696,
+    "seconds": 33.571324,
+    "blend_ms": 105,
+    "lufs": -13.1,
+    "caption": "Instrumental high energy drum and bass with precision breakbeats and luminous synthwave, neon vortex tunnel. An insistent arpeggiated ostinato shifts over powerful moving sub bass, sharp hi hats, soaring harmonized electric guitar melody on the chorus. Triumphant futuristic arcade finale. No vocals."
   }
 }

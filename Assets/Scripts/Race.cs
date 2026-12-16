@@ -14,7 +14,7 @@ public class Racer
     public int cpScore, finishBonus;
     public int targetsDestroyed { get; private set; }
     public int Knockouts { get; private set; }
-    public int targetScore => targetsDestroyed * TargetField.Points;
+    public int targetScore { get; private set; }
     public int KnockoutScore => Knockouts * KnockoutPoints;
     public int Score => cpScore + targetScore + KnockoutScore + finishBonus;
     public bool finished;
@@ -40,10 +40,11 @@ public class Racer
     public int smallPopupPoints;
     public float smallPopupTime;
 
-    public void DestroyTarget()
+    public void DestroyTarget(int points)
     {
         targetsDestroyed++;
-        ShowPoints(TargetField.Points);
+        targetScore+=points;
+        ShowPoints(points);
     }
 
     public void KnockOutRival()
@@ -121,11 +122,19 @@ public class AIPilot : MonoBehaviour
         {
             var gate=track.BoostGates[i];
             bool meteor=track.CourseId==Track.MeteorId;
-            if(gate.total==1 && !gate.apex && !meteor && track.CourseId!=Track.JadeRiftId) continue;
+            if(!track.MasterCourse && gate.total==1 && !gate.apex && !meteor && track.CourseId!=Track.JadeRiftId) continue;
             float ahead=gate.s-s;
             if(ahead<=0 || ahead>660f || ship.OnWall!=track.InTube(gate.s)) continue;
             int lane=((int)ship.spec.hull+2*lap+(i-gate.step+1)*5)%8;
-            if(lane>=(meteor?5:gate.apex?4:ship.OnWall?3:2)) continue;
+            if(track.MasterCourse)
+            {
+                if(Track.Divided(ship.Branch,track.Branch(gate.s,gate.offset.x,gate.offset.y))) continue;
+                lane=((int)ship.spec.hull+lap+gate.chain)%8;
+                if(lane>=(gate.super?6:ship.OnWall?5:4)) continue;
+                if(ship.OnWall && i+1<track.BoostGates.Length && track.BoostGates[i+1].s==gate.s && lane%2!=0) continue;
+                lane%=3;
+            }
+            else if(lane>=(meteor?5:gate.apex?4:ship.OnWall?3:2)) continue;
             if(ship.OnWall)
             {
                 wallAngle=gate.RollDegrees+(lane-1)*12;
@@ -163,6 +172,7 @@ public class AIPilot : MonoBehaviour
 
         bool approachWall=ApproachGate(ref tx,ref ty,out float gateAngle);
         track.PilotFeature(ship,ref tx,ref ty);
+        if(track.CourseId==Track.Split) track.PilotFork(ship,ref tx,ref ty);
         if(track.Meteors.Length!=0)
         {
             var safe=track.AvoidMeteor(ship,new Vector2(tx,ty));
@@ -196,7 +206,7 @@ public class AIPilot : MonoBehaviour
             // 筒の中では追い越しのため進路を周方向に分散する。
             float targetAngle = approachWall ? gateAngle : laneX * 270f;
             float limit=approachWall ? .94f : .68f;
-            ship.input.steer = Mathf.Clamp(Mathf.DeltaAngle(ship.ControlRoll*Mathf.Rad2Deg,targetAngle)*.012f*response,-limit,limit);
+            ship.input.steer = Mathf.Clamp(Mathf.DeltaAngle(ship.ControlRoll*Mathf.Rad2Deg,targetAngle)*(track.CourseId==Track.Infinity?.023f:.012f)*response,-limit,limit);
             ship.input.lift=0;
         }
         // 内側の小さい半径では、現在の速度で曲がりきれない短い区間だけドリフトを使う。

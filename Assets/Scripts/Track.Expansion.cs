@@ -145,6 +145,12 @@ public partial class Track
     void PlaceTargets()
     {
         TargetStations=Route.stations;
+        if(CourseId==Split) return;
+        if(CourseId==Infinity)
+        {
+            TargetStations=new float[]{.091f,.184f,.229f,.313f,.352f,.425f,.484f,.574f,.629f,.696f,.782f,.892f};
+            return;
+        }
         if(!NewCircuit) return;
         var slots=new List<float>();
         for(int i=0;i<12;i++)
