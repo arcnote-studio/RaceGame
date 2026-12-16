@@ -14,7 +14,7 @@ public partial class RaceHUD
     Rect LogRect => Box(.246f,.83f,.207f,.112f);
     Rect ResumeRect => Box(.04f,.685f,.413f,.117f);
     Rect SaveRect(int i) => Box(.051f,.185f+i*.108f,.898f,.096f);
-    Rect AwardRect => Box(.055f,.827f,.416f,.118f);
+    Rect AwardRect => Box(.29f,.009f,.294f,.093f);
     Rect LogTab(int i) => Box(.049f+i*.201f,.145f,.192f,.089f);
     Rect LogLevel => Box(.687f,.145f,.264f,.089f);
     Rect GroupButton(int i) => Box(i==0?.049f:.792f,.858f,.158f,.098f);

@@ -189,13 +189,7 @@ public partial class RaceHUD
         if (game.phase == GameBootstrap.Phase.Results)
         {
             if (game.NewAwards!=0 && (Hit(AwardRect) || Input.GetKeyDown(KeyCode.Tab))) { OpenBook(2); return; }
-            if (!game.Practice && (Hit(LapTab) || Hit(ScoreTab) || dx!=0))
-            {
-                bool scores=Hit(ScoreTab) || dx>0;
-                if (showScoreDetails!=scores) game.Sound.Click();
-                showScoreDetails=scores;
-                return;
-            }
+            if (!game.Practice && HandleResultTimes(back,dx,dy)) return;
             if (Hit(HomeRect) || back)
             {
                 if (!game.Plan.Counted || (game.Plan.HasNext && !game.ProgressSaved)) AskToLeave();
@@ -718,25 +712,73 @@ public partial class RaceHUD
         Button(PauseItem(3),"メニューに戻る");
     }
 
-    static readonly float[] CupColumns={0f,.078f,.256f,.422f,.526f,.66f,.79f,.887f,1f};
-    static readonly float[] SoloColumns={0f,.09f,.287f,.465f,.57f,.721f,.863f,.863f,1f};
-    static readonly string[] Headings={"得点順","機体","着順・得点","通過点","的","撃墜","今回","合計"};
-    static readonly float[] LapColumns={0f,.083f,.253f,.322f,.452f,.582f,.712f,.862f,1f};
-    static readonly string[] LapHeadings={"得点順","機体","着順","LAP 1","LAP 2","LAP 3","合計タイム","合計点"};
-    bool showScoreDetails;
-    Rect LapTab => Box(.290f,.009f,.155f,.093f);
-    Rect ScoreTab => Box(.455f,.009f,.129f,.093f);
-
-    static string LapCell(Racer racer, int column)
+    static readonly float[] CupColumns={0f,.075f,.208f,.319f,.448f,.534f,.658f,.772f,.869f,1f};
+    static readonly float[] SoloColumns={0f,.081f,.235f,.346f,.503f,.602f,.735f,.86f,.86f,1f};
+    static readonly string[] Headings={"得点順","機体","合計タイム","着順・得点","通過点","的","撃墜","今回","合計点"};
+    const int TimeColumn=2;
+    const float RowStep=.07f;
+    float[] ResultColumns => game.Plan.Count>1 ? CupColumns : SoloColumns;
+    static float ResultY(int row) => .157f+(row+1)*RowStep;
+    Rect ResultCell(int row,int column)
     {
-        if (column==2) return racer.finished ? racer.finishPos+"位" : "--";
-        if (column==6)
+        var cols=ResultColumns;
+        return Box(.062f+.885f*cols[column],ResultY(row),.885f*(cols[column+1]-cols[column])-.009f,.066f);
+    }
+    Rect LapPanel => Box(.054f,.827f,.416f,.123f);
+    // 集計中に得点順が入れ替わっても、選んだ機体のタイムを表示する。
+    Racer lapRacer;
+
+    bool HandleResultTimes(bool back,int dx,int dy)
+    {
+        Racer next;
+        if (lapRacer!=null && (back || dx<0 || Hit(LapPanel))) next=null;
+        else if (dx>0) next=game.player;
+        else if (dy!=0)
         {
-            if (!racer.finished) return "走行中";
-            return racer.lapCentis[GameBootstrap.Laps-1]>0 ? FormatCentis(racer.TotalCentis) : "--";
+            var rank=game.SeriesRanking();
+            next=lapRacer==null ? game.player : rank[(rank.IndexOf(lapRacer)+dy+rank.Count)%rank.Count];
         }
-        int ticks=racer.lapCentis[column-3];
-        return ticks>0 ? FormatCentis(ticks) : "--";
+        else
+        {
+            if (menuTaps.Count==0) return false;
+            var rank=game.SeriesRanking();
+            int row=0;
+            for (;row<rank.Count;row++)
+            {
+                // 小さい数字の左右の余白と行間もタップ範囲に含める。
+                Rect hit=ResultCell(row,TimeColumn);
+                hit.xMin-=MenuWidth*.012f;
+                hit.xMax+=MenuWidth*.012f;
+                hit.height=MenuHeight*RowStep;
+                if (Hit(hit)) break;
+            }
+            if (row==rank.Count) return false;
+            next=rank[row]==lapRacer ? null : rank[row];
+        }
+        if (next!=lapRacer) game.Sound.Click();
+        lapRacer=next;
+        return true;
+    }
+
+    void DrawLapPanel()
+    {
+        if (lapRacer==null)
+        {
+            Text(LapPanel,usedTouch?"合計タイムをタップして周回記録を表示":"合計タイムを選択して周回記録を表示",.029f,Frost);
+            return;
+        }
+        var r=LapPanel;
+        Fill(r,Tint);
+        Fill(new Rect(r.x,r.y,MenuWidth*.006f,r.height),lapRacer.ship.spec.color);
+        Text(Box(.066f,.827f,.095f,.123f),lapRacer.ship.spec.name,.033f,Accent,true,TextAnchor.MiddleCenter);
+        float step=.306f/GameBootstrap.Laps;
+        for (int i=0;i<GameBootstrap.Laps;i++)
+        {
+            float x=.164f+step*i;
+            int ticks=lapRacer.lapCentis[i];
+            Text(Box(x,.835f,step,.042f),"LAP "+(i+1),.025f,Frost,false,TextAnchor.MiddleCenter);
+            Text(Box(x,.876f,step,.061f),ticks>0?FormatCentis(ticks):"--",.037f,Color.white,false,TextAnchor.MiddleCenter);
+        }
     }
 
     void DrawResults()
@@ -744,17 +786,12 @@ public partial class RaceHUD
         if (game.Practice) { DrawPracticeResults(); return; }
         var p=game.Plan;
         bool cup=p.Count>1;
-        bool times=!showScoreDetails;
-        var columns=times ? LapColumns : cup ? CupColumns : SoloColumns;
-        var headings=times ? LapHeadings : Headings;
         var rank=game.SeriesRanking();
         int mine=rank.IndexOf(game.player)+1;
         string title = !p.Counted ? "集計中" : cup && !p.HasNext ? "最終結果" :
             cup ? "ここまでの順位" : "レース結果";
         Fill(Box(0,0,1,1),new Color(.009f,.035f,.091f,.89f));
         Text(Box(.053f,.012f,.228f,.08f),title,.054f,Color.white,true);
-        Button(LapTab,"ラップタイム",times,.034f);
-        Button(ScoreTab,"得点詳細",!times,.034f);
         int place=game.ScorePlace;
         bool hasMedal=p.Counted && place<=3;
         if (hasMedal)
@@ -775,29 +812,36 @@ public partial class RaceHUD
         {
             var racer=i<0?null:rank[i];
             bool me=i>=0 && racer.isPlayer;
-            float y=.157f+(i+1)*.07f;
+            float y=ResultY(i);
             Fill(Box(.047f,y,.906f,.066f),i<0?Tint:me?Highlight:new Color(.02f,.13f,.225f,.65f));
             if (racer!=null) Fill(Box(.047f,y,.006f,.066f),racer.ship.spec.color);
-            for (int k=0;k<headings.Length;k++)
+            for (int k=0;k<Headings.Length;k++)
             {
-                if (!times && !cup && k==6) continue;
-                string value=i<0?headings[k]:k switch {
+                if (!cup && k==7) continue;
+                Rect cell=ResultCell(i,k);
+                if (i>=0 && k==TimeColumn)
+                {
+                    string time=!racer.finished ? "走行中" :
+                        racer.lapCentis[GameBootstrap.Laps-1]>0 ? FormatCentis(racer.TotalCentis) : "--";
+                    bool active=racer==lapRacer || (menuHeld && cell.Contains(menuOrigin));
+                    Fill(cell,active?Accent:new Color(.01f,.09f,.18f,.48f));
+                    Text(cell,time+(active?"  ‹":"  ›"),.027f,active?Panel:Frost,false,TextAnchor.MiddleCenter);
+                    continue;
+                }
+                string value=i<0?Headings[k]:k switch {
                     0 => (i+1)+"位",
                     1 => (me?"自分  ":"")+racer.ship.spec.name,
-                    >=2 and <=6 when times => LapCell(racer,k),
-                    2 => racer.finished?racer.finishPos+"位  +"+racer.finishBonus.ToString("N0"):"--",
-                    3 => racer.cpScore.ToString("N0"),
-                    4 => racer.targetsDestroyed+"  +"+racer.targetScore.ToString("N0"),
-                    5 => racer.Knockouts+"  +"+racer.KnockoutScore.ToString("N0"),
-                    6 => racer.Score.ToString("N0"),
+                    3 => racer.finished?racer.finishPos+"位  +"+racer.finishBonus.ToString("N0"):"--",
+                    4 => racer.cpScore.ToString("N0"),
+                    5 => racer.targetsDestroyed+"  +"+racer.targetScore.ToString("N0"),
+                    6 => racer.Knockouts+"  +"+racer.KnockoutScore.ToString("N0"),
+                    7 => racer.Score.ToString("N0"),
                     _ => p.Points(racer).ToString("N0")
                 };
-                float a=columns[k], b=columns[k+1];
-                Rect cell=Box(.062f+.885f*a,y,.885f*(b-a)-.009f,.066f);
-                bool compact=(k==1 && me) || (!times && (k==2 || k==4 || k==5));
-                Text(cell,value,i<0?.026f:k==7?.038f:compact?.0295f:.033f,
-                    i<0?Frost:k==7?Lemon:times && k==6?Accent:Color.white,k==7 && i>=0,
-                    k<2?TextAnchor.MiddleLeft:k==2?TextAnchor.MiddleCenter:TextAnchor.MiddleRight);
+                bool compact=(k==1 && me) || k==3 || k==5 || k==6;
+                Text(cell,value,i<0?.026f:k==8?.04f:compact?.0295f:.033f,
+                    i<0?Frost:k==8?Lemon:Color.white,k==8 && i>=0,
+                    k<2?TextAnchor.MiddleLeft:k<=3?TextAnchor.MiddleCenter:TextAnchor.MiddleRight);
             }
         }
         if (game.NewAwards!=0)
@@ -805,15 +849,8 @@ public partial class RaceHUD
             int n=0, first=-1;
             for(int i=0;i<FlightLog.Awards.Length;i++) if (NewAward(i)) { if (first<0) first=i; n++; }
             Button(AwardRect,$"実績 {n}件　{FlightLog.Awards[first].name}　›",true,.033f);
-            Text(Box(.054f,.944f,.416f,.047f),"タイム "+LapTime(game.raceTime)+"　最速の１周 "+LapTime(game.bestLap),.027f,Frost);
         }
-        else for (int i=0;i<2;i++)
-        {
-            float x=.055f+i*.212f;
-            Text(Box(x,.821f,.196f,.046f),i==0?"タイム":"最速の１周",.027f,Frost);
-            float time=i==0?game.raceTime:game.bestLap;
-            Text(Box(x,.864f,.196f,.076f),time>0?LapTime(time):"--",.047f,Color.white,true);
-        }
+        DrawLapPanel();
         Button(HomeRect,"メニューへ");
         Button(ContinueRect,!p.Counted?"集計中…":p.HasNext?"次のレースへ":cup?"もう一度はじめる":"もう一度",true,.042f,p.Counted);
     }
