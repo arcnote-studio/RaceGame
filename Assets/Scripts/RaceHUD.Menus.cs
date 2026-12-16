@@ -14,19 +14,19 @@ public partial class RaceHUD
     static readonly string[] LevelNames={"EASY","NORMAL","HARD","VERY HARD"};
     string LevelName => Levels[(int)difficulty];
     int cursor, course, set;
-    bool details, confirmExit, exitSelected;
+    bool details, confirmExit, exitSelected, touchGuide;
     readonly List<int> order = new List<int>(RacePlan.MaxRounds);
     static readonly Color[] RouteColor = { new(.32f,.95f,1), new(1,.64f,.27f), new(.77f,.65f,1), new(1,.46f,.71f), new(.32f,1,.73f), new(1,.72f,.27f), new(.31f,.87f,1), new(.88f,.63f,1), new(.23f,1,.82f), new(.5f,.85f,1), new(1,.49f,.23f), new(.74f,.71f,1), new(1,.63f,.41f),
         new(1,.79f,.37f),new(.25f,1,.78f),new(.78f,1,.49f),new(1,.39f,.65f),
         new(.26f,.8f,1),new(.62f,.93f,1),new(1,.67f,.34f),new(.7f,.96f,.96f),
         new(.66f,.55f,1),new(1,.37f,.14f),new(.84f,.62f,1) };
     static readonly string[] Tabs={"1  直線","2  左右","3  急カーブ","4  しかけ"};
-    static readonly string[] ClassTips={"ゆるいカーブで的をねらおう","左右に曲がってすりぬけよう","内側を飛んで差をつけよう","動くしかけをよけよう"};
+    static readonly string[] ClassTips={"直線と緩いカーブ","左右に続くＳ字カーブ","急カーブとイン側のリング","動く障害物と自然現象"};
     static readonly string[] CourseTips={
-        "空の上で３連ブースト","ふたつの山をこえる","雪原のＳ字カーブ","夜のビルと低い橋","滝の奥のトンネル","らせんをのぼって急降下",
-        "海の上でジグザグ","大きな洞くつの中","海底のガラス通路","ビルの谷間を飛ぶ","工場の熱い風に注意","宇宙港で的をねらう",
-        "いん石をよけよう","白い平原をかけぬける","海の上で８の字","空の庭を上下に飛ぶ","港で直角に曲がる","水門のすき間を通る",
-        "雪山の３連急カーブ","夜空に光るネオン街","空港でＵターン","回転するバーをよける","飛んでくる溶岩に注意","雷の予告を見てよける"
+        "雲海の３連ブースト","２つの山越え","雪原のＳ字カーブ","夜のビルと低い橋","滝の奥のトンネル","らせん上昇と急降下",
+        "海の上でジグザグ","巨大な鍾乳洞","海底のガラス通路","ビル街の低空飛行","工場の熱風","宇宙港の射撃区間",
+        "隕石地帯","白い大平原","海の上で８の字","空中庭園の高低差","港で直角に曲がる","開閉する水門",
+        "雪山の３連急カーブ","夜空に光るネオン街","空港でＵターン","回転する障害物","噴火と溶岩","雷雲と落雷"
     };
     int flight;
     int[] CoursesInClass => RacePlan.Flights[flight];
@@ -40,7 +40,7 @@ public partial class RaceHUD
     static readonly Color Panel = new(.012f,.055f,.138f,.96f), Highlight = new(.006f,.176f,.325f,.99f);
     static readonly Color Accent = new(.19f,.90f,1), StartGold = new(1,.79f,.085f);
     static readonly string[] Modes = { "シングルレース", "クラス６連戦", "カスタムレース", "ショートカップ" };
-    static readonly string[] Summaries = { "好きな１コースで勝負", "同じクラスの６コースで合計点を競う", "２～５コースを選んで好きな順に飛ぶ", "決まった２戦か３戦に挑戦" };
+    static readonly string[] Summaries = { "１コース・３周", "同じクラスで６戦の合計得点", "自由に組み合わせる２～５戦", "２連戦・３連戦のセット" };
     bool TallMenu => Screen.height>Screen.width && (page==Page.Options || page==Page.Guide);
     float MenuSide => Mathf.Max(0,SidePad-.015f*Screen.width);
     float MenuWidth => Screen.width-2*MenuSide;
@@ -69,9 +69,6 @@ public partial class RaceHUD
     Rect OrderRect(int i) => Box(.044f,.225f+.132f*i,.403f,.115f);
     Rect UpRect(int i) => Box(.295f,.225f+.132f*i,.068f,.115f);
     Rect DeleteRect(int i) => Box(.371f,.225f+.132f*i,.076f,.115f);
-    Rect VolumeRect(int row,int k) => TallMenu
-        ? Box(.334f+.128f*k,.225f+.123f*row,.116f,.102f)
-        : Box(.42f+.097f*k,.232f+.146f*row,.088f,.111f);
     Rect PauseItem(int i) => Box(.328f,.33f+.142f*i,.344f,.118f);
     Rect HomeRect => Box(.488f,.827f,.157f,.123f);
     Rect ContinueRect => Box(.66f,.827f,.29f,.123f);
@@ -80,11 +77,11 @@ public partial class RaceHUD
     void Open(Page target)
     {
         if (target == Page.Options || target == Page.Guide) returnPage = page;
-        if (page == Page.Options) game.Sound.StopSample();
         if (target == Page.Title) LoadTitle();
+        if (target == Page.Guide) touchGuide = menuTaps.Count>0 && menuTaps[0].touch;
         if (target == Page.Home) ReadSaves();
         if (page == Page.Title && target == Page.Difficulty) ReleaseTitle();
-        optionTab = demoGroup = 0;
+        controlsTab = false;
         page = target;
         cursor = target == Page.Difficulty ? (int)difficulty : 0;
         details = false;
@@ -405,10 +402,10 @@ public partial class RaceHUD
         new(.31f,1,.69f), new(.26f,.89f,1), new(1,.74f,.22f), new(1,.46f,.45f)
     };
     static readonly string[] LevelTips = {
-        "相手は控えめ。操作の練習にも",
-        "速さと射撃のバランスが標準",
-        "相手の反応が速く、射撃も正確",
-        "速度補正なし。最強のライバルに挑戦"
+        "ライバルの攻撃が控えめ",
+        "標準のスピードと射撃精度",
+        "素早い反応と正確な射撃",
+        "最高難度・追い上げ補正なし"
     };
 
     void DrawDifficulty()
@@ -417,13 +414,9 @@ public partial class RaceHUD
         int focus=cursor;
         for (int i=0;i<CpuSettings.Levels.Length;i++)
             if (menuHeld && DifficultyRect(i).Contains(menuOrigin)) focus=i;
-        Text(Box(.044f,.036f,.41f,.063f),"ライバルの強さ　／　"+Levels[focus],.033f,Frost,true);
+        Text(Box(.044f,.036f,.41f,.063f),Levels[focus],.033f,Frost,true);
         Label(Box(.042f,.082f,.416f,.134f),LevelNames[focus],.092f*Fit,
             TextAnchor.MiddleLeft,LevelColors[focus],true,true);
-        Fill(Box(.04f,.776f,.413f,.156f),Navy);
-        Fill(Box(.04f,.776f,.006f,.156f),LevelColors[focus]);
-        Caption(Box(.06f,.791f,.38f,.056f),"どの難易度でも全コースで遊べます",.033f,Color.white);
-        Caption(Box(.06f,.854f,.38f,.056f),"自己ベストは難易度ごとに記録",.031f,Frost);
         for (int i=0;i<CpuSettings.Levels.Length;i++)
         {
             var rect=DifficultyRect(i);
@@ -463,7 +456,7 @@ public partial class RaceHUD
         if (page==Page.Custom)
         {
             Fill(Box(0,0,.487f,1),Panel);
-            Text(Box(.044f,.052f,.4f,.078f),"飛ぶ順番",.053f,Color.white,true);
+            Text(Box(.044f,.052f,.4f,.078f),"コース順",.053f,Color.white,true);
             Text(Box(.044f,.136f,.413f,.06f),LevelName+"　　２～５コース",.031f,Frost);
             for(int i=0;i<RacePlan.MaxRounds;i++)
             {
@@ -476,29 +469,21 @@ public partial class RaceHUD
                 if (i>0) Button(UpRect(i),"上へ",false,.032f);
                 Button(DeleteRect(i),"はずす",false,.032f);
             }
-            Text(Box(.044f,.899f,.418f,.06f),order.Count==RacePlan.MaxRounds?"５つまで。入れかえるなら「はずす」":"「上へ」で順番をひとつ早める",.029f,Frost);
             Header("コースを追加");
             CourseList(order.Count<RacePlan.MaxRounds);
-            Button(StartRect,order.Count<2?"あと"+(2-order.Count)+"つえらぼう": "機体をえらぶ　　全"+order.Count+"戦",
+            Button(StartRect,order.Count<2?"あと"+(2-order.Count)+"コース": "機体選択　　全"+order.Count+"戦",
                 true,.039f,order.Count>=2);
             return;
         }
 
         bool single=CoursePicker, practice=page==Page.Practice;
         Text(Box(.042f,.037f,.422f,.105f),practice?"練習":single?Modes[0]:Modes[3],.078f,Color.white,true);
-        Text(Box(.045f,.142f,.427f,.06f),practice?"１機で１周　／　記録・実績の対象外":LevelName+(single?"　　３周":"　　合計点で勝負"),.035f,Frost,true);
+        Text(Box(.045f,.142f,.427f,.06f),practice?"単独１周　／　記録・実績の対象外":LevelName+(single?"　　３周":"　　合計得点制"),.035f,Frost,true);
         Header(single?"コース選択":"セット選択");
         if (single)
         {
             CourseList(true);
-            if (practice)
-            {
-                Fill(Box(.04f,.713f,.414f,.226f),Navy);
-                Text(Box(.057f,.728f,.38f,.077f),"ライバルなし・全24コース",.037f,Color.white,true);
-                Text(Box(.057f,.803f,.38f,.053f),"的の破壊、リング、ドリフトを練習",.031f,Frost);
-                Text(Box(.057f,.856f,.38f,.053f),"「休む」から何度でもやり直せます",.031f,Frost);
-                return;
-            }
+            if (practice) return;
             Fill(Box(.028f,.467f,.432f,.5f),Panel);
             Text(Box(.04f,.469f,.116f,.045f),"自己ベスト",.027f,Frost,true);
             for (int col=0;col<3;col++)
@@ -529,10 +514,6 @@ public partial class RaceHUD
                 Text(Box(.548f,y+.11f,.39f,.062f),SetNames(i),.031f,Frost);
                 Text(Box(.548f,y+.191f,.385f,.061f),"最高得点　"+(score>0?score.ToString("N0")+"点":"--"),.032f,Lemon,true);
             }
-            Fill(Box(.04f,.773f,.415f,.162f),Navy);
-            Text(Box(.06f,.783f,.386f,.066f),"同じ機体で最後まで飛ぼう",.033f,Color.white);
-            Text(Box(.06f,.851f,.386f,.066f),"合計点がいちばん高い人が勝ち",.033f,Frost);
-            Text(StartRect,"セットの次は、機体をえらぼう",.032f,Frost,false,TextAnchor.MiddleCenter);
         }
     }
 
@@ -546,8 +527,8 @@ public partial class RaceHUD
     {
         Fill(Box(0,0,.487f,1),Panel);
         Text(Box(.038f,.03f,.417f,.092f),"クラス６連戦",.067f,Color.white,true);
-        Text(Box(.04f,.13f,.412f,.074f),LevelName+"　／　６戦の合計点で勝負",.036f,Frost);
-        Header("飛ぶ順番");
+        Text(Box(.04f,.13f,.412f,.074f),LevelName+"　／　合計得点制",.036f,Frost);
+        Header("コース順");
         for(int i=0;i<Tabs.Length;i++)
         {
             Rect r=SeriesRect(i);
@@ -572,7 +553,7 @@ public partial class RaceHUD
             GUI.DrawTexture(Box(.58f,y+.004f,.084f,.087f),previews[id],ScaleMode.ScaleToFit);
             Label(Box(.679f,y,.264f,.095f),Track.Courses[id].name,.041f*Fit,TextAnchor.MiddleLeft,Color.white,true,true);
         }
-        Button(StartRect,"機体をえらぶ　／　"+RacePlan.Classes[flight],true,.041f);
+        Button(StartRect,"機体選択　／　"+RacePlan.Classes[flight],true,.041f);
     }
 
     void DrawHangar()
@@ -600,7 +581,7 @@ public partial class RaceHUD
             setup==Page.Single ? Track.Courses[course].name :
             setup==Page.Series ? RacePlan.Classes[flight]+" ６連戦" :
             setup==Page.Sets ? "セット"+(set==0?"Ａ":"Ｂ")+"　全"+RacePlan.Sets[set].Length+"戦" :
-            "自由に組む　全"+order.Count+"戦";
+            "カスタム　全"+order.Count+"戦";
         Button(StartRect,"START　　"+title+(setup==Page.Practice?"　１周":"　／　"+LevelName),true,.039f);
 
         Fill(details ? Box(0,0,.487f,1) : Box(.031f,.009f,.425f,.211f),Panel);
@@ -631,7 +612,7 @@ public partial class RaceHUD
         }
         if (!details) Fill(Box(.031f,.696f,.269f,.093f),Navy);
         Text(Box(.045f,.695f,.246f,.09f),"機体性能　NOVA-A ＝ 100",.030f,Frost);
-        Button(DetailsRect,details?"機体を見る":"くわしく",true,.031f);
+        Button(DetailsRect,details?"機体表示":"性能詳細",true,.031f);
 
         Fill(Box(.031f,.801f,.425f,.171f),Panel);
         Stat(0,"最高速",s.speed);
@@ -662,15 +643,15 @@ public partial class RaceHUD
         Text(Box(x+.142f,y,.046f,.05f),value.ToString(),.03f,Color.white,false,TextAnchor.MiddleRight);
     }
 
-    static readonly string[] Topics = { "飛ぶ", "チューブ", "ブースト", "ブレーキ", "うつ", "得点" };
+    static readonly string[] Topics = { "飛行", "チューブ", "ブースト", "ブレーキ", "射撃", "得点" };
     static readonly string[] Keys = { "WASD", "A / D", "SPACE", "SHIFT", "J", "" };
     static readonly string[] Tips = {
-        "左側を指で動かして、青い矢印の先に飛ぼう。\n右上の地図で自分の場所がわかるよ。",
-        "チューブの中は、左右に動かすと壁にそって回れるよ。\n天井にも加速リングがあるよ。",
-        "「GO!」で押すとロケットスタート。金色の輪でも加速！\nバリアと同じエネルギーを使うよ。空になったら満タンまで待とう。",
-        "後ろからねらわれたら押してバリア！　時速216kmをこえて\n左右に大きく曲がりながら押すとドリフト。内側の輪で指をはなそう。",
-        "右の照準を長押しで連射。ミサイルはロック音が合図。\nWISP-B は長押しでビーム照射。機首で相手を追い続けよう。",
-        "的をこわすと"+TargetField.Points+"点。相手を落とすと"+Racer.KnockoutPoints+"点。\n途中のチェックポイントとゴールでも順位に応じて点が入るよ。"
+        "青い矢印が進行方向。左スティックで上下左右に移動。",
+        "左右に操作して内壁を旋回。天井にも加速リングあり。",
+        "GO! の瞬間に押すとロケットスタート。\nバリアとエネルギーを共有。使い切ると全回復まで使用不可。",
+        "ブレーキで後方バリア。高速旋回中はドリフト。\n内側のリングでブレーキを離すと加速。",
+        "長押しで連射・ビーム照射。ミサイルはロック音が合図。",
+        $"通過順位と着順に応じて加点。的１個 {TargetField.Points}点、撃墜１機 {Racer.KnockoutPoints}点。"
     };
 
     void DrawGuide()
@@ -679,44 +660,27 @@ public partial class RaceHUD
         Fill(Box(0,0,1,1),Panel);
         Text(Box(.056f,TallMenu?.019f:.04f,.65f,.105f),"遊び方",.061f,Color.white,true);
         Text(TallMenu ? Box(.056f,.1f,.76f,.056f) : Box(.389f,.04f,.421f,.105f),
-            "３周して、合計点がいちばん高い人が勝ち",.031f,Lemon,true);
+            "３周の合計得点で勝負",.031f,Lemon,true);
         Button(BackRect,"もどる");
         for(int i=0;i<Tips.Length;i++)
         {
             float y=.19f+.128f*i;
+            string tip=i==0 && !touchGuide ? "青い矢印が進行方向。矢印キーでも移動可能。" : Tips[i];
             Fill(Box(.047f,y,.905f,.117f),Tint);
             if (TallMenu)
             {
                 Text(Box(.072f,y,.55f,.042f),Topics[i],.041f,Lemon,true);
-                Text(Box(.65f,y,.27f,.042f),Keys[i],.035f,Frost,false,TextAnchor.MiddleRight);
-                Label(Box(.072f,y+.039f,.855f,.071f),Tips[i],.033f,TextAnchor.MiddleLeft,Color.white,false,true);
+                if (!touchGuide) Text(Box(.65f,y,.27f,.042f),Keys[i],.035f,Frost,false,TextAnchor.MiddleRight);
+                Label(Box(.072f,y+.039f,.855f,.071f),tip,.033f,TextAnchor.MiddleLeft,Color.white,false,true);
                 continue;
             }
             if (i!=1 && i!=5)
                 Icon(i==0?3:i==2?1:i==3?2:0,new Vector2(MenuSide+.091f*MenuWidth,(y+.059f)*MenuHeight),Unit*.097f);
-            Text(Box(.14f,y+.004f,.128f,.061f),Topics[i],.035f,Lemon,true);
-            Text(Box(.14f,y+.06f,.128f,.047f),Keys[i],.025f,Frost);
-            Text(Box(.272f,y,.672f,.117f),Tips[i],.032f,Color.white);
+            bool key=!touchGuide && Keys[i].Length>0;
+            Text(Box(.14f,y,.128f,key?.064f:.117f),Topics[i],.036f,Lemon,true);
+            if (key) Text(Box(.14f,y+.06f,.128f,.047f),Keys[i],.025f,Frost);
+            Text(Box(.272f,y,.672f,.117f),tip,.032f,Color.white);
         }
-    }
-
-    Rect OpenDemosRect => Box(.097f,.823f,.477f,.116f);
-    Rect RestoreAudioRect => Box(.598f,.823f,.297f,.116f);
-
-    void DrawAudio()
-    {
-        Button(OpenDemosRect,"効果音を試聴",false,.043f);
-        for(int i=0;i<SoundFx.Channels.Length;i++)
-        {
-            var row=VolumeRect(i,0);
-            row.x=MenuSide+MenuWidth*(TallMenu?.047f:.097f);
-            row.width=MenuWidth*.269f;
-            Text(row,SoundFx.Channels[i],.049f,Frost,true);
-            for(int k=0;k<=4;k++)
-                Button(VolumeRect(i,k),k==0?"なし":(25*k)+"%",game.Sound.Level(i)==k,.032f);
-        }
-        Button(RestoreAudioRect,"音を戻す",false,.039f);
-        Label(Box(.097f,.153f,.799f,.062f),game.Sound.SampleMessage,.03f*Fit,TextAnchor.MiddleLeft,Frost,false,true);
     }
 
     void DrawPause()
@@ -739,7 +703,7 @@ public partial class RaceHUD
             return;
         }
         Text(head,"PAUSE",.077f,Color.white,true,TextAnchor.MiddleCenter);
-        Text(sub,game.Interrupted || game.Sound.Blocked ? "「レースに戻る」で音も再開" :
+        Text(sub,game.Interrupted ? "自動一時停止" :
             game.Plan.Name+"　　"+game.track.Route.name+(game.Practice?"　１周":"　　"+Levels[(int)game.Plan.difficulty]),.038f,Frost,true,TextAnchor.MiddleCenter);
         Button(PauseItem(0),"レースに戻る",true);
         Button(PauseItem(1),"オプション");
@@ -806,9 +770,6 @@ public partial class RaceHUD
                     k<2?TextAnchor.MiddleLeft:k==2?TextAnchor.MiddleCenter:TextAnchor.MiddleRight);
             }
         }
-        var finish=GameBootstrap.FinishBonus;
-        Caption(Box(.058f,.784f,.89f,.042f),
-            $"ゴール順位点　1位 {finish[0]:N0}点 ～ 8位 {finish[7]:N0}点　　的1個 {TargetField.Points}点　　撃墜1機 {Racer.KnockoutPoints}点",.028f,Frost);
         if (game.NewAwards!=0)
         {
             int n=0, first=-1;

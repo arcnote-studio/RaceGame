@@ -99,7 +99,7 @@ def ring():
     write_gate("Gate",dry+.21*later(dry,.043),.84)
 
 
-def save(name, x, peak=.8, drive=1.55, loop=False):
+def master(x, peak, drive, loop=False):
     """Smooth band limits, preserve the leading edge, then control additive peaks."""
     f = np.fft.rfftfreq(len(x), 1/RATE)
     filt = np.exp(-(f/13400)**8) * (1 - np.exp(-(f/43)**4))
@@ -113,6 +113,11 @@ def save(name, x, peak=.8, drive=1.55, loop=False):
         x[:10] *= np.linspace(0, 1, 10)
         x[-144:] *= np.linspace(1, 0, 144)
     x *= peak/np.max(np.abs(x))
+    return x
+
+
+def save(name, x, peak=.8, drive=1.55, loop=False):
+    x = master(x,peak,drive,loop)
     pcm = np.round(32767*x).astype('<i2')
     with wave.open(str(OUT / (name+'.wav')), 'wb') as dst:
         dst.setparams((1, 2, RATE, 0, 'NONE', 'NONE'))
@@ -199,16 +204,6 @@ def shots():
         x += .63*later(sample(t,"mechanical1",2.5+i*.15),.009)*np.exp(-t/.034)
         x += .32*later(band(t,539+i,162,1740)*env(t,.001,.011),.008)
         save(["ShotRAPID","RapidB","RapidC"][i],tail(x,600+i,.073,.21),.71,1.74)
-
-    # The menu's 12-shot preview is clocked in samples rather than display frames.
-    train = np.zeros_like(clock(.696))
-    for i in range(12):
-        cue = ("ShotRAPID","RapidB","RapidC")[i%3]
-        with wave.open(str(OUT/(cue+".wav"))) as pcm:
-            data = np.frombuffer(pcm.readframes(pcm.getnframes()),"<i2")/32768
-        at = i*round(.05*RATE)
-        train[at:at+len(data)] += data
-    save("RapidBurst",train,.73,drive=.12)
 
     # Salvo stagger versus a single receding jet.
     for salvo in (True, False):
@@ -423,7 +418,17 @@ def audition(path):
     play(12,"Repair",.4)
     play(12.98,"Ready",.56)
     # Hangar order, NOVA-A to TITAN-B.
-    play(14.1,"RapidBurst",.59)
+    # The 12-shot burst lives only in this off-line mix.
+    train = np.zeros_like(clock(.696))
+    for i in range(12):
+        cue = ("ShotRAPID","RapidB","RapidC")[i%3]
+        with wave.open(str(OUT/(cue+".wav"))) as pcm:
+            data = np.frombuffer(pcm.readframes(pcm.getnframes()),"<i2")/32768
+        at = i*round(.05*RATE)
+        train[at:at+len(data)] += data
+    burst = np.round(32767*master(train,.73,.12))/32768
+    start = round(14.1*RATE)
+    mix[start:start+len(burst)] += burst*.59*.81
     for at,key in [(15.3,"HEAVY"),(16.48,"PULSE"),(17.61,"FOCUS"),(18.6,"WIDE"),
                    (18.94,"WIDE"),(19.8,"ECHO"),(21.73,"FLUX"),(22.86,"SURGE"),(23.18,"SURGE")]:
         play(at,"Shot"+key,.59)

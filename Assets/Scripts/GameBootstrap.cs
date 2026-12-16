@@ -25,7 +25,13 @@ public class GameBootstrap : MonoBehaviour
     public bool Interrupted { get; private set; }
     public bool ChangingScene { get; private set; }
     public SoundFx Sound { get; private set; }
-    bool automatic, quickResult;
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+    internal bool AutoStart { get; private set; }
+    bool quickResult;
+    bool TestRun => AutoStart || quickResult;
+#else
+    const bool TestRun = false;
+#endif
 
     public Phase phase = Phase.Select;
     public int selected;            // 選んでいる機体（ShipSpec.All の番号）
@@ -82,8 +88,10 @@ public class GameBootstrap : MonoBehaviour
         FlightLog.Load();
         Plan = pending;
         pending = null;
-        automatic = Application.absoluteURL.Contains("autotest");
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+        AutoStart = Application.absoluteURL.Contains("autotest");
         quickResult = Application.absoluteURL.Contains("autoresult");
+#endif
         int course = Plan?.Course ?? 0;
         RaceArt.Init(course);
         var bg = new Color(.46f,.75f,1f);
@@ -305,8 +313,9 @@ public class GameBootstrap : MonoBehaviour
 
         if (phase == Phase.Select)
         {
-            // 確認用: URL に autotest を付けると、すぐスタートしてプレイヤー機も自動で飛ぶ
-            if (automatic) { StartRace(); EnableAutopilot(player); }
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            if (AutoStart) { StartRace(); EnableAutopilot(player); }
+#endif
             return;
         }
         if (phase == Phase.Countdown && Time.frameCount == startFrame) return;
@@ -336,8 +345,9 @@ public class GameBootstrap : MonoBehaviour
         UpdatePositions();
         UpdateInteractions(dt);
         UpdateRubberBand();
-        // 確認用: URL に autoresult を付けると、最初のCPを過ぎたところで全機ゴール扱いにしてリザルトを出す
-        if (player.cp >= 1 && !player.finished && quickResult) ForceFinishAll();
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+        if (quickResult && player.cp >= 1 && !player.finished) ForceFinishAll();
+#endif
 
         if (phase == Phase.Finish && FinishElapsed >= FlybyDuration) ShowResults();
         // 最後の機体がなかなかゴールしないときは、プレイヤーのゴールから20秒で打ち切る
@@ -348,7 +358,7 @@ public class GameBootstrap : MonoBehaviour
         {
             UpdatePositions();
             Plan.Complete(racers);
-            if (Plan.Counted && !Practice && !automatic && !quickResult)
+            if (Plan.Counted && !Practice && !TestRun)
             {
                 if (Plan.Count>1)
                 {
@@ -401,7 +411,7 @@ public class GameBootstrap : MonoBehaviour
         if (r.isPlayer)
         {
             // 単独戦の自己記録は後続を待たず、メニューへ戻る前に確定する。
-            if (Plan?.mode == RacePlan.Mode.Single && !automatic && !quickResult)
+            if (Plan?.mode == RacePlan.Mode.Single && !TestRun)
                 NewRecord = RaceRecords.Save(Plan, raceTime, bestLap, r.Score);
             phase = Phase.Finish;
             r.popupTime = lapFlash = 0;

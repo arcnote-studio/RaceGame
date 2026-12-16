@@ -35,8 +35,10 @@ public partial class RaceHUD
             PlayerPrefs.GetInt(DifficultyKey,(int)RaceDifficulty.Normal),0,CpuSettings.Levels.Length-1);
         if (game.phase==GameBootstrap.Phase.Select) ReadSaves();
         // シーン再読込（レース終了、リトライ、連戦）は起動に数えない。
-        if (game.phase != GameBootstrap.Phase.Select || bootArt >= 0 ||
-            Application.absoluteURL.Contains("autotest")) return;
+        if (game.phase != GameBootstrap.Phase.Select || bootArt >= 0) return;
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+        if (game.AutoStart) return;
+#endif
 
         const string key = "title.next";
         bootArt = Mathf.Clamp(PlayerPrefs.GetInt(key,0),0,Art.Length-1);
@@ -137,13 +139,6 @@ public partial class RaceHUD
             if (flash>0) Fill(Box(0,0,1,1),new Color(.8f,.96f,1,.46f*flash*flash));
         }
         else Label(logo,GameTitle,.09f,TextAnchor.MiddleCenter,Color.white,true,true);
-
-        if (game.Sound.Blocked && game.Sound.Level(0)>0 && titleAge>=ClashTime)
-        {
-            var hint=new Rect((w-.54f*Unit)*.5f,TitleButton(0).y-.069f*Unit,.54f*Unit,.055f*Unit);
-            Fill(hint,Navy);
-            Label(hint,"タップで音楽スタート",.031f,TextAnchor.MiddleCenter,Color.white,true,true);
-        }
 
         for (int i=0;i<TitleLabels.Length;i++)
         {

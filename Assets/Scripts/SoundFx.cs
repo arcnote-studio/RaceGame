@@ -36,11 +36,7 @@ public class SoundFx : MonoBehaviour
 #endif
     public bool Blocked { get; private set; }
     bool loopsPlaying;
-    float musicEpoch, sampleUntil;
-    string message;
-    public bool Previewing => Time.unscaledTime<sampleUntil;
-    public string SampleMessage => Blocked ? "音が止まったら「音を戻す」を押してね" :
-        Time.unscaledTime < sampleUntil ? message : "音量を選ぶと自動で保存します。";
+    float musicEpoch;
 
     public bool PollInterruption()
     {
@@ -68,7 +64,7 @@ public class SoundFx : MonoBehaviour
         hitDuckUntil=0;
         impactMix=0;
         blastUntil=0;
-        StopSample();
+        menu.Stop();
         duckUntil = 0;
     }
 
@@ -93,8 +89,7 @@ public class SoundFx : MonoBehaviour
 
     void UpdateScreenMusic()
     {
-        // オプションの音量試聴中は、試聴する曲だけを鳴らす。
-        if (MusicGain==0 || menu.clip==raceMusic)
+        if (MusicGain==0)
         {
             screenMusic.volume=0;
             return;
@@ -112,7 +107,6 @@ public class SoundFx : MonoBehaviour
             screenMusic.Play();
         }
         float gain=MusicGain*(options ? .52f : title ? .68f : .64f);
-        if (sampleUntil>0 && menu.clip!=null) gain*=PlayingDemo>=0 ? .08f : .18f;
         screenMusic.volume=Mathf.MoveTowards(screenMusic.volume,gain,dt*1.65f);
     }
 
@@ -128,110 +122,12 @@ public class SoundFx : MonoBehaviour
         music.Play();
     }
 
-    public void StopSample()
-    {
-        menu.Stop();
-        menu.clip = null;
-        sampleUntil = 0;
-        PlayingDemo = -1;
-    }
-
-    // 試聴は実戦用クリップと音量を共有。連射だけは12発分を事前に合成してフレーム落ちを避ける。
-    public readonly struct Demo
-    {
-        public readonly string label;
-        public readonly AudioClip clip;
-        public readonly float volume;
-        public readonly bool ambient;
-        public Demo(string text, AudioClip audio, float scale, bool engineSound=false)
-        {
-            label=text; clip=audio; volume=scale; ambient=engineSound;
-        }
-    }
-    public static readonly string[] Groups = { "命中・爆発", "射撃", "警告・回復", "飛行", "操作・合図" };
-    public Demo[][] Demos { get; private set; }
-    public int PlayingDemo { get; private set; } = -1;
-    void SetDemos()
-    {
-        var weapons = new Demo[ShipSpec.All.Length];
-        for (int i=0;i<weapons.Length;i++)
-        {
-            var spec=ShipSpec.All[i];
-            weapons[i]=new Demo(spec.name+"　"+spec.Weapon.label,
-                spec.Weapon==WeaponSpec.Rapid ? Read("RapidBurst") : shots[i],.59f);
-        }
-        Demos = new[] {
-            new Demo[] {
-                new("的に命中",targetHitClip,.86f), new("的を破壊",breakClip,.82f), new("自機の被弾",hitClip,.63f),
-                new("機体に命中",shipHitClip,.97f), new("機体を撃墜",explodeClip,1), new("障害物に衝突",crashClip,.78f)
-            },
-            weapons,
-            new Demo[] {
-                new("後方から接近",rear.clip,.68f), new("耐久低下",hullLowClip,.68f), new("銃の過熱",gunHotClip,.68f), new("エネルギー過熱",boostHotClip,.68f),
-                new("ロック成功",lockTone.clip,.84f), new("発射不可",dryClip,.30f), new("耐久回復",repairClip,.4f), new("エネルギー回復",readyClip,.56f)
-            },
-            new Demo[] {
-                new("ブースト",burnClip,.84f), new("リング通過",gateClip,.94f), new("ドリフト加速",driftBoostClip,.6f), new("滝を通過",sprayClip,.8f),
-                new("巡航",engine.clip,.32f,true), new("風切り音",wind.clip,.26f,true), new("噴射中",boost.clip,.42f,true), new("逆噴射",skid.clip,.26f,true)
-            },
-            new Demo[] {
-                new("タイトル",titleHit,.85f), new("選択",select,.32f), new("決定",confirm,.32f), new("カウント",beepLow,.24f),
-                new("スタート",beepHigh,.24f), new("チェックポイント",cpClip,.50f), new("周回",lapClip,.24f)
-            }
-        };
-    }
-
     public void TitleImpact()
     {
         if (Blocked || FxGain<=0) return;
         menu.clip=titleHit;
         menu.pitch=1;
         menu.volume=FxGain*.85f;
-        menu.Play();
-    }
-
-    public void PreviewEffect(int group, int id)
-    {
-        StopSample();
-        Demo d=Demos[group][id];
-        float gain=d.ambient ? AmbienceGain : FxGain;
-        sampleUntil=Time.unscaledTime+Mathf.Max(1.3f,d.clip.length+.12f);
-        message=gain>0 ? d.label : (d.ambient ? "エンジン" : "効果音")+"の音量がオフです";
-        if (gain<=0 || Blocked) return;
-        PlayingDemo=id;
-        // 短い命中音の先頭がBGMに埋もれないよう、鳴らす直前に音楽を下げる。
-        screenMusic.volume=Mathf.Min(screenMusic.volume,MusicGain*.04f);
-        menu.clip=d.clip;
-        menu.pitch=1;
-        menu.volume=gain*d.volume;
-        menu.Play();
-        if (d.clip==beamLoop) menu.PlayOneShot(beamStart,.84f);
-    }
-
-    public void RestoreAudio()
-    {
-        Silence();
-        int channel = System.Array.FindIndex(level, value => value > 0);
-        if (channel >= 0) Sample(channel);
-        else
-        {
-            sampleUntil = Time.unscaledTime+3;
-            message = "音がすべてオフです。音量をえらんでね。";
-        }
-    }
-
-    void Sample(int channel)
-    {
-        StopSample();
-        int value = level[channel];
-        message = Channels[channel] + (value == 0 ? "　なし" : "   "+(25*value)+"%");
-        sampleUntil = Time.unscaledTime+1.8f;
-        if (value == 0 || Blocked) return;
-        if (channel==0) screenMusic.volume=0;
-        menu.clip = channel==0 ? raceMusic : channel==1 ? signals[0] : channel==2 ? Demos[1][game.selected].clip : engine.clip;
-        menu.pitch = channel==3 ? 1.12f : 1;
-        menu.volume = channel==0 ? MusicGain*.54f : channel==1 ? VoiceGain :
-            channel==2 ? FxGain*.59f : AmbienceGain*.36f;
         menu.Play();
     }
 
@@ -247,12 +143,12 @@ public class SoundFx : MonoBehaviour
         warning.volume = WarningGain;
         if (FxGain<=0) ClearWarnings();
         if (level[3] == 0) engine.volume = wind.volume = skid.volume = boost.volume = 0;
-        Sample(channel);
+        if (channel == 2) menu.Stop();
     }
 
     public void Click(bool accept = false)
     {
-        StopSample();
+        menu.Stop();
         if (Blocked || FxGain <= 0) return;
         menu.pitch = 1;
         menu.volume = FxGain*.32f;
@@ -357,7 +253,6 @@ public class SoundFx : MonoBehaviour
         lockTone.playOnAwake=false;
         lockTone.clip=Read("LockOn");
         lockTone.volume=LockVolume;
-        SetDemos();
         game.cannon.RivalLocked += PlayLock;
         game.cannon.Confirmed += PlayImpact;
     }
@@ -600,7 +495,6 @@ public class SoundFx : MonoBehaviour
     void Update()
     {
         if (game == null || game.ship == null || game.ChangingScene || Blocked) return;
-        if (sampleUntil > 0 && Time.unscaledTime >= sampleUntil) StopSample();
         if (game.phase==GameBootstrap.Phase.Select || (game.Paused && hud.ShowingOptions))
         {
             UpdateScreenMusic();

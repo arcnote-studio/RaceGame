@@ -33,13 +33,6 @@ public partial class RaceHUD
     {
         if (saves.Count>0)
             Button(ResumeRect,"連戦の続き　"+saves.Count+"件",cursor==6,.039f);
-        else
-        {
-            Fill(ResumeRect,Navy);
-            Fill(Box(.04f,.685f,.006f,.117f),game.ship.spec.color);
-            Text(Box(.059f,.695f,.38f,.048f),"レース ＋ 射撃",.036f,Color.white,true);
-            Text(Box(.059f,.745f,.38f,.046f),"着順と射撃の合計スコアで勝負",.030f,Frost);
-        }
         Button(PracticeRect,"練習　１周",cursor==4,.036f);
         Button(LogRect,"記録・実績",cursor==5,.036f);
     }
@@ -73,11 +66,10 @@ public partial class RaceHUD
                 .037f,Frost,false,TextAnchor.MiddleCenter);
             Button(PauseItem(1),"続きから",cursor==0,.041f);
             Button(PauseItem(2),"新しく始める",cursor==1,.041f);
-            Text(Box(.064f,.783f,.872f,.073f),"新しく始めると、第1戦の結果が決まった時に前の続きが消えます",.031f,Lemon,false,TextAnchor.MiddleCenter);
+            Text(Box(.064f,.783f,.872f,.073f),"新しい第１戦の終了時に、前の記録を上書きします",.031f,Lemon,false,TextAnchor.MiddleCenter);
             return;
         }
         Text(Box(.056f,.031f,.36f,.099f),"連戦の続き",.06f,Color.white,true);
-        Text(Box(.36f,.04f,.431f,.089f),"選んだレースから再開",.032f,Frost);
         for(int i=0;i<saves.Count;i++)
         {
             var p=saves[i];
@@ -158,7 +150,7 @@ public partial class RaceHUD
 
     void DrawCourseScores()
     {
-        Text(Box(.058f,.242f,.884f,.064f),"各レースの得点順位　　1位 金　／　2位 銀　／　3位 銅",.029f,Frost);
+        Text(Box(.058f,.242f,.884f,.064f),"得点順位　　１位 金　／　２位 銀　／　３位 銅",.029f,Frost);
         for(int row=0;row<6;row++)
         {
             int id=RacePlan.Flights[group][row];
@@ -175,7 +167,7 @@ public partial class RaceHUD
 
     void DrawShipScores()
     {
-        Text(Box(.054f,.238f,.898f,.069f),"機体ごとの最高得点　／　1レース",.031f,Frost);
+        Text(Box(.054f,.238f,.898f,.069f),"１レースの最高得点",.031f,Frost);
         for(int i=0;i<ShipSpec.All.Length;i++)
         {
             var s=ShipSpec.All[i];
@@ -228,7 +220,6 @@ public partial class RaceHUD
         StatLine(0,"的の破壊",game.player.targetsDestroyed+"個");
         StatLine(1,"加速リング",game.ship.GatePasses+"回");
         StatLine(2,"ドリフト加速",game.ship.DriftBoosts+"回");
-        Text(Box(.062f,.687f,.875f,.073f),"練習は記録・実績の対象外",.032f,Frost,false,TextAnchor.MiddleCenter);
         Button(HomeRect,"メニューへ");
         Button(ContinueRect,"もう一度練習",true,.04f);
     }

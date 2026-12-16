@@ -22,11 +22,10 @@ public partial class RaceHUD : MonoBehaviour
     Vector2 stickOrigin;
     Vector2 touchStick, keyStick;
     bool touchBoost, touchBrake, touchFire, firePressed;
+    const int MouseId = 1000000; // TouchInput.jslib のマウス・ペン用IDの下限
     bool usedTouch;
     Texture2D white;
     GUIStyle style;
-    float fps = 60f;
-    bool debugInfo;
 
     float Unit => Mathf.Min(Screen.width, Screen.height);
     // 3Dと背景は画面いっぱいに保ち、入力判定と表示を同じ安全領域に置く。
@@ -61,7 +60,6 @@ public partial class RaceHUD : MonoBehaviour
 #endif
         Input.simulateMouseWithTouches = false;
         white = Texture2D.whiteTexture;
-        debugInfo = Application.absoluteURL.Contains("debug");
         sensitivity = Mathf.Clamp(PlayerPrefs.GetInt(SensitivityKey,1),0,2);
         inverted = PlayerPrefs.GetInt(InvertKey,0) == 1;
     }
@@ -82,7 +80,6 @@ public partial class RaceHUD : MonoBehaviour
         ShipInput.LeftBoostButton = false;
         if (game.Sound.PollInterruption()) ResetPointers();
         float dt = Time.unscaledDeltaTime;
-        fps = Mathf.Lerp(fps, 1f / Mathf.Max(dt, 0.001f), 0.05f);
 
         touchBoost = touchBrake = touchFire = firePressed = false;
         ShipInput.BoostPressed = Input.GetKeyDown(KeyCode.Space);
@@ -100,7 +97,7 @@ public partial class RaceHUD : MonoBehaviour
         {
             int j = i * TouchStride;
             int id = (int)touchBuf[j], state = (int)touchBuf[j + 5];
-            if (id < 1000000) usedTouch = true;
+            if (id < MouseId) usedTouch = true;
             if ((state & 1) != 0)
             {
                 var start = new Vector2(touchBuf[j + 1] * Screen.width, touchBuf[j + 2] * Screen.height);
@@ -130,16 +127,16 @@ public partial class RaceHUD : MonoBehaviour
         if (Input.touchCount == 0)
         {
             if (Input.GetMouseButton(0) || Input.GetMouseButtonDown(0))
-                HandlePointer(999, Input.mousePosition, Input.GetMouseButtonDown(0), false, ref stickSeen);
+                HandlePointer(MouseId, Input.mousePosition, Input.GetMouseButtonDown(0), false, ref stickSeen);
             if (Input.GetMouseButtonUp(0))
-                HandlePointer(999, Input.mousePosition, false, true, ref stickSeen);
+                HandlePointer(MouseId, Input.mousePosition, false, true, ref stickSeen);
         }
 #endif
         if (!menuHeld) menuPointer = -1; // キャンセル、フォーカス喪失
         if (!stickSeen) { stickId = -1; touchStick = Vector2.zero; }
         CleanupFingers();
 
-        // --- キーボード（PC で試す用） ---
+        // --- キーボード ---
         Vector2 k = Vector2.zero;
         if (Input.GetKey(KeyCode.LeftArrow) || Input.GetKey(KeyCode.A)) k.x -= 1f;
         if (Input.GetKey(KeyCode.RightArrow) || Input.GetKey(KeyCode.D)) k.x += 1f;
@@ -187,6 +184,7 @@ public partial class RaceHUD : MonoBehaviour
     struct MenuTap
     {
         public Vector2 down, up;
+        public bool touch;
         public bool Inside(Rect r) => r.Contains(down) && r.Contains(up);
     }
     readonly System.Collections.Generic.List<MenuTap> menuTaps = new System.Collections.Generic.List<MenuTap>();
@@ -210,7 +208,7 @@ public partial class RaceHUD : MonoBehaviour
             menuHeld = !ended;
             if (ended)
             {
-                menuTaps.Add(new MenuTap { down = menuOrigin, up = at });
+                menuTaps.Add(new MenuTap { down = menuOrigin, up = at, touch = id < MouseId });
                 menuPointer = -1;
             }
             return;
@@ -390,7 +388,7 @@ public partial class RaceHUD : MonoBehaviour
         {
             var r=new Rect(0,Screen.height*.42f,Screen.width,Screen.height*.12f);
             Fill(r,Navy);
-            Label(r,"スマホを横にしてね",.05f,TextAnchor.MiddleCenter,Color.white);
+            Label(r,"横向きでプレイ",.05f,TextAnchor.MiddleCenter,Color.white);
         }
     }
 
@@ -440,9 +438,6 @@ public partial class RaceHUD : MonoBehaviour
             bar.width*=t;
             Fill(bar,Frost);
         }
-        else if(signal>0)
-            Label(new Rect(0,h*.445f,w,.062f*u),usedTouch||Input.touchSupported?"GO! でブーストをタップ":"GO! でスペースを押そう",
-                .038f,center,Color.white,true);
     }
 
     void DrawFinish()
@@ -688,11 +683,11 @@ public partial class RaceHUD : MonoBehaviour
         float age=ship.RecoveryElapsed;
         bool falling=age<HoverShip.FallSeconds;
         var ink=falling ? new Color(1,.55f,.24f) : RepairMint;
-        Label(Box(.1f,.165f,.8f,.112f),falling?"機体がこわれた！":"もうすぐ復帰",.075f*Fit,TextAnchor.MiddleCenter,ink,true);
+        Label(Box(.1f,.165f,.8f,.112f),falling?"撃墜":"再出撃",.075f*Fit,TextAnchor.MiddleCenter,ink,true);
         var timer=Box(.362f,.787f,.276f,.087f);
         Fill(timer,Navy);
         float left=HoverShip.RecoveryDuration-age;
-        Label(timer,"あと "+Mathf.Max(0,left).ToString("0.0")+" 秒",.038f,TextAnchor.MiddleCenter,Color.white,true);
+        Label(timer,"復帰まで "+Mathf.Max(0,left).ToString("0.0")+" 秒",.038f,TextAnchor.MiddleCenter,Color.white,true);
         timer.y=timer.yMax;
         timer.height=Unit*.008f;
         timer.width*=Mathf.Clamp01(age/HoverShip.RecoveryDuration);
@@ -968,8 +963,6 @@ public partial class RaceHUD : MonoBehaviour
         if(ship.ApexQueued || ship.Drifting || Time.time<ship.DriftExitUntil)
             Label(new Rect(w*.33f,h*.642f,w*.34f,u*.058f),ship.ApexQueued?"ブレーキを離す":ship.Drifting?"DRIFT":"ドリフト加速",
                 .041f,middle,Lemon,true,true);
-        if(debugInfo)
-            Label(new Rect(w*.15f,h*.25f,w*.7f,u*.06f),string.Format("FPS {0:0}  {1:0}m  X {2:0}  Y {3:0}  ROLL {4:0}  WALL {5}",fps,ship.Progress,ship.X,ship.Y,ship.ControlRoll*Mathf.Rad2Deg,ship.OnWall),.033f,middle,Color.white,true);
         DrawSignal(ship,w,h,u);
         if(game.lapFlash>1.35f && !me.finished)
             Label(new Rect(0,h*.239f,w,h*.095f),game.lap==GameBootstrap.Laps?"FINAL LAP":"SECOND LAP",.068f,middle,Frost,true);
