@@ -194,36 +194,40 @@
 
 ## コースごとのレース曲
 
-発進と同時に選択したコースの専用曲が始まります。全24曲とも40小節で、主旋律、応答するフレーズ、間奏、ハーモニーを加えた主旋律、次のループにつなぐフレーズで構成しています。
+発進と同時に、選んだコースの専用曲が始まります。全24曲をローカルの ACE-Step 1.5 Turbo で制作しました。9曲は従来の譜面をもとに編曲し、15曲は新たに作曲しました。曲ごとに24〜40小節を切り出してループさせています。BPMは使用区間の実測値です。
 
 | コース | 曲名 | BPM | 聴きどころ |
 | --- | --- | ---: | --- |
-| SKYLINE | Updraft | 154 | 4つ打ちに合わせて高く跳ねるシンセの主旋律 |
-| SUNSPIRE | Daybreak | 160 | 二つの峰に向かって音域を広げるブラス |
-| POLAR ARC | Iceblink | 174 | 細かいブレイクビーツと歯切れのよい高音 |
-| NEON BAY | NightShift | 144 | 裏拍で掛け合うリードとエレクトリックピアノ |
-| JADE RIFT | Cascade | 166 | 音程を曲げるギターと笛の掛け合い |
-| HELIX | Apogee | 170 | 3音ずつ上昇した後に一気に下降するフレーズ |
-| TIDAL RUN | Surfline | 148 | スティールパン風の旋律と軽快な打楽器 |
-| ECHO CAVE | Geode | 158 | 短く鳴らした結晶音に左右から返る残響 |
-| ABYSS | Undertow | 162 | 細かいドラムの上を長く漂う旋律 |
-| HIGHRISE | Crosswind | 152 | 裏拍から飛び出すブラスと、窓ガラスのように澄んだ高音の掛け合い |
-| FOUNDRY | Redline | 172 | ギターの連打に重なる電子音と、サビで長く伸びる高音 |
-| STARDOCK | Parallax | 156 | 上がるベースと、3音ずつ降りるシンセに応える結晶音 |
-| METEOR | Slingshot | 178 | 短い2音で始まるシンセの主旋律と、跳ねるギターの掛け合い |
-| MIRAGE | Heat Haze | 151 | プリズムシンセに短いギターが応える主題 |
-| CORAL REEF | Lagoon | 149 | フルートとスチールパンの掛け合い |
-| SKY GARDEN | Petal Rush | 162 | 結晶音とシンセが交互に奏でる上昇フレーズ |
-| CARGO PORT | Crane Dance | 157 | 切れのあるブラスとギター |
-| FLOODGATE | Spillway | 165 | 厚いシンセの主題と波打つ応答 |
-| GLACIER PASS | Whiteout | 176 | 速いシンセに高い結晶音を重ねる旋律 |
-| DRAGON LIGHTS | Lantern Run | 168 | 五音音階を軸にした笛の旋律と、弦を細かくはじく連打 |
-| RUNWAY | Cleared | 158 | 伸びるシンセの和音とブラス |
-| ORBITAL CORE | Gyroscope | 171 | パルス波と明るいシンセが入れ替わる旋律 |
-| CALDERA | Magma | 173 | ギターに重なるリードの応答 |
-| STORM EYE | Fulminate | 180 | リードと厚いシンセによる高速の主題 |
+| SKYLINE | Updraft | 156 | 明るいギターの主旋律に重なる電子音と細かなドラム |
+| SUNSPIRE | Daybreak | 160 | 高く跳ねる鍵盤と、軽快な弦の刻み |
+| POLAR ARC | Iceblink | 170 | 高音を長く伸ばすギターと、重いスネアの対比 |
+| NEON BAY | Night Shift | 144 | 音色を揺らしたギターと跳ねるベースの掛け合い |
+| JADE RIFT | Cascade | 165 | 弦の広がりと、短いギターのフレーズが入れ替わる展開 |
+| HELIX | Apogee | 170 | 繰り返し上昇する電子音と強い四つ打ち |
+| TIDAL RUN | Surfline | 147 | 歯切れのよいギターと波に乗るようなシンコペーション |
+| ECHO CAVE | Geode | 160 | 細かく弾む打楽器と、奥で残響する低音 |
+| ABYSS | Undertow | 160 | 余白を多く取ったエレピと深い低音 |
+| HIGHRISE | Crosswind | 154 | 軽快なカッティングに重なるドラムのフィル |
+| FOUNDRY | Redline | 172 | 歪んだギターと金属的な高音の掛け合い |
+| STARDOCK | Parallax | 156 | 細かく動くベースから伸びやかなギターへの展開 |
+| METEOR | Slingshot | 180 | 短く刻むギターに重なる高速のリード |
+| MIRAGE | Heat Haze | 151 | 音程を曲げながら歌うギターと力強いバックビート |
+| CORAL REEF | Lagoon | 150 | 木琴を思わせる乾いた音色と明るい鍵盤 |
+| SKY GARDEN | Petal Rush | 160 | きらめく高音とドラムが一緒に駆け上がる旋律 |
+| CARGO PORT | Crane Dance | 157 | 音程を大きく揺らすリードと弾むベース |
+| FLOODGATE | Spillway | 168 | 厚い鍵盤の和音と水流を刻むようなドラム |
+| GLACIER PASS | Whiteout | 176 | 高く澄んだリードが走るダンスビート |
+| DRAGON LIGHTS | Lantern Run | 168 | 五音音階の旋律と、中国の撥弦楽器を思わせる細かい連打 |
+| RUNWAY | Cleared | 160 | 弾むギターと力強いドラムで加速するロック |
+| ORBITAL CORE | Gyroscope | 170 | 硬い電子音の連打に重なる太いシンセベース |
+| CALDERA | Magma | 170 | 低く唸るリズムギターと高く伸びるメロディー |
+| STORM EYE | Fulminate | 180 | 連打するドラムと高音のギターが駆け抜ける最終曲 |
 
-曲の割り当ては `Track.Courses` の `music`、譜面は `Tools/RaceScore.py`、楽器の合成とミックスは `Tools/FlightMusic.py` で管理します。Python 3.12 と NumPy 2.3.5 を使い、プロジェクト直下で `python Tools/RaceAudio.py --race --stages` を実行すると24曲を再生成できます。`--race` は SKYLINE、`--stages` は残り23コースが対象です。外部音源を使わず、24 kHz・16 bit ステレオで書き出しています。
+曲の割り当ては `Track.Courses` の `music`、生成条件と編集位置は `Tools/CourseMusic.json` にあります。制作時にのみ Python、NumPy、SciPy、SoundFile、FFmpeg を使用します。曲はすべて24 kHz・16 bit ステレオで収録し、再生時はUnityの音源だけを使います。
+
+- 保管した48 kHzの原音から全曲を書き出すには `python Tools/CourseMusic.py --source "<原音フォルダ>"` を実行します。原音の名前は曲のIDとシード値をつないだものです。1曲だけなら `--track Updraft` のように指定します。
+- 原音から作り直す場合は、ACE-Step 1.5（ca1e85f）の仮想環境で空の原音フォルダを指定し、`--ace-root "<ACE-Stepのフォルダ>"` を付けます。モデルと重みはローカルに用意します。再生成時は環境によって仕上がりが変わるため、編集位置と音量を再確認してください。
+- 編曲のもとになる譜面と音源合成は `Tools/RaceScore.py` と `Tools/FlightMusic.py` に残しています。`python Tools/RaceAudio.py --race --stages` の書き出し先は `Library/CourseGuides` です。
 
 `python Tools/FlightEffects.py` で操作音、飛行・エンジン音、命中・爆発、射撃、警告などの効果音を再生成できます。48 kHz・16 bit モノラルで、独自の合成音とCC0の金属音・破砕音などを使っています。NOVA-Aは3種類の発射音を交互に鳴らし、WISP-Bは照射開始と持続ループを分けています。[使用素材と変換手順](Tools/AudioSources/README.md)を参照してください。
 

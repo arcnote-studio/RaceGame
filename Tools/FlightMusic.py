@@ -1,7 +1,7 @@
 """Offline, sample-free music renderer for RaceGame (Python 3.12 and NumPy).
 
-Use RaceAudio.py --race --stages to rebuild all WAVs. All positions before
-rendering are in sixteenths, including the delay taps. Only PCM goes to Unity.
+Use RaceAudio.py --race --stages to rebuild all arrangement guides. CourseMusic.py
+produces the game loops. Positions here are in sixteenths, including delay taps.
 """
 from functools import lru_cache
 import math

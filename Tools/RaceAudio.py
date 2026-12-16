@@ -1,4 +1,5 @@
-"""Rebuild the race calls, original finish cue and nine course themes. Run from the repository root.
+"""Build the race calls, original finish cue and optional arrangement guides.
+Run from the repository root. Use CourseMusic.py for the released course loops.
 Python 3.12, numpy 2.3.5. Voice rendering also needs onnxruntime 1.32.0.
 python Tools/RaceAudio.py --voice-dir <directory> --music --race --stages
 Voice directory contents: tokenizer.json, onnx/model.onnx and voices/af_heart.bin
@@ -147,8 +148,8 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--voice-dir", type=Path)
     parser.add_argument("--music", action="store_true")
-    parser.add_argument("--race", action="store_true")
-    parser.add_argument("--stages", action="store_true")
+    parser.add_argument("--race", action="store_true", help="Write the SKYLINE guide in Library/CourseGuides")
+    parser.add_argument("--stages", action="store_true", help="Write remaining guides in Library/CourseGuides")
     args = parser.parse_args()
     OUT.mkdir(parents=True, exist_ok=True)
     if args.voice_dir:
@@ -158,6 +159,8 @@ if __name__ == "__main__":
     if args.race or args.stages:
         from FlightMusic import render
         from RaceScore import THEMES
+        guides = Path("Library/CourseGuides")
+        guides.mkdir(parents=True, exist_ok=True)
         for index, theme in enumerate(THEMES):
             if (index == 0 and args.race) or (index > 0 and args.stages):
-                render(theme, OUT)
+                render(theme, guides)
