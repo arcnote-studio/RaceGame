@@ -26,6 +26,7 @@ public partial class RaceHUD : MonoBehaviour
     bool usedTouch;
     Texture2D white;
     GUIStyle style;
+    readonly GUIContent labelContent = new GUIContent();
 
     float Unit => Mathf.Min(Screen.width, Screen.height);
     // 3Dと背景は画面いっぱいに保ち、入力判定と表示を同じ安全領域に置く。
@@ -60,6 +61,8 @@ public partial class RaceHUD : MonoBehaviour
 #endif
         Input.simulateMouseWithTouches = false;
         white = Texture2D.whiteTexture;
+        japaneseFont = Resources.Load<Font>("Fonts/NotoSansJP");
+        timingFont = Resources.Load<Font>("Fonts/Oxanium");
         sensitivity = Mathf.Clamp(PlayerPrefs.GetInt(SensitivityKey,1),0,2);
         inverted = PlayerPrefs.GetInt(InvertKey,0) == 1;
     }
@@ -331,24 +334,30 @@ public partial class RaceHUD : MonoBehaviour
 
     void Label(Rect r,string message,float size,TextAnchor align,Color color,bool italic=false,bool fitWidth=false,bool outline=true)
     {
-        if(style==null) style=new GUIStyle(GUI.skin.label) { padding=new RectOffset(),wordWrap=false,clipping=TextClipping.Overflow };
         if(string.IsNullOrEmpty(message)) return;
+        // 2行の操作ガイドも枠を半分ずつ使い、行ごとに幅を合わせる。
+        int split=message.IndexOf('\n');
+        if(split>=0)
+        {
+            r.height*=.5f;
+            Label(r,message.Substring(0,split),size,align,color,italic,fitWidth,outline);
+            r.y+=r.height;
+            Label(r,message.Substring(split+1),size,align,color,italic,fitWidth,outline);
+            return;
+        }
+        if(style==null) style=new GUIStyle(GUI.skin.label) { padding=new RectOffset(),wordWrap=false,clipping=TextClipping.Overflow };
         bool local=Japanese(message);
         bool menu=game.phase==GameBootstrap.Phase.Select || game.phase==GameBootstrap.Phase.Results || game.Paused;
         if(menu) outline=false;
-#if UNITY_WEBGL && !UNITY_EDITOR
-        int emphasis=!italic?0:menu && size>=.042f?2:1;
-        if(local && DrawJapanese(r,message,size,align,color,outline,emphasis)) return;
-#else
-        style.font=local?LocalFont:null;
+        style.font=local?japaneseFont:timingFont;
         if(local) { italic=italic && menu && size>=.042f; fitWidth=true; }
-#endif
         style.fontSize=Mathf.Max(8,Mathf.RoundToInt(Unit*size));
         style.alignment=align;
-        style.fontStyle=italic ? FontStyle.BoldAndItalic : local && menu ? FontStyle.Normal : FontStyle.Bold;
+        style.fontStyle=italic ? FontStyle.Italic : FontStyle.Normal;
         if(fitWidth)
         {
-            float width=style.CalcSize(new GUIContent(message)).x;
+            labelContent.text=message;
+            float width=style.CalcSize(labelContent).x;
             if(width>r.width) style.fontSize=Mathf.Max(1,Mathf.FloorToInt(style.fontSize*r.width/width));
         }
         if (!outline)

@@ -229,6 +229,14 @@
 
 英語の音声7点とゴール曲「Afterglow」は `Assets/Resources/RaceAudio/` に収録しました。音声は [Kokoro-82M](https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX) の [af_heart](https://huggingface.co/hexgrad/Kokoro-82M/blob/main/VOICES.md) でローカル合成しました。ゴール曲の譜面と音源合成、発音、生成手順は `Tools/RaceAudio.py` にあります。再生時はUnityの音源だけを使います。
 
+## 画面の書体
+
+日本語を含む行は Noto Sans JP、英数字の見出し・速度・ラップタイムは Oxanium を使用します。どちらも数字の幅を揃え、Web版とアプリ版で同じ `Assets/Resources/Fonts` の書体を使います。タイトルロゴは従来どおり独立した画像です。
+
+両書体は Google Fonts の可変フォントから太さを固定した派生版です。日本語にはゲーム内の漢字、かな、全角記号などを収録しています。各書体の著作権表示と SIL Open Font License 1.1 の全文は [Noto Sans JP](Assets/StreamingAssets/FontLicenses/NotoSansJP.txt) と [Oxanium](Assets/StreamingAssets/FontLicenses/Oxanium.txt) にあり、Unity が配布データにもコピーします。Web版の配布先は `StreamingAssets/FontLicenses/` です。
+
+文言の変更後は Python 3 と `fonttools==4.60.1` の環境で `python Tools/RaceFonts.py --check` を実行すると、文字の不足、数字幅、ライセンスをオフラインで検査できます。文字の追加には `python Tools/RaceFonts.py` を実行してください。元データの取得先とハッシュはスクリプト内に固定し、ダウンロード済みの原本は `Library/RaceFonts/` から再利用します。通常のUnityビルドにPythonは不要です。
+
 ## グラフィックの構成
 
 タイトル背景はアプリの起動やWebページの再読み込みごとに雲海 → ビル街 → 隕石帯の順で切り替えます。背景だけを差し替える場合は `Assets/Resources/Title/` の `Skyline.jpg`、`Highrise.jpg`、`Meteor.jpg` を置き換えます。各画像は文字なしの生成原画を 1672×940 に切り出したものです。表示中の1枚とロゴだけを読み込み、モード選択で解放します。
