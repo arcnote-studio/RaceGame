@@ -512,9 +512,10 @@ public partial class RaceHUD : MonoBehaviour
 
     // ---------------- リザルト ----------------
 
-    static string LapTime(float time)
+    static string LapTime(float time) => FormatCentis(Mathf.RoundToInt(time*100));
+
+    static string FormatCentis(int ticks)
     {
-        int ticks=Mathf.RoundToInt(time*100);
         return string.Format("{0}:{1:00}.{2:00}",ticks/6000,(ticks/100)%60,ticks%100);
     }
 

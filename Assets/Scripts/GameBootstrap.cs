@@ -48,7 +48,7 @@ public class GameBootstrap : MonoBehaviour
     public const float RocketEarly = .15f, RocketLate = .22f;
     bool readyToLaunch, rocketUsed;
     int startFrame;
-    float lapStart;
+    float raceClock; // 自機のゴール後も後続の計測を続ける
     public bool Practice => Plan!=null && Plan.Practice;
     public int LapCount => Practice ? 1 : Laps;
     public int CpTotal => LapCount * CpPerLap;
@@ -81,7 +81,8 @@ public class GameBootstrap : MonoBehaviour
     readonly int[] cpArrivals = new int[Laps * CpPerLap + 1];
     int finishedCount;
 
-    public float CurrentLapTime => phase == Phase.Race && !player.finished ? Time.time - lapStart : 0f;
+    public float CurrentLapTime => phase == Phase.Race && !player.finished ?
+        Mathf.Max(0f, raceTime - player.TotalCentis / 100f) : 0f;
 
     void Awake()
     {
@@ -287,7 +288,7 @@ public class GameBootstrap : MonoBehaviour
         if (phase == Phase.Countdown && countdown <= 0)
         {
             foreach (var r in racers) r.ship.controlEnabled = true;
-            lapStart = Time.time;
+            raceClock = 0f;
             lap = 1;
             phase = Phase.Race;
         }
@@ -326,20 +327,8 @@ public class GameBootstrap : MonoBehaviour
             if (waiting) return;
         }
         else countdown -= dt;
-        if (!player.finished) raceTime += dt;
-
-        // プレイヤーの周回タイム
-        if (!player.finished && ship.Progress >= lap * track.Length)
-        {
-            lastLap = Time.time - lapStart;
-            if (bestLap < 0f || lastLap < bestLap) bestLap = lastLap;
-            lapStart = Time.time;
-            if (lap < LapCount)
-            {
-                lap++;
-                lapFlash = 3f;
-            }
-        }
+        if (!StandingsFinal) raceClock += dt;
+        if (!player.finished) raceTime = raceClock;
 
         UpdateCheckpoints();
         UpdatePositions();
@@ -383,10 +372,25 @@ public class GameBootstrap : MonoBehaviour
             {
                 r.cp++;
                 int rank = cpArrivals[r.cp]++;
-                if (rank==0 && r.cp<CpTotal && r.cp%CpPerLap==0)
+                if (r.cp % CpPerLap == 0)
                 {
-                    targets.BeginLap(1+r.cp/CpPerLap);
-                    track.RestoreMeteors(racers);
+                    int completed = r.cp / CpPerLap;
+                    r.RecordLap(completed - 1, raceClock);
+                    if (r.isPlayer)
+                    {
+                        lastLap = r.lapCentis[completed - 1] / 100f;
+                        if (bestLap < 0f || lastLap < bestLap) bestLap = lastLap;
+                        if (completed < LapCount)
+                        {
+                            lap = completed + 1;
+                            lapFlash = 3f;
+                        }
+                    }
+                    if (rank == 0 && completed < LapCount)
+                    {
+                        targets.BeginLap(completed + 1);
+                        track.RestoreMeteors(racers);
+                    }
                 }
                 int pts = Practice ? 0 : CpPoints[Mathf.Min(rank, CpPoints.Length - 1)];
                 r.cpScore += pts;

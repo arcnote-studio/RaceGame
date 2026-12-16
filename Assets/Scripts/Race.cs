@@ -22,6 +22,18 @@ public class Racer
     public float finishTime;
     public int position;        // いまのレースの順位（1から）
 
+    // 実際にラインを通過した周だけ記録。打ち切り時に残りのタイムは作らない。
+    public readonly int[] lapCentis = new int[GameBootstrap.Laps];
+    public int TotalCentis { get; private set; }
+
+    public void RecordLap(int index, float elapsed)
+    {
+        // 累積タイムを先に丸め、表示する各周の和をゴールタイムと一致させる。
+        int split = Mathf.RoundToInt(elapsed * 100f);
+        lapCentis[index] = split - TotalCentis;
+        TotalCentis = split;
+    }
+
     // プレイヤー用の表示
     public string popup;        // CP通過などの大きめの表示
     public float popupTime;

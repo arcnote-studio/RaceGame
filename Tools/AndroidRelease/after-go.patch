@@ -1,7 +1,7 @@
 --- a/Assets/Scripts/GameBootstrap.cs
 +++ b/Assets/Scripts/GameBootstrap.cs
-@@ -84,7 +84,15 @@
-     public float CurrentLapTime => phase == Phase.Race && !player.finished ? Time.time - lapStart : 0f;
+@@ -85,7 +85,15 @@
+         Mathf.Max(0f, raceTime - player.TotalCentis / 100f) : 0f;
 
 +#if UNITY_ANDROID && !UNITY_EDITOR && SGR_GOOGLE_PLAY
 +    readonly ResultExit resultExit = new ResultExit();
@@ -16,7 +16,7 @@
 +#endif
          Plan = pending;
          pending = null;
-@@ -532,4 +540,18 @@
+@@ -536,4 +544,18 @@
          ChangingScene = true;
          Sound.Silence();
 +#if UNITY_ANDROID && !UNITY_EDITOR && SGR_GOOGLE_PLAY
@@ -45,7 +45,7 @@
 +#endif
          page = target;
          cursor = target == Page.Difficulty ? (int)difficulty : 0;
-@@ -719,4 +722,7 @@
+@@ -743,4 +746,7 @@
      {
          if (game.Practice) { DrawPracticeResults(); return; }
 +#if UNITY_ANDROID && !UNITY_EDITOR && SGR_GOOGLE_PLAY
