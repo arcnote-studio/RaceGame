@@ -91,6 +91,14 @@ public class AeroMesh
     readonly List<int> indices = new List<int>();
     readonly List<Color32> colors = new List<Color32>();
     public bool Empty => vertices.Count == 0;
+    // 組立時に一度だけ、翼や外側のエンジンの最外端から後縁を拾う。
+    public Vector3 RightTip()
+    {
+        var tip = Vector3.zero;
+        foreach (var v in vertices)
+            if (v.x > tip.x || (v.x == tip.x && v.z < tip.z)) tip = v;
+        return tip;
+    }
     public Vector3 origin;
     public Quaternion rotation = Quaternion.identity;
 

@@ -29,7 +29,11 @@ public sealed class ShotTrails : MonoBehaviour
     {
         if (game==null || game.Paused) return;
         if (game.phase==GameBootstrap.Phase.Race)
-            foreach (var r in game.racers) r.gun.DrawTrails(this);
+            foreach (var r in game.racers)
+            {
+                r.gun.DrawTrails(this);
+                r.ship.DrawRollWake(this,r.isPlayer);
+            }
         display.enabled=points.Count>0;
         if (!display.enabled) return;
         mesh.Clear();
@@ -42,16 +46,17 @@ public sealed class ShotTrails : MonoBehaviour
 
     float Depth(Vector3 p) => Vector3.Dot(p-view.position,view.forward);
 
-    // 両端を共有して曲がり角に穴が開かない帯を作る。
-    void Pair(Vector3 p,Vector3 edge,Color color,float v,int mode,bool join)
+    // 両端を共有して曲がり角に穴が開かない帯を作る。複数の帯を並べるときは同じ列につなぐ。
+    void Pair(Vector3 p,Vector3 edge,Color color,float v,int mode,bool join,int strands=1)
     {
         int i=points.Count;
         points.Add(p-edge); points.Add(p+edge);
         colors.Add(color); colors.Add(color);
         coords.Add(new Vector3(-1,v,mode)); coords.Add(new Vector3(1,v,mode));
         if (!join) return;
-        indices.Add(i-2); indices.Add(i-1); indices.Add(i+1);
-        indices.Add(i-2); indices.Add(i+1); indices.Add(i);
+        int prev=i-2*strands;
+        indices.Add(prev); indices.Add(prev+1); indices.Add(i+1);
+        indices.Add(prev); indices.Add(i+1); indices.Add(i);
     }
 
     void Glow(Vector3 p,float radius,Color color)
@@ -59,6 +64,54 @@ public sealed class ShotTrails : MonoBehaviour
         Vector3 x=view.right*radius,y=view.up*radius;
         Pair(p-y,x,color,-1,2,false);
         Pair(p+y,x,color,1,2,true);
+    }
+
+    // 実際の飛行距離を使うと一瞬でカメラを追い越すため、機体を基準に二筋の螺旋を引く。
+    internal void RollWake(Transform ship, Airframe model, bool player)
+    {
+        float z = Depth(ship.position);
+        if (z < 5 || z > 260 || (!player && z <= 10)) return;
+        float age = model.RollAge;
+        float start = Mathf.Max(0, age-Airframe.WakeDuration);
+        float end = Mathf.Min(age, Airframe.RollDuration);
+        if (end <= start) return;
+        float fade = Mathf.SmoothStep(0,1,age/.042f) * (1-Mathf.SmoothStep(0,1,(age-end)/Airframe.WakeDuration));
+        float strength = player ? 1 : .62f * Mathf.InverseLerp(10,24,z) * Mathf.InverseLerp(260,140,z);
+        var frame = ship.localToWorldMatrix;
+        int steps = player ? 18 : 10;
+        int strands = player ? 4 : 2;
+        var tip = model.WingTip;
+        var rise = Vector3.zero;
+        for (int i=0; i<=steps; i++)
+        {
+            float u = i/(float)steps;
+            float at = Mathf.Lerp(end,start,u);
+            float tail = (age-at)/Airframe.WakeDuration;
+            model.RollPose(at, out var offset, out var rotation);
+            // 筒で浮き上がる分に残光も追従させ、旋回の輪郭を保つ。
+            if (i==0) rise = offset;
+            offset = Vector3.Lerp(offset,rise,.72f);
+            var axis = frame.MultiplyVector(rotation*Vector3.right);
+            float behind = 2.35f*(end-at)/Airframe.WakeDuration;
+            var center = frame.MultiplyPoint3x4(offset + rotation*Vector3.up*tip.y + Vector3.forward*(tip.z-behind));
+            if (i==0)
+            {
+                var spark = new Color(1,.19f,.025f,fade*strength);
+                Glow(center-axis*tip.x,.47f*fade,spark);
+                Glow(center+axis*tip.x,.47f*fade,spark);
+            }
+            float width = (1-u)*(1-tail*.3f);
+            float light = strength*fade*width;
+            for (int side=-1; side<=1; side+=2)
+            {
+                var radial = axis*side;
+                var pos = center+radial*tip.x;
+                Pair(pos,radial*(.38f*width),new Color(1,.024f,.05f,light),tail,0,i!=0,strands);
+                if (player)
+                    Pair(pos+radial*(.17f+.66f*u),radial*(.085f*width),
+                        new Color(1,.32f,.032f,light*.79f),tail,0,i!=0,strands);
+            }
+        }
     }
 
     void Line(Vector3 a,Vector3 b,float width,float widthEnd,Color c,float tail)

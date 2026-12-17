@@ -35,7 +35,7 @@ internal sealed class HullBuilder
         var jets = RaceArt.Own(h.plume.ToMesh(type + " thrust"));
         jets.SetUVs(1, h.flow);
         jets.bounds = new Bounds(new Vector3(0,0,-2), new Vector3(14,7,19));
-        return new Airframe.Design(h.m.Bake(type.ToString()), jets, color);
+        return new Airframe.Design(h.m.Bake(type.ToString()), jets, color, h.m.RightTip());
     }
 
     // パールの背面とチーム色の側面を分け、下側に濃い影色の外板を回す。

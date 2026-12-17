@@ -183,6 +183,10 @@ public partial class HoverShip : MonoBehaviour
     public float ArcFactor => OnWall ? 1 : 1/(1-Mathf.Clamp(track.CurvatureH(Progress)*X,-.34f,.38f));
     float pitchVisual;
     Airframe model;
+    internal void DrawRollWake(ShotTrails trails, bool player)
+    {
+        if (model.Rolling) trails.RollWake(transform, model, player);
+    }
 
     public void ApplySpec(ShipSpec s)
     {
@@ -383,7 +387,11 @@ public partial class HoverShip : MonoBehaviour
 
         launchTime=Time.time;
         if(!linked) superEnd=-1f;
-        if(extended) superEnd=Time.time+GateDuration*2.5f;
+        if(extended)
+        {
+            superEnd=Time.time+GateDuration*2.5f;
+            model.StartRoll(input.steer, OnWall);
+        }
         gateEnd=Mathf.Max(superEnd,Time.time+GateDuration);
         manualBoost = queuedBoost = false;
         boostTapLeft = 0;
