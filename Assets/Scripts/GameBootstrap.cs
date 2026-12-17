@@ -169,6 +169,7 @@ public class GameBootstrap : MonoBehaviour
         Sound.Init(this);
         gameObject.AddComponent<RaceBursts>().Init(this,cam);
         gameObject.AddComponent<ShotTrails>().Init(this,cam);
+        SurfaceWake.Install(this,cam);
         if (Plan != null) StartRace();
 #if UNITY_ANDROID && !UNITY_EDITOR && SGR_ANDROID_ADS
         else if (!TestRun) AndroidRaceAds.EnterMenu();

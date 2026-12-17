@@ -2,6 +2,7 @@
 // 空と塔の根元を同じ色調で描く。元の雲海は全ルートで共用。
 half3 Horizon(float route)
 {
+    if(route>27.5) return half3(.94,.51,.26);
     if(route>26.5) return half3(.052,.022,.178);
     if(route>25.5) return half3(1,.47,.395);
     if(route>24.5) return half3(.992,.52,.278);
@@ -75,9 +76,22 @@ half3 OrbitalSky(half3 source, float3 ray)
     return sky;
 }
 
+// 砂漠の遠景は地上と台地の上とで見下ろす角度を変える。地形末端にも同じ遠景を使用。
+half3 DesertSky(float3 ray)
+{
+    float y=.435+.99*ray.y+.00017*_WorldSpaceCameraPos.y;
+    half3 sand=VistaStrip(Longitude(ray)*2+.135,y,0);
+    sand=lerp(sand,half3(.012,.094,.245),smoothstep(.81,1.13,y));
+    sand=lerp(half3(.68,.255,.066),sand,smoothstep(-.1,.12,y));
+    float facing=saturate(dot(ray,normalize(float3(-.68,.33,.66))));
+    sand=lerp(sand,half3(.89,.372,.156),.41*(1-smoothstep(.18,.414,y)));
+    return sand+half3(1,.69,.32)*(.29*pow(facing,16)+.68*pow(facing,250)+3*smoothstep(.99947,.99967,facing));
+}
+
 half3 RouteSky(half3 source, float3 ray, float route)
 {
     if (route < 0.5) return source;
+    if (route>27.5) return DesertSky(ray);
     half light = dot(source,half3(.26,.57,.17));
     if(route>12.5)
     {

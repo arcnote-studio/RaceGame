@@ -195,11 +195,11 @@ public sealed class RaceBursts : MonoBehaviour
     // ゲートの色を引き継ぐ流れ星。機体と照準がある中央は空ける。
     void Passage(HoverShip ship)
     {
-        if (ship.GatePasses!=gates || ship.Repairs!=repairs)
+        if (ship.GatePasses!=gates || ship.RepairPasses!=repairs)
         {
-            repair=ship.Repairs!=repairs;
+            repair=ship.RepairPasses!=repairs;
             gates=ship.GatePasses;
-            repairs=ship.Repairs;
+            repairs=ship.RepairPasses;
             pickupEnd=Time.time+.42f;
         }
         float life=(pickupEnd-Time.time)/.42f;

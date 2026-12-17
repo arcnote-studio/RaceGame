@@ -91,6 +91,7 @@ Shader "RaceGame/Stratosphere"
             half4 frag(Varyings i) : SV_Target
             {
                 float3 n = normalize(i.dir);
+                if(_Route>27.5) return half4(DesertSky(n),1);
                 // 背面の経度境界で雲を短くクロスフェードする
                 float u = atan2(n.x, n.z) * 0.15915494 + 0.5;
                 float v = asin(clamp(n.y,-1.0,1.0)) * 0.31830989 + 0.53;

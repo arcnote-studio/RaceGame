@@ -589,10 +589,10 @@ public class SoundFx : MonoBehaviour
             PlayBlast(1f);
         }
         if (ship.Recovering) { wasBoosting=false; wasHot=ship.BoostOverheated; return; }
-        if (ship.Repairs != lastRepairs)
+        if (ship.RepairPasses != lastRepairs)
         {
-            lastRepairs=ship.Repairs;
-            oneShot.PlayOneShot(repairClip,.40f);
+            lastRepairs=ship.RepairPasses;
+            oneShot.PlayOneShot(repairClip,ship.FullHullBonus?.64f:.53f);
         }
         if (ship.Charges != lastCharges)
         {

@@ -14,7 +14,9 @@ public partial class HoverShip
     public bool Recovering { get; private set; }
     public float RecoveryElapsed => Recovering ? Mathf.Max(Time.time-downAt,0) : 0;
     public float RepairFlash { get; private set; }
-    public int Repairs { get; private set; }
+    public int RepairPasses { get; private set; }
+    public int FullHullPasses { get; private set; }
+    public bool FullHullBonus => RepairFlash>0 && Restored==0;
     public int Losses { get; private set; }
     public int Restarts { get; private set; }
     public float Restored { get; private set; }
@@ -27,10 +29,20 @@ public partial class HoverShip
 
     void CheckRepair(float from, Vector2 pos)
     {
-        if (Hull >= MaxHull || !track.CrossedRepair(from, Progress, pos, new Vector2(X,Y))) return;
-        Restored = Mathf.Min(MaxHull-Hull, Mathf.Round(MaxHull*RepairFraction));
-        Hull += Restored;
-        Repairs++;
+        // ゴール後の自動飛行では得点を変えない。通過前の耐久で回復か得点の一方を選ぶ。
+        if (!controlEnabled || Recovering || from>=FinishDistance ||
+            !track.CrossedRepair(from,Progress,pos,new Vector2(X,Y))) return;
+        if (Hull>=MaxHull)
+        {
+            Restored=0;
+            FullHullPasses++;
+        }
+        else
+        {
+            Restored=Mathf.Min(MaxHull-Hull,Mathf.Round(MaxHull*RepairFraction));
+            Hull+=Restored;
+        }
+        RepairPasses++;
         RepairFlash = 1.15f;
     }
 

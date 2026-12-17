@@ -663,17 +663,23 @@ public partial class RaceHUD : MonoBehaviour
         float u=Unit;
         float fraction=ship.Hull/ship.MaxHull;
         bool low=ship.LowHull;
+        // 小数のダメージでも、満タン表示と次のリングで獲得できる内容を一致させる。
+        int hp=Mathf.CeilToInt(ship.Hull);
+        if(fraction<1) hp=Mathf.Min(hp,(int)ship.MaxHull-1);
         Color color=low ? new Color(1,.38f,.23f) : ship.RepairFlash>0 ? RepairMint : Frost;
         Rect panel=new Rect(SidePad+.054f*u,.144f*u,.431f*u,.055f*u);
         Fill(panel,Navy);
         Label(new Rect(panel.x+.011f*u,panel.y,.21f*u,panel.height),
-            "HP  "+Mathf.CeilToInt(ship.Hull)+"/"+ship.MaxHull.ToString("0"),.028f,TextAnchor.MiddleLeft,color);
+            "HP  "+hp+"/"+ship.MaxHull.ToString("0"),.028f,TextAnchor.MiddleLeft,color);
         Rect line=new Rect(SidePad+.307f*u,panel.y+.017f*u,.162f*u,.020f*u);
         Fill(line,new Color(.43f,.58f,.76f,.55f));
         line.width*=fraction;
         Fill(line,color);
         if (ship.RepairFlash>0)
-            Label(new Rect(0,.314f*u,Screen.width,.069f*u),"HP  +"+Mathf.CeilToInt(ship.Restored),.044f,TextAnchor.MiddleCenter,RepairMint,true);
+        {
+            string notice=ship.FullHullBonus ? "HP MAX   +"+Racer.FullHullPoints+" PTS" : "HP  +"+Mathf.CeilToInt(ship.Restored);
+            Label(new Rect(0,.314f*u,Screen.width,.069f*u),notice,.044f,TextAnchor.MiddleCenter,RepairMint,true);
+        }
         if (cam==null || ship.Recovering) return;
         if (ship.GateActive && ship.RepairFlash<=0)
         {
@@ -682,7 +688,7 @@ public partial class RaceHUD : MonoBehaviour
             else if(!ship.SuperActive) title+="!";
             Label(new Rect(0,.314f*u,Screen.width,.069f*u),title,.044f,TextAnchor.MiddleCenter,Lemon,true);
         }
-        if (fraction<1) DrawGateMarker(ship,cam,game.track.Repairs,"HP+",RepairMint);
+        DrawGateMarker(ship,cam,game.track.Repairs,fraction<1?"HP+":"+"+Racer.FullHullPoints,RepairMint);
         DrawGateMarker(ship,cam,game.track.BoostGates,"BOOST",Lemon);
     }
 
@@ -707,7 +713,7 @@ public partial class RaceHUD : MonoBehaviour
                 }
                 string cue=Mathf.Abs(turn)<23 ? (gate.super?"SUPER":kind) : choice?"左 / 右":turn>0 ? "右に回転" : "左に回転";
                 if(gate.super) color=new Color(1,.52f,.43f);
-                var strip=new Rect((Screen.width-.39f*u)*.5f,(kind=="HP+"?.273f:.218f)*u,.39f*u,.05f*u);
+                var strip=new Rect((Screen.width-.39f*u)*.5f,(gates==game.track.Repairs?.273f:.218f)*u,.39f*u,.05f*u);
                 GuidePlate(strip);
                 Label(new Rect(strip.x,strip.y,.22f*u,strip.height),cue,.027f,TextAnchor.MiddleCenter,color,true);
                 Label(new Rect(strip.x+.22f*u,strip.y,.15f*u,strip.height),Mathf.CeilToInt(ahead)+" m",.027f,TextAnchor.MiddleRight,color,true);

@@ -37,6 +37,8 @@ public partial class Track
         };
         if(CourseId==Split)
             Repairs=new[]{new Gate(this,.279f,20,-16),new Gate(this,.514f,-22,5),new Gate(this,.934f,12,-8)};
+        else if(CourseId==Dunes)
+            Repairs=new[]{new Gate(this,.205f,15,2),new Gate(this,.661f,-30,-29),new Gate(this,OasisAt,-15,-14)};
         else if(CourseId==Infinity)
             Repairs=new[]{WallGate(.266f,-92),WallGate(.516f,150),WallGate(.827f,-70)};
         else if(NewCircuit)

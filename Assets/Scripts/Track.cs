@@ -314,7 +314,8 @@ public partial class Track : MonoBehaviour
         new("INFINITY TUBE","360 degree wall ride","Axial",Round(
             new(0,302,0,0),new(0,301,1430,486),new(-840,490,2400,497),new(390,666,3340,484),
             new(1970,393,2810,453),new(1010,275,1500,517),new(2370,480,870,481),
-            new(1680,693,-980,496),new(0,314,-1240,508)),System.Array.Empty<float>(),new Vector2(.053f,.952f))
+            new(1680,693,-980,496),new(0,314,-1240,508)),System.Array.Empty<float>(),new Vector2(.053f,.952f)),
+        DesertCourse()
     };
     public int CourseId { get; private set; }
     public Course Route => Courses[CourseId];
@@ -374,6 +375,7 @@ public partial class Track : MonoBehaviour
             for (int k = 0; k < Sub; k++) dense.Add(Centripetal(p0, p1, p2, p3, k / (float)Sub));
         }
         dense.Add(dense[0]);
+        if(CourseId==Dunes) ShapeRidge(dense);
 
         var cum = new float[dense.Count];
         for (int i = 1; i < dense.Count; i++) cum[i] = cum[i - 1] + Vector3.Distance(dense[i - 1], dense[i]);
@@ -519,6 +521,7 @@ public partial class Track : MonoBehaviour
             case Driver: width=104; height=88; break;
             case Prism: width=133; height=87; break;
             case Infinity: width=124; height=82; break;
+            case Dunes: width=95+36*Section(a,.57f,.804f); height=DuneHalfHeight(a); break;
             case Mirage: width=145; break;
             case Coral: width=125; break;
             case Garden: width=101; height=116; break;

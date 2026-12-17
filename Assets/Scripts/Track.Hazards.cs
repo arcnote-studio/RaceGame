@@ -17,10 +17,10 @@ public partial class Track
         }
 
         public string Cue => kind switch {
-            Dam=>"SLUICE", Core=>"ROTOR", Caldera=>"LAVA", _=>"LIGHTNING"
+            Dunes=>"ARCH", Dam=>"SLUICE", Core=>"ROTOR", Caldera=>"LAVA", _=>"LIGHTNING"
         };
         public int Damage => kind==Dam?12:kind==Caldera?15:kind==Storm?8:10;
-        public float Slow => kind==Dam?.20f:kind==Storm?.095f:.15f;
+        public float Slow => kind==Dunes?.18f:kind==Dam?.20f:kind==Storm?.095f:.15f;
         public float Side => index%2==0?-1:1;
         public float Gap(float time) => Mathf.Sin(time*.87f+index*2.19f)*42;
         public float Angle(float time) => Side*(.79f*time+index*1.67f);
@@ -48,6 +48,11 @@ public partial class Track
         {
             switch(kind)
             {
+                case Dunes:
+                    var arch=RockPasses[index];
+                    var offset=arch.Limit(p);
+                    normal=-(offset/arch.radii).normalized;
+                    return offset.sqrMagnitude>1;
                 case Dam:
                     float diff=Gap(time)-p.y;
                     normal=Vector2.up*Mathf.Sign(diff);
@@ -76,6 +81,7 @@ public partial class Track
             float lane=(pilot-3.5f)*6;
             switch(kind)
             {
+                case Dunes: return RockPasses[index].center+Vector2.right*(ship.usePlayerInput?0:lane*.8f);
                 case Dam: return new Vector2(lane,Gap(time)*1.03f);
                 case Core: return Normal(time)*((pilot%2==0?1:-1)*(44+pilot));
                 case Caldera:
@@ -96,6 +102,13 @@ public partial class Track
 
     void PlaceHazards()
     {
+        if(CourseId==Dunes)
+        {
+            Hazards=new Hazard[RockPasses.Length];
+            for(int i=0;i<Hazards.Length;i++)
+                Hazards[i]=new Hazard(Dunes,RockPasses[i].at*Length,i,0);
+            return;
+        }
         if(CourseId!=Storm && CourseId!=Caldera && CourseId!=Dam && CourseId!=Core) return;
         int seed=CourseId==Storm?UnityEngine.Random.Range(0,1000000):0;
         var sites=new List<Hazard>();
@@ -157,16 +170,23 @@ public partial class HoverShip
         if(Hull<=0) BeginRecovery();
     }
 
-    void PassHazards(float from,Vector2 previous)
+    bool PassHazards(float from,Vector2 previous)
     {
-        if(track.Hazards.Length==0 || Progress<=from || !controlEnabled) return;
+        if(track.Hazards.Length==0 || Progress<=from || !controlEnabled) return false;
         var h=track.Approach(from,Progress-from,out float ahead);
-        if(h==null || ahead<=0) return;
+        if(h==null || ahead<=0) return false;
         float t=ahead/(Progress-from);
         float when=Time.time-Time.deltaTime*(1-t);
         var at=Vector2.Lerp(previous,new Vector2(X,Y),t);
-        if(!h.Contact(at,when,out var normal)) return;
+        if(!h.Contact(at,when,out var normal)) return false;
         // 水門と回転隔壁では、衝突後も進行を止めず、開口側に弾く。
+        if(h.kind==Track.Dunes)
+        {
+            var arch=Track.RockPasses[h.index];
+            var inside=arch.center+arch.Limit(at).normalized*(arch.radii-Vector2.one*5);
+            float height=track.Bounds2D(Progress).y-1;
+            X=inside.x; Y=Mathf.Clamp(inside.y,-height,height);
+        }
         if(h.kind==Track.Dam) Y=h.Gap(when)-normal.y*27;
         if(h.kind==Track.Core)
         {
@@ -174,5 +194,6 @@ public partial class HoverShip
             X+=q.x; Y+=q.y;
         }
         ObstacleImpact(h.Damage,h.Slow,normal);
+        return true;
     }
 }

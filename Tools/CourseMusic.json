@@ -338,5 +338,18 @@
     "blend_ms": 105,
     "lufs": -13.1,
     "caption": "Instrumental high energy drum and bass with precision breakbeats and luminous synthwave, neon vortex tunnel. An insistent arpeggiated ostinato shifts over powerful moving sub bass, sharp hi hats, soaring harmonized electric guitar melody on the chorus. Triumphant futuristic arcade finale. No vocals."
+  },
+  "Sirocco": {
+    "key": "E minor",
+    "seed": 731217,
+    "strength": 0,
+    "render_bpm": 160,
+    "bpm": 160,
+    "bars": 32,
+    "start": 23.98546,
+    "seconds": 48,
+    "blend_ms": 85,
+    "lufs": -13.1,
+    "caption": "Instrumental futuristic desert flight racing, energetic 160 bpm breakbeat electro rock with a vivid minor-key melody. Crisp tight snare, syncopated hand drums and darbuka fills, relentless pulsing bass, a sparkling oud ostinato answered by an unforgettable soaring distorted electric guitar riff with harmonized bends. Huge open sky, dramatic bright soaring refrain. Drive hard from beat one, steady 4/4, rich modern stereo instrumental mix, no vocals."
   }
 }

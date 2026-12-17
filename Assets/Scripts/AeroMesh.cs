@@ -34,6 +34,7 @@ public static class RaceArt
         string vista = course switch {
             Track.NeonBayId or Track.Dragon => "BayAfterglow",
             Track.AbyssId => "BlueReef",
+            Track.Dunes => "DuneHorizon",
             Track.JadeRiftId or Track.Glacier or Track.Dam or Track.Split => "IceRange",
             2 or Track.HelixId or Track.StardockId or Track.MeteorId or Track.Core or Track.Infinity => "StellarDust",
             Track.CaveId or Track.Caldera => null,
@@ -66,6 +67,7 @@ public static class RaceArt
             Track.CaveId => new Vector4(.78f,.37f,1.64f,1),
             Track.AbyssId => new Vector4(1.64f,.35f,.073f,1),
             Track.HighriseId => new Vector4(.06f,1.24f,1.8f,1),
+            Track.Dunes => new Vector4(.04f,1.36f,1.52f,1),
             Track.FoundryId => new Vector4(1.7f,.19f,.025f,1),
             Track.MeteorId => new Vector4(.15f,1.64f,1.12f,1),
             Track.StardockId => new Vector4(.66f,.35f,1.85f,1),

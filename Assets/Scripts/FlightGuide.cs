@@ -43,6 +43,9 @@ public sealed class FlightGuide
         for (float s=spacing*.86f; s<track.Length-72; s+=spacing)
         {
             if (track.ForkAt(s,out _) || track.InTube(s,82) || track.NearFeature(s,108,108,out _,out _)) continue;
+            // 砂岩の窓が目印になる手前では、青い枠がリングに重ならないよう空ける。
+            if(track.CourseId==Track.Dunes && (track.Approach(s-85,415,out _)!=null ||
+                Mathf.Abs(s-Track.OasisAt*track.Length)<166)) continue;
             float cp=track.Length/GameBootstrap.CpPerLap;
             if (Mathf.Abs(s-Mathf.Round(s/cp)*cp)<58) continue;
             track.Frame(s,out var p,out var f,out var right,out var up);

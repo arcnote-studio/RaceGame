@@ -20,15 +20,15 @@ public partial class RaceHUD
         new(1,.79f,.37f),new(.25f,1,.78f),new(.78f,1,.49f),new(1,.39f,.65f),
         new(.26f,.8f,1),new(.62f,.93f,1),new(1,.67f,.34f),new(.7f,.96f,.96f),
         new(.66f,.55f,1),new(1,.37f,.14f),new(.84f,.62f,1),
-        new(.3f,1,.78f), new(1,.52f,.28f), new(1,.64f,.9f), new(.44f,.8f,1) };
+        new(.3f,1,.78f), new(1,.52f,.28f), new(1,.64f,.9f), new(.44f,.8f,1), new(1,.69f,.27f) };
     static readonly string[] Tabs={"1  直線","2  左右","3  急カーブ","4  しかけ","5  MASTER"};
-    static readonly string[] ClassTips={"直線と緩いカーブ","左右に続くＳ字カーブ","急カーブとイン側のリング","動く障害物と自然現象","分岐・超加速・宝石・チューブ"};
+    static readonly string[] ClassTips={"直線と緩いカーブ","左右に続くＳ字カーブ","急カーブとイン側のリング","動く障害物と自然現象","分岐・超加速・宝石・チューブ・岩穴"};
     static readonly string[] CourseTips={
         "雲海の３連ブースト","２つの山越え","雪原のＳ字カーブ","夜のビルと低い橋","滝の奥のトンネル","らせん上昇と急降下",
         "海の上でジグザグ","巨大な鍾乳洞","海底のガラス通路","ビル街の低空飛行","工場の熱風","宇宙港の射撃区間",
         "隕石地帯","白い大平原","海の上で８の字","空中庭園の高低差","港で直角に曲がる","開閉する水門",
         "雪山の３連急カーブ","夜空に光るネオン街","空港でＵターン","回転する障害物","噴火と溶岩","雷雲と落雷",
-        "左右・上下の２つの分岐","加速時間２.５倍の赤いリング","宝石　小200・中400・大600点","内壁を回って連続加速"
+        "左右・上下の２つの分岐","加速時間２.５倍の赤いリング","宝石　小200・中400・大600点","内壁を回って連続加速","砂漠の岩穴を抜けて加速"
     };
     int flight;
     int[] CoursesInClass => RacePlan.Flights[flight];
@@ -42,7 +42,7 @@ public partial class RaceHUD
     static readonly Color Panel = new(.012f,.055f,.138f,.96f), Highlight = new(.006f,.176f,.325f,.99f);
     static readonly Color Accent = new(.19f,.90f,1), StartGold = new(1,.79f,.085f);
     static readonly string[] Modes = { "シングルレース", "クラス連戦", "カスタムレース", "ショートカップ" };
-    static readonly string[] Summaries = { "１コース・３周", "同じクラスで４戦・６戦の合計得点", "自由に組み合わせる２～５戦", "２連戦・３連戦のセット" };
+    static readonly string[] Summaries = { "１コース・３周", "同じクラスで５戦・６戦の合計得点", "自由に組み合わせる２～５戦", "２連戦・３連戦のセット" };
     bool TallMenu => Screen.height>Screen.width && (page==Page.Options || page==Page.Guide);
     float MenuSide => Mathf.Max(0,SidePad-.015f*Screen.width);
     float MenuWidth => Screen.width-2*MenuSide;
@@ -662,7 +662,7 @@ public partial class RaceHUD
         "GO! の瞬間に押すとロケットスタート。\nバリアとエネルギーを共有。使い切ると全回復まで使用不可。",
         "ブレーキで後方バリア。高速旋回中はドリフト。\n内側のリングでブレーキを離すと加速。",
         "長押しで連射・ビーム照射。ミサイルはロック音が合図。",
-        $"通過順位と着順に応じて加点。的 {TargetField.Points}点、撃墜 {Racer.KnockoutPoints}点。\n宝石は小200・中400・大600点。金の的は600点。"
+        $"通過順・着順で加点。的{TargetField.Points}点、撃墜{Racer.KnockoutPoints}点、金の的600点。\n宝石は200〜600点。HP満タンで緑のリングを通ると{Racer.FullHullPoints}点。"
     };
 
     void DrawGuide()
@@ -845,7 +845,7 @@ public partial class RaceHUD
                     0 => (i+1)+"位",
                     1 => (me?"自分  ":"")+racer.ship.spec.name,
                     3 => racer.finished?racer.finishPos+"位  +"+racer.finishBonus.ToString("N0"):"--",
-                    4 => racer.cpScore.ToString("N0"),
+                    4 => racer.PassageScore.ToString("N0"),
                     5 => racer.targetsDestroyed+"  +"+racer.targetScore.ToString("N0"),
                     6 => racer.Knockouts+"  +"+racer.KnockoutScore.ToString("N0"),
                     7 => racer.Score.ToString("N0"),

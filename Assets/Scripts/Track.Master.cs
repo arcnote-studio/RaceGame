@@ -4,7 +4,7 @@ using static AeroMesh;
 
 public partial class Track
 {
-    public const int Split=24, Driver=25, Prism=26, Infinity=27;
+    public const int Split=24, Driver=25, Prism=26, Infinity=27, Dunes=28;
     public bool MasterCourse => CourseId>=Split;
 
     // 二つの分岐もチェックポイントまでの道のりは共通。分離帯の幅は描画と衝突で共有。
@@ -110,6 +110,14 @@ public partial class Track
                 gates.Add(WallGate(.461f,120));
                 foreach(float a in new[]{.055f,.188f,.37f,.535f,.702f,.865f})
                     gates.Add(new Gate(this,a,25*Mathf.Cos(a*26),-17));
+                break;
+            case Dunes:
+                foreach(var arch in RockPasses)
+                    gates.Add(new Gate(this,arch.at*Length,arch.center,super:arch.red));
+                WallLine(.338f,0,48,96);
+                gates.Add(WallGate(.395f,164,super:true));
+                gates.Add(new Gate(this,.603f,38,-30));
+                gates.Add(new Gate(this,.724f,-64,-31));
                 break;
             case Infinity:
                 WallLine(.091f,0,0,0,0);

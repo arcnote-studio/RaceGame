@@ -8,6 +8,7 @@ public static class Scenery
     {
         if (track.CourseId==Track.NeonBayId || track.CourseId==Track.Dragon)
             Quayside.Build(track,parent);
+        if (track.CourseId==Track.Dunes) { DesertScenery.Build(track,parent); return; }
         if (track.MasterCourse) { MasterScenery.Build(track,parent); return; }
         if (track.CourseId == Track.Caldera) { CalderaScenery.Build(track,parent); return; }
         if (track.NewCircuit) { ExpansionScenery.Build(track,parent); return; }

@@ -1,6 +1,6 @@
 using UnityEngine;
 
-// 水辺に沿って駅舎と遊歩道を組む。水上都市には上層の軌道と桜のテラス、
+// 水辺に沿って駅舎と遊歩道を組む。水上都市には上層の軌道と展望テラス、
 // 香港の埠頭は看板よりも下に朱色の灯り。判定を持つオブジェクトは増やさない。
 static class Quayside
 {
@@ -15,7 +15,6 @@ static class Quayside
         material.SetFloat("_Route",track.CourseId);
         var lights=new ScenicLights(parent);
         var b=new LandscapeBatch(material,parent);
-        var trees=bay?new Grove(parent,track.CourseId):null;
         float water=bay?LandscapeBatch.Sea:-64;
         int count=Mathf.CeilToInt(track.Length/32);
         float step=track.Length/count;
@@ -63,10 +62,6 @@ static class Quayside
                     {
                         Tower(b,now+right*18,water,side>0?137:179);
                     }
-                    else if(bay && (i+side*4+13)%11<6)
-                    {
-                        trees.Plant(now+right*6-Up,28+(i*7)%13);
-                    }
                     if(i%2==0)
                     {
                         var pole=z+right*1.6f;
@@ -84,7 +79,6 @@ static class Quayside
             }
             b.Flush("Harbour piers");
         }
-        trees?.Flush();
         lights.Flush();
     }
 

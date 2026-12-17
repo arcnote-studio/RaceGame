@@ -267,7 +267,7 @@ public partial class HoverShip : MonoBehaviour
         track = t;
         Progress = startProgress;
         X = startX;
-        Y = t.CourseId==Track.HighriseId ? -4f : -40f; // 街路では路面の上に全機を並べる
+        Y = t.CourseId switch { Track.HighriseId=>-4, Track.Dunes=>-16, _=>-40 };
         if(t.CourseId==Track.HighriseId) t.RegisterFlyer(transform);
         Energy = maxEnergy;
         model = new Airframe(transform);
@@ -623,9 +623,10 @@ public partial class HoverShip : MonoBehaviour
         X = pos.x; Y = pos.y;
         PassFeature(from,previous);
         if(Recovering) return;
-        PassHazards(from,previous);
+        bool hitObstacle=PassHazards(from,previous);
         if(Recovering) return;
-        CheckGate(from,previous);
+        // 岩に弾かれた後の座標で、同じ断面のリングを拾わせない。
+        if(!hitObstacle) CheckGate(from,previous);
         CheckRepair(from,previous);
         if(track.Meteors.Length!=0)
         {

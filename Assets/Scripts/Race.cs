@@ -10,13 +10,15 @@ public class Racer
     public bool isPlayer;
 
     public int cp;              // 通過したチェックポイントの数（1周4つ×3周=12でゴール）
-    public const int KnockoutPoints = 500;
+    public const int KnockoutPoints = 500, FullHullPoints = 500;
     public int cpScore, finishBonus;
     public int targetsDestroyed { get; private set; }
     public int Knockouts { get; private set; }
     public int targetScore { get; private set; }
     public int KnockoutScore => Knockouts * KnockoutPoints;
-    public int Score => cpScore + targetScore + KnockoutScore + finishBonus;
+    // 回復リングを満タンで通った分も、順位点と同じ「通過点」にまとめる。
+    public int PassageScore => cpScore + (ship!=null ? ship.FullHullPasses * FullHullPoints : 0);
+    public int Score => PassageScore + targetScore + KnockoutScore + finishBonus;
     public bool finished;
     public int finishPos;       // ゴールした順（1から）
     public float finishTime;
@@ -181,6 +183,7 @@ public class AIPilot : MonoBehaviour
         // HUDに入る範囲で反応。操縦が苦手なCPUは回避入力を少し遅く始める。
         float caution=Mathf.InverseLerp(.86f,1.16f,response);
         float range=Mathf.Clamp(ship.Speed*Mathf.Lerp(1.12f,2.38f,caution),178,520);
+        if(track.CourseId==Track.Dunes) range=Mathf.Lerp(395,520,caution);
         var hazard=track.Approach(ship.Progress,range,out float gap);
         if(hazard!=null)
         {
