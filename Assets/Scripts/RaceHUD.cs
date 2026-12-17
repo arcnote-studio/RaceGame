@@ -613,6 +613,13 @@ public partial class RaceHUD : MonoBehaviour
         var h=track.Approach(ship.Progress,525,out float distance);
         if(h!=null)
         {
+            // 岩のすぐ手前ではリングと誘導灯だけを残す。通過点の表示中は案内の位置を下げる。
+            if(h.kind==Track.Dunes)
+            {
+                if(distance<105) return;
+                if(Screen.width>=1.8f*u)
+                    plate.y=Mathf.SmoothStep(PauseRect.yMax+.012f*u,.23f*u,game.player.popupTime*4);
+            }
             GuidePlate(plate);
             if(h.kind==Track.Dunes)
                 Label(plate,Track.RockPasses[h.index].Cue,.033f,center,Frost);
