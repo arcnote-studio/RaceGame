@@ -1,5 +1,5 @@
 """SKY GUN RACE effects. Run python Tools/FlightEffects.py at the project root.
-Original DSP and dry CC0 layers. See AudioSources/README.md for sources.
+Original DSP, CC0 layers and single rounds from Blind Front. See AudioSources/README.md.
 """
 from pathlib import Path
 import wave
@@ -161,18 +161,23 @@ def plate(t, pitch, decay):
 
 
 def impacts():
-    # Target: pitched glass tick. Rival: close pair of steel strikes.
+    # A single ceramic pop on a target. Put the body below the menu pings.
     t = clock(.106)
-    x = .37*sample(t,"clink2",1.75)*np.exp(-t/.024)+.22*click(t,1431)
-    x += .53*ping(t,1320,.025,1)+.38*later(ping(t,1980,.021,1),.013)
-    x += .24*band(t,1432,410,1510)*env(t,.0002,.007)
-    save("Tag",tail(x,1433,.061,.12),.68,1.32)
+    chip = .49*sample(t,"glass_breaking",2.7)*np.exp(-t/.014)
+    x = .40*glide(t,1920,1050,.004)*env(t,.00035,.021)
+    x += .50*body(t,580,280,.018)+.21*click(t,2020,.0033)+chip
+    x += .14*later(ping(t,2740,.012,1),.008)
+    save("Tag",tail(x,2021,.054,.13),.69,1.46)
+
+    # A rival's shield breaks up electronically, with a lower steel return.
     t = clock(.139)
-    hit = .70*sample(t,"impactMetal_003",2.62)*np.exp(-t/.031)
-    hit += .48*plate(t,724,.035)+.20*click(t,1441,.004)
-    hit += .47*body(t,690,174,.014)
-    x = hit+later(.55*plate(t,1086,.024)+.21*click(t,1442,.005),.027)
-    save("Contact",tail(x,1443,.068,.10),.71,1.50)
+    steel = sample(t,"impactPlate_medium_001",1.89)*np.exp(-t/.032)
+    snap = .24*band(t,2022,1320,5540)*env(t,.0003,.010)
+    carrier = bend(t,2120,665,.008)
+    bite = np.sin(carrier+.67*np.sin(1.42*carrier))*env(t,.00054,.022)
+    x = .71*steel+snap+.38*bite+.45*body(t,387,116,.021)
+    x += .18*later(plate(t,613,.026),.018)
+    save("Contact",tail(x,2023,.082,.16),.73,1.75)
 
     # Destruction: the initial hit is played by the game. Leave room for it.
     t = clock(.635)
@@ -196,12 +201,17 @@ def impacts():
     x += .41*room(core,705,1.3,72)
     save("Blast",later(x,.024),.87,2.43)
 
-    # Cockpit hit comes from the low armour modes, the scrape rattles along the hull.
+    # Close pilot perspective: bass pressure, armour cracking, cockpit rattle.
     t = clock(.337)
-    x = .75*sample(t,"impactPlate_heavy_002",.72)+.59*body(t,292,68,.089)
-    x += .45*plate(t,218,.105)+.33*band(t,1452,490,3200)*env(t,.0004,.017)
-    x += later(.39*sample(t,"clank1",1.34)+.22*plate(t,374,.052),.048)
-    save("HullHit",tail(x,1453,.25,.26),.79,2.17)
+    thump = .86*sample(t,"lowFrequency_explosion_000",2.43)*np.exp(-t/.104)
+    thump += .7*body(t,312,81,.053)+.44*sample(t,"thud3",.95)
+    shear = sample(t,"mechanical_explosion",2.5)*np.exp(-t/.064)
+    glass = sample(t,"glass_breaking",1.37)*np.exp(-t/.060)
+    x = thump+.55*shear+.40*later(glass,.012)
+    x += .32*later(sample(t,"rattle1",2.16)*np.exp(-t/.083),.053)
+    x += .17*plate(t,316,.061)
+    save("HullHit",tail(x,2027,.188,.20),.8,2.16)
+
     t = clock(.524)
     grit = band(t,1462,720,4850)*(.58+.36*np.tanh(band(t,1463,9,52)))
     squeal = np.sin(bend(t,1420,425,.21)+.69*band(t,1464,32,97))
@@ -214,30 +224,33 @@ def impacts():
 
 
 def shots():
-    # Rotary autocannon: combustion, barrel crack, then the return of the bolt.
-    # Leave a short valley before the next round at 50 ms.
-    for i,(name,hz,bolt) in enumerate([("ShotRAPID",115,.026),("RapidB",127,.029),("RapidC",107,.024)]):
+    # Fire exactly one report for each NOVA-A round. The three mono crops
+    # come from the approved Blind Front SMG takes, without their later rounds.
+    for i,(name,take,rate) in enumerate([("ShotRAPID","01",1.08),
+                                        ("RapidB","02",1.0),("RapidC","04",1.05)]):
         t = clock(.094)
-        k = 1500+10*i
-        snap = .38*click(t,k,.0035)+.56*band(t,k+1,530,3700)*env(t,.00025,.0054)
-        kick = .74*body(t,472+i*29,hz,.013)+.40*band(t,k+2,120,560)*env(t,.0003,.012)
-        puff = sample(t,"explosionCrunch_000",2.13+i*.12)*np.exp(-t/.024)
-        rack = .33*sample(t,"mechanical1",2.05+i*.19)+.19*plate(t,849+i*61,.009)
-        x = snap+later(kick+.74*puff,.001)+later(rack*np.exp(-t/.013),bolt)
-        save(name,tail(x,k+4,.060,.19),.71,(2.13,2.78,1.90)[i])
+        report = sample(t,"SmgSingle"+take,rate)
+        # Leave the first 13 ms dry, release into a gap before the next round.
+        report *= np.exp(-np.maximum(0,t-.013)/.017)*np.clip((.051-t)/.009,0,1)
+        x = report+.16*body(t,298,99+i*11,.018)
+        x += .105*later(report,.017)
+        save(name,tail(x,2030+i,.054,.13),.65,1.17)
 
-    # SWARM has three separately moving jets. LANCE has a single sustained rocket.
+    # SWARM: pod doors and two banks of missiles, panning in pitch rather
+    # than stereo so their separation survives a mono phone speaker.
     t = clock(.662)
-    x = np.zeros_like(t)
-    for i,at in enumerate((0,.093,.191)):
-        h = (1.0,.87,1.19)[i]
-        eject = .58*body(t,353,119*h,.033)+.50*sample(t,"mechanical1",2.35*h)*np.exp(-t/.061)
-        hiss = band(t,1540+i,630,5460)*env(t,.006,.060)
-        whistle = glide(t,550*h,1730*h,.041)*env(t,.013,.067)
-        jet = sample(t,"thrusterFire_002",1.53,.67*i)*env(t,.034,.106)
-        x += later(eject+.31*hiss+.21*whistle+.84*jet,at)
-    save("ShotHEAVY",tail(x,1545,.19,.17),.74,2.03)
+    x = .58*sample(t,"mechanical1",2.37)*np.exp(-t/.066)
+    x += .62*body(t,233,78,.055)
+    for i,at in enumerate((.015,.073,.141,.191)):
+        vent = .25*band(t,2040+i,532,5500)*env(t,.00053,.033)
+        exhaust = .65*sample(t,"thrusterFire_002",1.04+.13*i,.43*i)
+        exhaust += .22*band(t,2050+i,118,934)
+        flyby = glide(t,1690+i*137,277+i*79,.075+i*.007,.14)
+        rush = (exhaust+.20*flyby)*env(t,.009,.096)
+        x += later(vent+rush+.33*body(t,342,95,.021),at)
+    save("ShotHEAVY",tail(x,2058,.215,.16),.76,2.09)
 
+    # LANCE has a single sustained rocket.
     t = clock(.597)
     tube = .78*body(t,238,76,.067)+.6*sample(t,"impactPlate_medium_001",.91)
     tube += .28*band(t,1551,185,1180)*env(t,.0007,.044)
@@ -247,32 +260,38 @@ def shots():
     x = tube+later(jet,.027)+.21*later(jet,.13)
     save("ShotPULSE",tail(x,1554,.28,.17),.78,2.15)
 
-    # RAIL: arc, supersonic crack, then the ringing rails.
+    # RAIL: collapsing magnetic field and short sonic boom.
     t = clock(.487)
-    spark = glide(t,980,4180,.007)*env(t,.0004,.010)
-    snap = .56*click(t,1561,.009)+.53*body(t,514,97,.049)
-    snap += .57*sample(t,"explosionCrunch_002",2.42)*np.exp(-t/.039)
-    ring = .29*plate(t,1045,.126)+.30*glide(t,2980,575,.027)*env(t,.001,.049)
-    x = .37*spark+later(snap,.009)+later(ring,.016)
-    x += .29*later(snap,.086)+.14*later(snap,.164)
-    save("ShotFOCUS",tail(x,1562,.39,.34),.78,2.20)
+    charge = .33*glide(t,401,2740,.009)*env(t,.0005,.010)
+    arc = .48*glide(t,4270,524,.018)*env(t,.00023,.043)
+    crack = .69*sample(t,"mechanical_explosion",3.23)*np.exp(-t/.053)
+    crack += .47*click(t,2061,.005)+.85*body(t,387,89,.077)
+    spark = .16*band(t,2062,2689,6560)*env(t,.003,.037)
+    boom = .30*band(t,2063,116,827)*env(t,.013,.096)
+    x = charge+later(arc+crack+spark,.013)+later(boom,.031)
+    x += .23*later(arc+crack,.091)+.11*later(arc,.155)
+    save("ShotFOCUS",tail(x,2064,.30,.27),.80,2.19)
 
-    # SPREAD: five channels peel away at slightly different speeds and pitches.
+    # SPREAD: short full-band blast, separating pellets, then shell ejection.
     t = clock(.302)
-    x = .75*body(t,371,87,.052)+.63*sample(t,"explosionCrunch_000",1.96)*np.exp(-t/.08)
-    for i in range(5):
-        pellet = .35*band(t,1570+i,480,5680)*env(t,.00028,.014)
-        pellet += .18*glide(t,1327+i*247,430+i*191,.042)*env(t,.001,.034)
-        x += later(pellet,(0,.004,.010,.018,.031)[i])
-    x += .47*later(sample(t,"mechanical1",2.25)*np.exp(-t/.06),.104)
-    save("ShotWIDE",tail(x,1579,.21,.24),.76,2.02)
+    x = .89*sample(t,"explosionCrunch_002",1.87)*np.exp(-t/.057)
+    x += .84*body(t,397,91,.041)+.29*click(t,2070,.007)
+    for i,at in enumerate((0,.003,.008,.016,.023)):
+        grain = band(t,2071+i,345+182*i,2570+880*i)*env(t,.00022,.018)
+        x += .32*later(grain,at)
+    eject = .50*sample(t,"mechanical1",2.24)+.21*sample(t,"rattle1",2.63)
+    x += later(eject*np.exp(-t/.054),.082)
+    save("ShotWIDE",tail(x,2078,.162,.21),.76,2.02)
 
-    # BEAM: pull into a stable fifth at ignition. The 1.5 s sustain uses only
-    # whole cycles, including the phase modulation and amplitude envelopes.
+    # BEAM: electrical ignition sweeps down to the 440 Hz sustain harmonic.
     t = clock(.142)
-    x = .40*glide(t,147,880,.028)*env(t,.001,.050)+.28*click(t,1580)
-    x += .43*glide(t,98,440,.022)*env(t,.00045,.037)+.47*body(t,510,147,.020)
-    save("BeamStart",tail(x,1581,.13,.16),.65,1.41)
+    spark = .24*band(t,2080,1700,7900)*env(t,.0002,.005)
+    p = bend(t,2380,440,.015)
+    ion = np.sin(p+.85*np.sin(2*p)*np.exp(-t/.019))
+    x = spark+.40*ion*env(t,.00047,.033)+.24*body(t,532,220,.026)
+    x += .17*glide(t,1380,660,.023)*env(t,.003,.041)
+    save("BeamStart",tail(x,2081,.061,.10),.63,1.36)
+    # Hold the original loop for the remainder of the trigger press.
     t = clock(1.5)
     vibrato = .88*np.sin(TAU*30*t)+.55*np.sin(TAU*4*t)
     p = TAU*220*t+vibrato
@@ -288,14 +307,15 @@ def shots():
     x += .59*later(sample(t,"lowFrequency_explosion_000",1.54)*np.exp(-t/.18),.021)
     x += .31*click(t,1592,.019)+.68*later(sample(t,"clank1",1.08)*np.exp(-t/.13),.128)
     save("ShotFLUX",tail(x,1593,.48,.29),.82,2.17)
-    # SURGE: a quick pair of resonant plasma pulses with a rising overtone.
+    # SURGE: one compressed plasma slug. The bass has a slower pitch envelope
+    # than the modulated laser head so it remains distinct from the rail crack.
     t = clock(.275)
-    carrier = bend(t,803,126,.021)
-    z = np.sin(carrier+1.18*np.sin(2*carrier))*env(t,.0004,.039)
-    z += .32*band(t,1601,339,3320)*env(t,.0007,.017)
-    x = .68*z+.61*later(z,.032)+.27*glide(t,380,1510,.037)*env(t,.008,.041)
-    x += .66*body(t,485,88,.055)+.21*click(t,1602)
-    save("ShotSURGE",tail(x,1603,.184,.24),.70,1.56)
+    p = bend(t,752,92,.036)
+    zap = np.sin(p+1.61*np.sin(1.5*p)*np.exp(-t/.058))*env(t,.00048,.046)
+    slam = .77*body(t,401,65,.052)+.45*sample(t,"explosionCrunch_000",2.56)*np.exp(-t/.062)
+    x = slam+.65*zap+.29*click(t,2090,.009)
+    x += .21*later(band(t,2091,205,1450)*env(t,.002,.053),.013)
+    save("ShotSURGE",tail(x,2092,.14,.18),.78,1.75)
 
 
 def warnings():
@@ -338,14 +358,17 @@ def warnings():
     x += .71*later(sample(t,"clank1",1.68)*np.exp(-t/.064),.198)
     save("GunHot",tail(x,1665,.135,.12),.57,1.41)
 
-    # Shared energy: a continuous spin-down into a long pressure release.
+    # Low paired cutoff, then a descending filtered air release. Leave a gap
+    # between the pulses so this can't be confused with the three gun tones.
     t = clock(.664)
-    down = glide(t,755,183,.132,.43)*env(t,.005,.142)
-    vent = .30*band(t,1670,1280,6800)+.21*band(t,1671,390,1900)
-    vent *= env(t,.026,.14)*(.94+.06*band(t,1672,9,41))
-    x = .37*down+.31*sample(t,"mechanical1",1.26)*np.exp(-t/.054)
-    x += later(vent+.42*sample(t,"spaceEngineLarge_003",1.35)*env(t,.01,.151),.094)
-    save("Vent",tail(x,1675,.178,.16),.70,1.64)
+    x = .39*pulse(585,.080,.18)+.21*pulse(292.5,.094)
+    x += later(.38*pulse(390,.114,.12)+.16*pulse(195,.135),.137)
+    x += .53*sample(t,"mechanical1",1.46)*np.exp(-t/.064)
+    air = .28*band(t,2101,2440,7650)*env(t,.009,.060)
+    air += .27*band(t,2102,810,2730)*env(t,.05,.126)
+    air += .22*band(t,2103,319,854)*env(t,.068,.153)
+    x += later(air,.216)
+    save("Vent",tail(x,2104,.137,.12),.62,1.37)
 
 
 def interface():

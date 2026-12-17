@@ -207,10 +207,10 @@
 
 | 画面 | 曲名 | BPM | アレンジ |
 | --- | --- | ---: | --- |
-| タイトルから難易度選択まで | Skybound | 160 | ロゴが合わさる瞬間に拍の頭が来る、明るく疾走感のある32小節 |
+| タイトルから難易度選択まで | Skybound | 180 | ロゴがそろう瞬間に拍頭を合わせた、ツインギターと高速シンセのタイトル曲 |
 | モード・コース・セット・クラス・機体の選択、記録など | Level 2 | 約106 | 選択画面を行き来する間も同じ音量で曲が続く |
 | オプション | Transit | 120 | 丸いベースと短い鍵盤のフレーズを重ねた静かなハウス |
-| リザルト | Victory Lap | 約116 | ゴール曲「Afterglow」を最後まで流してから、ゆるやかなシンコペーションを刻む16小節へ |
+| リザルト | Victory Lap | 166 | ゴール曲「Afterglow」に続き、上昇するギターハーモニーとシンセで完走を祝う曲 |
 
 ブラウザが自動再生を止めている場合は、タイトルの背景をタップすると音楽が流れます。直接STARTを押しても難易度選択まで同じ曲が続きます。タイトル、モード選択、ポーズのどこからオプションを開いても「Transit」が流れます。ポーズを解除すると、レース曲が止めた位置から再開します。音楽の音量設定は全曲に共通です。カウントダウン中は合図が聞こえるように曲を止めます。
 
@@ -220,7 +220,7 @@
 
 ## コースごとのレース曲
 
-発進と同時に、選んだコースの専用曲が始まります。全29曲をローカルの ACE-Step 1.5 Turbo で制作しました。9曲は従来の譜面をもとに編曲し、20曲は新たに作曲しました。曲ごとに24〜40小節を切り出してループさせています。BPMは使用区間の実測値です。
+発進と同時に、選んだコースの専用曲が始まります。全29曲をローカルの ACE-Step 1.5 Turbo で制作しました。6曲は従来の譜面をもとに編曲し、23曲は新たに作曲しました。曲ごとに24〜40小節を切り出してループさせています。BPMは使用区間の実測値です。
 
 | コース | 曲名 | BPM | 聴きどころ |
 | --- | --- | ---: | --- |
@@ -230,29 +230,29 @@
 | NEON BAY | Night Shift | 144 | 音色を揺らしたギターと跳ねるベースの掛け合い |
 | JADE RIFT | Cascade | 165 | 弦の広がりと、短いギターのフレーズが入れ替わる展開 |
 | HELIX | Apogee | 170 | 繰り返し上昇する電子音と強い四つ打ち |
-| TIDAL RUN | Surfline | 147 | 歯切れのよいギターと波に乗るようなシンコペーション |
-| ECHO CAVE | Geode | 160 | 細かく弾む打楽器と、奥で残響する低音 |
-| ABYSS | Undertow | 160 | 余白を多く取ったエレピと深い低音 |
+| TIDAL RUN | Surfline | 176 | 波を追う明るいギターリフと、跳ねるシンセベース |
+| ECHO CAVE | Geode | 180 | 洞窟に反響するシンセの分散和音と、低く刻むギター |
+| ABYSS | Undertow | 180 | 深いシンセベースを突き抜けるギターと、連続するブレイクビーツ |
 | HIGHRISE | Crosswind | 154 | 軽快なカッティングに重なるドラムのフィル |
 | FOUNDRY | Redline | 172 | 歪んだギターと金属的な高音の掛け合い |
 | STARDOCK | Parallax | 156 | 細かく動くベースから伸びやかなギターへの展開 |
 | METEOR | Slingshot | 180 | 短く刻むギターに重なる高速のリード |
-| MIRAGE | Heat Haze | 151 | 音程を曲げながら歌うギターと力強いバックビート |
+| MIRAGE | Heat Haze | 180 | 砂漠を駆けるギターのチョーキングと、細かく刻むシンセ |
 | CORAL REEF | Lagoon | 150 | 木琴を思わせる乾いた音色と明るい鍵盤 |
 | SKY GARDEN | Petal Rush | 160 | きらめく高音とドラムが一緒に駆け上がる旋律 |
 | CARGO PORT | Crane Dance | 157 | 音程を大きく揺らすリードと弾むベース |
 | FLOODGATE | Spillway | 168 | 厚い鍵盤の和音と水流を刻むようなドラム |
-| GLACIER PASS | Whiteout | 176 | 高く澄んだリードが走るダンスビート |
+| GLACIER PASS | Whiteout | 192 | 氷山を切り裂くツインギターと鋭いシンセリード |
 | DRAGON LIGHTS | Lantern Run | 168 | 五音音階の旋律と、中国の撥弦楽器を思わせる細かい連打 |
-| RUNWAY | Cleared | 160 | 弾むギターと力強いドラムで加速するロック |
+| RUNWAY | Cleared | 190 | 滑走路から飛び立つギターリフに重なる高速のブレイクビーツ |
 | ORBITAL CORE | Gyroscope | 170 | 硬い電子音の連打に重なる太いシンセベース |
 | CALDERA | Magma | 170 | 低く唸るリズムギターと高く伸びるメロディー |
 | STORM EYE | Fulminate | 180 | 連打するドラムと高音のギターが駆け抜ける曲 |
-| SPLIT FALLS | Whitewater | 168 | 軽いブレイクビーツと明るい旋律 |
-| MASS DRIVER | Railburst | 175 | 強いキックと金属的なリフが刻む発射のリズム |
-| PRISM SEA | Refraction | 140 | 海にきらめく鍵盤とゆったり広がるシンセサイザー |
-| INFINITY TUBE | Axial | 171.575 | 畳みかける高速のドラムとベース |
-| DUNE ARCH | Sirocco | 160 | 乾いた弦のフレーズに重なるギターとブレイクビーツ |
+| SPLIT FALLS | Whitewater | 182 | 滝を流れ落ちるフレーズと交互に応えるギター |
+| MASS DRIVER | Railburst | 190 | 低いギターの連打と、加速に合わせて駆け上がるシンセ |
+| PRISM SEA | Refraction | 174 | 光を反射するようなシンセの分散和音と伸びやかなリードギター |
+| INFINITY TUBE | Axial | 192 | 旋回するシンセの音階とギターが重なる高速ドラムンベース |
+| DUNE ARCH | Sirocco | 180 | 砂岩の峡谷を駆けるギターの旋律とシンセの掛け合い |
 
 曲の割り当ては `Track.Courses` の `music`、生成条件と編集位置は `Tools/CourseMusic.json` にあります。制作時にのみ Python、NumPy、SciPy、SoundFile、FFmpeg を使用します。曲はすべて24 kHz・16 bit ステレオで収録し、再生時はUnityの音源だけを使います。
 
@@ -260,7 +260,7 @@
 - 原音から作り直す場合は、ACE-Step 1.5（ca1e85f）の仮想環境で空の原音フォルダを指定し、`--ace-root "<ACE-Stepのフォルダ>"` を付けます。モデルと重みはローカルに用意します。再生成時は環境によって仕上がりが変わるため、編集位置と音量を再確認してください。
 - 編曲のもとになる譜面と音源合成は `Tools/RaceScore.py` と `Tools/FlightMusic.py` に残しています。`python Tools/RaceAudio.py --race --stages` の書き出し先は `Library/CourseGuides` です。
 
-`python Tools/FlightEffects.py` で操作音、飛行・エンジン音、命中・爆発、射撃、警告などの効果音を再生成できます。48 kHz・16 bit モノラルで、独自の合成音とCC0の金属音・破砕音などを使っています。NOVA-Aは3種類の発射音を順に鳴らし、WISP-Bは照射開始と持続ループを分けています。赤い加速ゲートは通過音と点火音を同時に鳴らすため、2音を小さめに再生します。[使用素材と変換手順](Tools/AudioSources/README.md)を参照してください。
+`python Tools/FlightEffects.py` で操作音、飛行・エンジン音、命中・爆発、射撃、警告などの効果音を再生成できます。48 kHz・16 bit モノラルで、独自の合成音とCC0の金属音・破砕音などを使っています。NOVA-Aは『惑星戦線 ― ブラインドフロント』のサブマシンガンから切り出した3種類の単発音を順に鳴らし、WISP-Bは照射開始と持続ループを分けています。赤い加速ゲートは通過音と点火音を同時に鳴らすため、2音を小さめに再生します。[使用素材と変換手順](Tools/AudioSources/README.md)を参照してください。
 
 英語の音声8点とゴール曲「Afterglow」は `Assets/Resources/RaceAudio/` に収録しました。音声は [Kokoro-82M](https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX) の [af_heart](https://huggingface.co/hexgrad/Kokoro-82M/blob/main/VOICES.md) でローカル合成しました。ゴール曲の譜面と音源合成、発音、生成手順は `Tools/RaceAudio.py` にあります。再生時はUnityの音源だけを使います。
 

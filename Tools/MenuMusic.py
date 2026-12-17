@@ -19,18 +19,19 @@ RATE = 24000
 # 依頼したテンポと実音のテンポは異なるため、編集には下の実測値を使用。
 SONGS = {
     # Skybound と Victory Lap。Unityでの参照名を維持。
-    "Ignite": (160, "E major", 82, 803165,
-        "Instrumental Japanese arcade flight racing game title theme, bright heroic brass "
-        "fanfare hook answered by a soaring electric lead guitar, an instantly memorable "
-        "four note melody, sunny major key, clean glossy 90s game fusion. Fast syncopated "
-        "live bass, tight energetic rock drums, sparkling synth arpeggios, big open skies "
-        "and the thrill of jet fighters launching. Short pickup straight into the chorus."),
-    "Podium": (116, "A major", 81, 803288,
-        "Instrumental Japanese city pop jazz fusion, upbeat racing game results music, "
-        "bouncy slap bass groove, syncopated clean funk guitar, warm electric piano major "
-        "seventh chords, a playful catchy alto sax melody answered by short brass stabs. "
-        "Snappy acoustic drums and shimmering percussion, joyful and breezy after a great "
-        "race, polished stereo studio sound. Steady groove from the first beat."),
+    "Ignite": (184, "E minor", 73, 921801,
+        "Instrumental, 184 BPM, high speed futuristic arcade racing game soundtrack, electric "
+        "guitar and synthesizer. Future racing title anthem. A dramatic pickup explodes into a "
+        "massive singable twin electric guitar hook, bright octave jumps, rapid glittering "
+        "synth arpeggios, thick driving rhythm guitars and punchy double kick rock drums. "
+        "Heroic, turbocharged, exhilarating sky launch. Full band throughout, immediate hook, "
+        "clear wide mix."),
+    "Podium": (164, "A major", 82, 921806,
+        "Instrumental, 164 BPM, high speed futuristic arcade racing game soundtrack, electric "
+        "guitar and synthesizer. Triumphant racing victory theme, celebratory melodic guitar "
+        "harmonies and shimmering synth chords, lively octave bass groove, rapid crisp drums, "
+        "feel-good bright pop punk and electronic dance rock. Catchy ascending refrain, "
+        "energetic from the opening bar. Full band throughout, immediate hook, clear wide mix."),
     "Transit": (120, "D minor", 77, 328919,
         "Instrumental futuristic racing menu soundtrack, sophisticated melodic deep electronic "
         "house, smooth spacey chill groove at 120 BPM, crisp metallic drum machine with "
@@ -114,11 +115,11 @@ def master(title, path):
     hp = signal.butter(2, 28, "highpass", fs=RATE, output="sos")
     x = signal.sosfiltfilt(hp, x, axis=0)
     if title == "Ignite":
-        # 0.46秒のタイトル合体を13.5秒の頭拍に合わせ、32小節を循環。
-        y = tame_peaks(loop(x, 160, 13.040, 32, 74), .187)
+        # ロゴが合わさる0.46秒に10.678秒の頭拍を合わせる。
+        y = .90 * tame_peaks(loop(x, 180, 10.218, 32, 70), .187)
     elif title == "Podium":
-        # 前半の導入を外し、33.50秒付近からの16小節を使用。
-        y = tame_peaks(loop(x, 116, 33.445, 16, 60), .198)
+        # イントロを省き、ギターとシンセの主部を32小節。
+        y = .96 * tame_peaks(loop(x, 166, 15.305, 32, 73), .190)
     elif title == "Transit":
         y = loop(x, 120, 16, 24, 82)
         y *= .84 / np.abs(y).max()
