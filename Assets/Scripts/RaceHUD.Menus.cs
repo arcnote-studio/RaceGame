@@ -87,6 +87,9 @@ public partial class RaceHUD
         controlsTab = false;
 #if UNITY_ANDROID && !UNITY_EDITOR && SGR_ANDROID_ADS
         privacyTab = false;
+#if SGR_GOOGLE_PLAY
+        storeTab = false;
+#endif
 #endif
         page = target;
         cursor = target == Page.Difficulty ? (int)difficulty : 0;

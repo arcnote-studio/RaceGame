@@ -40,7 +40,7 @@ public partial class RaceHUD
             AdRemoval.State.Free when available => "広告を非表示にする　" + store.Price,
             _ => "ストアを確認できません"
         };
-        Text(OptionRow(0), "１回の購入でレース後の広告をなくします", .041f, Frost, true, TextAnchor.MiddleCenter);
+        Text(OptionRow(0), "1回の購入でレース後の広告をなくします", .041f, Frost, true, TextAnchor.MiddleCenter);
         Button(StoreBuy, label, available, .045f, available);
         Button(StoreRefresh, "購入を復元", false, .039f, store != null && store.CanRestore);
         Button(StoreBack,"もどる");

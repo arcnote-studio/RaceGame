@@ -97,6 +97,12 @@ static class Offline
         Expect(!reinstall.CanAdvertise && !reinstall.CanBuy("JPY", 550), "offline");
         reinstall.Check(); reinstall.NoPurchase();
         Expect(reinstall.CanAdvertise, "authoritative refresh after refund");
+        foreach (int code in new[] { -1, 0, 1, 2, 3, 4, 5, 6, 7 })
+        {
+            p.Sync(code);
+            Expect(p.CanAdvertise == (code == 1 || code == 6), "native state " + code);
+            Expect(!p.CanBuy("USD", 550), "Japan only");
+        }
         Console.WriteLine("PASS: " + passed + " offline result and purchase assertions.");
     }
 }

@@ -1,17 +1,14 @@
-using System;
-
 // 起動時は購入履歴が分かるまで広告を禁止。端末のフラグだけで購入扱いにしない。
 internal sealed class AdRemoval
 {
     public const int Yen = 550;
-    public const string ProductId = "remove_ads"; // Play Console 登録前の候補
+    public const string ProductId = "remove_ads";
     public enum State { Checking, Free, Buying, Deferred, Owned, Unavailable }
     public State Status { get; private set; } = State.Checking;
 
     public bool CanAdvertise => Status == State.Free;
     public bool CanBuy(string currency, decimal price) =>
-        Status == State.Free && !string.IsNullOrEmpty(currency) && price > 0 &&
-        (currency != "JPY" || price == Yen);
+        Status == State.Free && currency == "JPY" && price == Yen;
 
     public bool BeginPurchase(string currency, decimal price)
     {
@@ -20,6 +17,14 @@ internal sealed class AdRemoval
         return true;
     }
 
+    // Matches RaceBilling.status(). Unknown values fail closed.
+    public void Sync(int value)
+    {
+        Status = value switch {
+            0 => State.Checking, 1 => State.Free, 2 => State.Buying, 3 => State.Deferred,
+            4 => State.Owned, 6 => State.Free, _ => State.Unavailable
+        };
+    }
     public void Check() => Status = State.Checking;
     public void Failed()
     {

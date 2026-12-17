@@ -26,6 +26,7 @@ internal static class AndroidRaceAds
     internal static void EnterMenu() => Send("menu");
     internal static void Preload() => Send("race");
     internal static bool NeedsOptions() => Send("needsOptions");
+    internal static void AgeGroup() => Send("ageGroup");
     internal static void Privacy() => Send("privacy");
 
     internal static bool TryShow(GameBootstrap game,Action resume)

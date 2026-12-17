@@ -2,7 +2,7 @@
 using System;
 using UnityEngine;
 
-// Optional billing module. AdMob and consent stay in the Android bridge.
+// Persist entitlement state across race and menu scenes.
 internal sealed class RaceSales : MonoBehaviour
 {
     internal static RaceSales Current { get; private set; }

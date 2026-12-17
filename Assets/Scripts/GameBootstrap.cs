@@ -92,6 +92,9 @@ public class GameBootstrap : MonoBehaviour
     void Awake()
     {
         FlightLog.Load();
+#if UNITY_ANDROID && !UNITY_EDITOR && SGR_GOOGLE_PLAY
+        RaceSales.Bind();
+#endif
         Plan = pending;
         pending = null;
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
@@ -549,7 +552,12 @@ public class GameBootstrap : MonoBehaviour
 #if UNITY_ANDROID && !UNITY_EDITOR && SGR_ANDROID_ADS
         if (phase == Phase.Results)
         {
-            resultExit.Leave(player.finished && !TestRun, true,
+#if SGR_GOOGLE_PLAY
+            bool free=RaceSales.CanAdvertise;
+#else
+            const bool free=true;
+#endif
+            resultExit.Leave(player.finished && !TestRun, free,
                 resume => AndroidRaceAds.TryShow(this,resume), () => LoadRound(plan));
             return;
         }

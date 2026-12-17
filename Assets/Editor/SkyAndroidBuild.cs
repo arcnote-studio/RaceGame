@@ -71,7 +71,7 @@ public sealed class SkyAndroidBuild : IPostGenerateGradleAndroidProject
             var report=BuildPipeline.BuildPlayer(new BuildPlayerOptions {
                 scenes=new[]{"Assets/Scenes/Main.unity"},target=BuildTarget.Android,
                 locationPathName=output,options=BuildOptions.None,
-                extraScriptingDefines=new[]{"SGR_ANDROID_ADS"}
+                extraScriptingDefines=new[]{"SGR_ANDROID_ADS","SGR_GOOGLE_PLAY"}
             });
             if(report==null || report.summary.result!=BuildResult.Succeeded)
                 throw new BuildFailedException("Android build failed");
@@ -95,10 +95,8 @@ public sealed class SkyAndroidBuild : IPostGenerateGradleAndroidProject
         if(string.IsNullOrEmpty(Env("FORMAT"))) return;
         string app=Env("ADMOB_APP")??DemoApp;
         string unit=Env("ADMOB_UNIT")??DemoUnit;
-        string treatment=Required("TREATMENT");
         if(!Regex.IsMatch(app,@"^ca-app-pub-\d{16}~\d{10}$") ||
-           !Regex.IsMatch(unit,@"^ca-app-pub-\d{16}/\d{10}$") ||
-           !Regex.IsMatch(treatment,"^(CHILD|TEEN|UNSPECIFIED)$"))
+           !Regex.IsMatch(unit,@"^ca-app-pub-\d{16}/\d{10}$"))
             throw new BuildFailedException("Invalid AdMob configuration");
         if(unit!=DemoUnit && (app==DemoApp || Env("TEST_VERSION")!=Version))
             throw new BuildFailedException("Confirm AdMob test mode for this version before using own unit");
@@ -111,6 +109,7 @@ public sealed class SkyAndroidBuild : IPostGenerateGradleAndroidProject
 dependencies {
     implementation 'com.google.android.gms:play-services-ads:25.5.0'
     implementation 'com.google.android.ump:user-messaging-platform:4.0.0'
+    implementation 'com.android.billingclient:billing:9.2.1'
 }
 ",Utf8);
         var props=Path.GetFullPath(Path.Combine(path,"..","gradle.properties"));
@@ -120,11 +119,9 @@ dependencies {
         var dir=Path.Combine(src,"java","com","arcnote","sky");
         Directory.CreateDirectory(dir);
         File.Copy(Path.GetFullPath("Tools/AndroidRelease/RaceAds.java"), Path.Combine(dir,"RaceAds.java"),true);
+        File.Copy(Path.GetFullPath("Tools/AndroidRelease/RaceBilling.java"), Path.Combine(dir,"RaceBilling.java"),true);
         File.WriteAllText(Path.Combine(dir,"RaceAdConfig.java"),
-            "package com.arcnote.sky; import com.google.android.gms.ads.AgeRestrictedTreatment;\n"+
-            "final class RaceAdConfig { static final String UNIT=\""+unit+"\";"+
-            "static final AgeRestrictedTreatment TREATMENT=AgeRestrictedTreatment."+treatment+";"+
-            "static final boolean CHILD="+(treatment=="CHILD"?"true":"false")+"; }\n",Utf8);
+            "package com.arcnote.sky; final class RaceAdConfig { static final String UNIT=\""+unit+"\"; }\n",Utf8);
 
         var manifest=Path.Combine(src,"AndroidManifest.xml");
         var doc=XDocument.Load(manifest);
@@ -141,7 +138,23 @@ dependencies {
         Meta("com.google.android.gms.ads.APPLICATION_ID",app);
         Meta("com.google.android.gms.ads.DELAY_APP_MEASUREMENT_INIT","true");
         doc.Save(manifest);
-        Debug.Log("Android interstitial + UMP enabled, "+(unit==DemoUnit?"demo unit":"test version"));
+        // The launcher has final manifest-merge priority over all SDK libraries.
+        var launcher=Path.Combine(path,"..","launcher","src","main","AndroidManifest.xml");
+        var main=XDocument.Load(launcher);
+        XNamespace tools="http://schemas.android.com/tools";
+        main.Root.SetAttributeValue(XNamespace.Xmlns+"tools", tools.NamespaceName);
+        foreach(string name in new[] {
+            "com.google.android.gms.permission.AD_ID", "android.permission.ACCESS_ADSERVICES_AD_ID",
+            "android.permission.ACCESS_ADSERVICES_ATTRIBUTION", "android.permission.ACCESS_ADSERVICES_TOPICS",
+            "android.permission.ACCESS_ADSERVICES_CUSTOM_AUDIENCE" })
+        {
+            foreach(var item in new System.Collections.Generic.List<XElement>(main.Root.Elements("uses-permission")))
+                if((string)item.Attribute(android+"name")==name) item.Remove();
+            main.Root.AddFirst(new XElement("uses-permission",new XAttribute(android+"name",name),
+                new XAttribute(tools+"node","remove")));
+        }
+        main.Save(launcher);
+        Debug.Log("Google Play Billing + Android interstitial + UMP enabled, "+(unit==DemoUnit?"demo unit":"test version"));
     }
 }
 #endif

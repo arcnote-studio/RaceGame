@@ -31,6 +31,9 @@ public partial class RaceHUD
         if (Hit(TabRect(2)) || (controlsTab && Input.GetKeyDown(KeyCode.Tab)))
         {
             privacyTab=true;
+#if SGR_GOOGLE_PLAY
+            storeTab=false;
+#endif
             controlsTab=false;
             showChoices=AndroidRaceAds.NeedsOptions();
             game.Sound.Click();
@@ -44,6 +47,10 @@ public partial class RaceHUD
                 privacyTab=false;
                 game.Sound.Click();
             }
+#if SGR_GOOGLE_PLAY
+            else if (StoreInput()) return;
+            else if (StoreVisible && Hit(OptionRow(3))) AndroidRaceAds.AgeGroup();
+#endif
             else if (Hit(OptionRow(0))) Application.OpenURL(AndroidRaceAds.PrivacyUrl);
             else if (showChoices && Hit(OptionRow(1))) AndroidRaceAds.Privacy();
             return;
@@ -109,6 +116,14 @@ public partial class RaceHUD
             Button(TabRect(0),"音量");
             Button(TabRect(1),"操作");
             Button(BackRect,"もどる");
+#if SGR_GOOGLE_PLAY
+            if(StoreVisible && storeTab) { DrawStore(); return; }
+            if(StoreVisible)
+            {
+                Button(OptionRow(2),"広告を非表示にする");
+                Button(OptionRow(3),"年齢の設定");
+            }
+#endif
             Button(OptionRow(0),"プライバシーポリシー");
             if(showChoices) Button(OptionRow(1),"データの設定");
             return;

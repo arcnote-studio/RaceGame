@@ -1,6 +1,9 @@
 package com.arcnote.sky;
 
 import android.app.Activity;
+import android.app.AlertDialog;
+import android.os.Bundle;
+import com.google.ads.mediation.admob.AdMobAdapter;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
@@ -27,16 +30,59 @@ public final class RaceAds {
         android.util.Log.i("SkyRaceAds", stage + " " + code);
     }
 
+    private static final String AGE = "age_band";
+    private static int age = -1;
+    private static boolean choosing;
+    private static boolean eligible() { return age >= 0 && !choosing && RaceBilling.free(); }
+
+    // No date of birth, suggested answer, or rewards for choosing any age.
+    // Back/no answer uses the same restrictions as the youngest group.
+    private static void choose(Activity a) {
+        if (choosing || updating || form || showing || !onMenu) return;
+        choosing = true;
+        clear();
+        try {
+            new AlertDialog.Builder(a).setTitle("年齢を選んでください")
+                .setItems(new String[]{"12歳以下", "13〜17歳", "18歳以上", "回答しない"},
+                    (dialog, i) -> selected(a, i))
+                .setOnCancelListener(d -> selected(a, age < 0 ? 3 : age)).show();
+        } catch (RuntimeException e) { choosing = false; }
+    }
+    private static void selected(Activity a, int band) {
+        age = band;
+        a.getSharedPreferences("race", 0).edit().putInt(AGE, age).apply();
+        choosing = options = updated = false;
+        consent = null;
+        menu();
+    }
+    public static boolean ageGroup() {
+        return ui.post(() -> { if (available(activity())) choose(activity()); });
+    }
+    static void entitlementChanged() {
+        if (showing) return;
+        if (!eligible()) { clear(); return; }
+        if (onMenu) menu();
+        else if (updated && !updating && !form) refresh();
+    }
+
     public static boolean menu() {
         onMenu = true;
         return ui.post(() -> {
             Activity a = activity();
-            if (!available(a) || updating || form || updated) return;
+            if (!available(a) || !onMenu || updating || form || updated || choosing) return;
+            if (age < 0) age = a.getSharedPreferences("race", 0).getInt(AGE, -1);
+            if (age < 0) { choose(a); return; }
+            if (!eligible()) return;
             try {
+                AgeRestrictedTreatment treatment = age == 2 ? AgeRestrictedTreatment.UNSPECIFIED :
+                    age == 1 ? AgeRestrictedTreatment.TEEN : AgeRestrictedTreatment.CHILD;
+                MobileAds.setRequestConfiguration(MobileAds.getRequestConfiguration().toBuilder()
+                    .setAgeRestrictedTreatment(treatment)
+                    .setMaxAdContentRating(RequestConfiguration.MAX_AD_CONTENT_RATING_G).build());
                 updating = true;
                 consent = UserMessagingPlatform.getConsentInformation(a);
                 ConsentRequestParameters request = new ConsentRequestParameters.Builder()
-                    .setTagForUnderAgeOfConsent(RaceAdConfig.CHILD).build();
+                    .setTagForUnderAgeOfConsent(age != 2).build();
                 consent.requestConsentInfoUpdate(a, request, () -> {
                     updating = false;
                     updated = true;
@@ -88,7 +134,7 @@ public final class RaceAds {
     }
 
     private static void refresh() {
-        if (consent == null) return;
+        if (!eligible() || !updated || consent == null) return;
         options = consent.getPrivacyOptionsRequirementStatus() ==
             ConsentInformation.PrivacyOptionsRequirementStatus.REQUIRED;
         if (!available(activity()) || !consent.canRequestAds()) { clear(); return; }
@@ -99,9 +145,6 @@ public final class RaceAds {
         if (initializing) return;
         try {
             initializing = true;
-            MobileAds.setRequestConfiguration(MobileAds.getRequestConfiguration().toBuilder()
-                .setAgeRestrictedTreatment(RaceAdConfig.TREATMENT)
-                .setMaxAdContentRating(RequestConfiguration.MAX_AD_CONTENT_RATING_G).build());
             MobileAds.initialize(activity().getApplicationContext(), status -> ui.post(() -> {
                 initializing = false;
                 initialized = true;
@@ -124,15 +167,18 @@ public final class RaceAds {
         ad = null;
     }
     private static void load() {
-        if (form || showing || onMenu || !available(activity()) ||
+        if (!eligible() || form || showing || onMenu || !available(activity()) ||
                 consent == null || !consent.canRequestAds()) return;
         clear();
         final int ticket = generation;
         try {
-            InterstitialAd.load(activity(), RaceAdConfig.UNIT, new AdRequest.Builder().build(),
+            Bundle extras = new Bundle();
+            extras.putString("npa", "1");
+            AdRequest request = new AdRequest.Builder().addNetworkExtrasBundle(AdMobAdapter.class, extras).build();
+            InterstitialAd.load(activity(), RaceAdConfig.UNIT, request,
                 new InterstitialAdLoadCallback() {
                     @Override public void onAdLoaded(InterstitialAd value) {
-                        if (ticket != generation || onMenu || form || !consent.canRequestAds()) return;
+                        if (!eligible() || ticket != generation || onMenu || form || !consent.canRequestAds()) return;
                         ad = value;
                         loadedAt = SystemClock.elapsedRealtime();
                         ready = true;
@@ -158,7 +204,7 @@ public final class RaceAds {
         clear();
         final int ticket = generation;
         opened = false;
-        if (!available(a) || !a.hasWindowFocus() || current == null || form || onMenu ||
+        if (!eligible() || !available(a) || !a.hasWindowFocus() || current == null || form || onMenu ||
                 SystemClock.elapsedRealtime() - loadedAt > 3300000L ||
                 consent == null || !consent.canRequestAds()) { showing = false; return; }
         try {
