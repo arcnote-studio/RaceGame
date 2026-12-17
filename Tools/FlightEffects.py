@@ -277,39 +277,58 @@ def warnings():
         x += later(pip,.076*i)
     save("LockOn",tail(x,987,.094,.16),.67,1.29)
 
-    # Incoming is a repeating high/low pair with a fast leading edge.
+    # Rear threat: a clamped radio burst that tightens into a fast flutter.
+    # Short packets stay distinct from the ascending lock-on confirmation.
     t = clock(.432)
-    def chirp(start, end, length):
-        p = bend(t,start,end,.027)
-        z = np.sin(p)+.27*np.sin(p*2.04)+.19*np.sin(3*p)
-        return z*(1-np.exp(-t/.0013))*np.exp(-(t/length)**5)
-    desc = .61*chirp(1890,1867,.045)+.30*chirp(954,942,.047)
-    desc += .17*click(t,715,.008)
-    desc += later(.54*chirp(1800,1795,.069)+.18*chirp(915,910,.069),.065)
-    save("RearAlert",tail(desc+later(desc,.193),481,.138,.21),.54,1.4)
+    x = np.zeros_like(t)
+    for i,(at,length) in enumerate(((0,.058),(.092,.042),(.169,.035),(.234,.031),(.29,.029))):
+        p = TAU*2070*t+.095*band(t,730+i,66,318)
+        signal = np.sin(p)+.51*np.sin(p*.503)+.19*np.sin(p*1.99)
+        rotor = sample(t,"engineCircular_002",2.80,.6*i)
+        pulse = (1-np.exp(-t/.0016))*np.exp(-(t/length)**5)
+        air = band(t,741+i,1080,6200)
+        burst = (.47*signal+.61*rotor+.11*air)*pulse
+        burst += .31*air*env(t,.0007,.007)+.35*click(t,746+i,.004)
+        x += later(burst,at)
+    save("RearAlert",tail(x,481,.132,.21),.61,1.88)
 
-    # A low, uneven double heartbeat with a clear midrange even on small speakers.
+    # Critical hull: two pressure impacts under the same stressed, resonant drone.
+    # The upper layer keeps the pulse audible over a small speaker.
     t = clock(.815)
-    thump = body(t,128,79,.099)+.27*band(t,881,106,445)*env(t,.004,.049)
-    beat = 1.52*thump+.39*chirp(763,764,.102)+.18*chirp(1140,1135,.103)
-    second = 1.23*thump+.38*chirp(749,741,.143)+.17*chirp(1128,1112,.121)
-    x = beat+later(second,.176)+.21*later(second,.292)
-    save("HullLow",tail(x,889,.565,.39),.79,1.53)
+    shell = sample(t,"impactMetal_003",.87)
+    rumble = sample(t,"spaceEngineLow_001",1.97)
+    thump = .84*shell+.24*band(t,881,100,572)*env(t,.006,.052)
+    x = .59*thump+.61*later(thump,.193)
+    x += 1.35*rumble*(env(t,.016,.120)+1.14*later(env(t,.012,.204),.196))
+    p = TAU*690*t+.24*np.sin(TAU*39*t)
+    whine = np.sin(p)+.38*np.sin(2.017*p)+.21*np.sin(3*p)
+    x += .115*band(t,882,270,1360)*env(t,.048,.17)
+    x += .27*whine*(env(t,.005,.067)+1.08*later(env(t,.008,.10),.187))
+    save("HullLow",tail(x,889,.352,.22),.73,1.80)
 
+    # Heat cutoff: mechanical double lock with an electrical arc between latches.
     t = clock(.415)
-    # Hot weapon: latch, two digital cut-outs, then the cooling rail.
-    x = sample(t,"mechanical1",2.15)*np.exp(-t/.15)
-    x += .42*chirp(2057,2019,.038)+.4*later(chirp(1550,1510,.058),.079)
-    x += .33*later(band(t,992,3380,9460)*env(t,.007,.064),.083)
-    save("GunHot",tail(x,996,.215,.17),.72,1.62)
+    x = sample(t,"mechanical1",1.80)*np.exp(-t/.15)
+    p = TAU*2310*t+.60*band(t,982,340,910)
+    arc = (.28*np.sin(p)+.27*band(t,983,1902,8653))*env(t,.005,.057)
+    x += arc+.41*later(arc,.044)
+    latch = sample(t,"clank1",1.52)*np.exp(-t/.116)
+    x += later(1.53*latch+.36*sample(t,"impactPlate_medium_001",1.26),.084)
+    x += .24*later(band(t,992,2160,8300)*env(t,.007,.042),.145)
+    save("GunHot",tail(x,996,.155,.16),.73,1.94)
+
+    # Empty energy: a double cutoff followed by one long valve release.
     t = clock(.664)
-    # Shared energy: a descending turbine and sustained valve release.
-    hiss = band(t,813,2000,9400)*env(t,.009,.125)
-    valve = sample(t,"clank1",1.51)*np.exp(-t/.066)
-    coil = np.sin(bend(t,685,269,.115)+.22*band(t,814,34,590))
-    x = .85*valve+.49*later(hiss,.032)+.29*coil*env(t,.012,.132)
-    x += .28*band(t,815,370,1370)*env(t,.033,.117)
-    save("Vent",tail(x,817,.25),.8,2.23)
+    valve = sample(t,"mechanical1",1.67)*np.exp(-t/.075)
+    vent = .30*band(t,813,1130,2350)+.23*band(t,814,4120,9000)
+    vent *= env(t,.010,.214)*(.91+.09*band(t,815,9,46))
+    exhaust = sample(t,"spaceEngineLarge_003",1.32)*env(t,.015,.131)
+    stall = .34*band(t,819,552,792)*env(t,.013,.147)
+    p = TAU*928*t+.19*band(t,821,95,427)
+    trip = (np.sin(p)+.29*np.sin(1.989*p))*env(t,.003,.037)
+    x = .76*valve+.27*exhaust+.41*stall+.47*trip+.44*later(trip,.071)
+    x += later(vent,.149)
+    save("Vent",tail(x,818,.19,.11),.76,1.79)
 
 
 def interface():

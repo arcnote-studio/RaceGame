@@ -4,12 +4,10 @@ using static AeroMesh;
 public partial class Track
 {
     public const float BoostRadius = 22f;
-    // 機体中心で判定するため、翼が縁にかかる分だけ通過判定を広げる。描画は従来の半径のまま。
-    const float BoostPassRadius = BoostRadius + 1.5f;
     public Gate[] BoostGates { get; private set; }
 
     public int CrossedBoostIndex(float from,float to,Vector2 previous,Vector2 current)
-        => Crossed(BoostGates, BoostPassRadius, from, to, previous, current);
+        => Crossed(BoostGates, BoostRadius, from, to, previous, current);
 
     // 先頭は各磁気チューブの内壁。その後に、自由飛行のリングを進行順で格納する。
     void BuildBoostGates()

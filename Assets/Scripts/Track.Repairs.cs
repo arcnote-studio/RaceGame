@@ -84,9 +84,13 @@ public partial class Track
     public bool CrossedRepair(float from,float to,Vector2 previous,Vector2 current)
         => Crossed(Repairs, RepairRadius, from, to, previous, current)>=0;
 
-    int Crossed(Gate[] gates,float radius,float from,float to,Vector2 previous,Vector2 current)
+    // 加速・回復とも機体中心で判定するので、翼が縁にかかる分だけ描画半径に余裕を足す。
+    const float GatePassMargin = 1.5f;
+
+    int Crossed(Gate[] gates,float openingRadius,float from,float to,Vector2 previous,Vector2 current)
     {
         if (to<=from || gates==null || from<0) return -1;
+        float radius = openingRadius + GatePassMargin;
         float lapStart = Mathf.Floor(from/Length)*Length;
         for(int i=0;i<gates.Length;i++)
         {
