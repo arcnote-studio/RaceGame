@@ -1,3 +1,4 @@
+#include "FlightVista.hlsl"
 // 空と塔の根元を同じ色調で描く。元の雲海は全ルートで共用。
 half3 Horizon(float route)
 {
@@ -9,7 +10,7 @@ half3 Horizon(float route)
     if(route>21.5) return half3(.53,.079,.039);
     if(route>20.5) return half3(.009,.014,.048);
     if(route>19.5) return half3(.97,.43,.24);
-    if(route>18.5) return half3(.192,.024,.143);
+    if(route>18.5) return half3(.158,.043,.154);
     if(route>17.5) return half3(.72,.91,1);
     if(route>16.5) return half3(.34,.61,.72);
     if(route>15.5) return half3(.61,.85,.96);
@@ -23,7 +24,7 @@ half3 Horizon(float route)
     if(route>6.5) return half3(.043,.065,.149);
     if(route>5.5) return half3(.57,.904,.98);
     if(route>4.5) return half3(.285,.148,.37);
-    return route<3.5 ? half3(.68,.27,.32) : half3(.62,.84,.95);
+    return route<3.5 ? half3(.34,.117,.225) : half3(.62,.84,.95);
 }
 
 // HELIX では天球上の球と薄い環を視線で交差判定。環の手前の部分だけを球の上に描く。
@@ -41,6 +42,7 @@ half3 OrbitalSky(half3 source, float3 ray)
     sky=lerp(sky,half3(.084,.065,.23)+source*half3(.43,.32,.61),1-smoothstep(-.34,-.02,ray.y));
     sky+=half3(.53,.122,.091)*(.42+cloud)*exp2(-19*abs(ray.y-.015));
 
+    sky+=StarMist(ray,Longitude(ray)+.42)*smoothstep(.01,.32,ray.y)*.85;
     float3 center=normalize(float3(-.34,.345,1));
     float cosine=dot(ray,center);
     if(cosine<.76) return sky;
@@ -95,7 +97,7 @@ half3 RouteSky(half3 source, float3 ray, float route)
             float veil=smoothstep(.035,.29,horizon);
             dusk=lerp(dusk,ash,veil*.73);
             dusk+=half3(.77,.168,.056)*(.32*pow(sun,12)+.88*pow(sun,112));
-            dusk+=half3(1,.602,.22)*smoothstep(.9976,.9982,sun)*(.96-.57*veil*light);
+            dusk+=half3(1,.602,.22)*(.39*pow(sun,321)+smoothstep(.9991,.99944,sun))*(.96-.57*veil*light);
             return dusk;
         }
         if(abs(route-15)<.5 || abs(route-20)<.5) high=half3(.132,.091,.46);
@@ -109,8 +111,8 @@ half3 RouteSky(half3 source, float3 ray, float route)
         if(storm) return lerp(sky,cloud,mist)+Horizon(route)*(.47*light);
         float sun=saturate(dot(ray,normalize(float3(-.39,harbour?.293:.17,.86))));
         half3 glow=harbour?half3(.99,.21,.081):half3(.98,.59,.23);
-        sky+=glow*(.29*pow(sun,34)+.75*pow(sun,241));
-        sky+=half3(1,.812,.571)*(1.6*smoothstep(.9957,.9966,sun));
+        sky+=glow*(.19*pow(sun,34)+.56*pow(sun,241));
+        sky+=half3(1,.82,.583)*(.57*pow(sun,570)+smoothstep(.99938,.99961,sun));
         return lerp(sky,cloud,mist*.73);
     }
     if(route>9.5) return lerp(Horizon(route),half3(.066,.088,.147)+.23*source,smoothstep(.01,.7,ray.y));
@@ -167,7 +169,7 @@ half3 RouteSky(half3 source, float3 ray, float route)
         half3 glow = lerp(half3(.14,.065,.22),half3(1.0,.36,.145),light);
         glow += light * light * half3(.35,.42,.28);
         float sun = saturate(dot(ray,normalize(float3(-.44,.115,.89))));
-        glow += half3(1.0,.61,.21)*(pow(sun,24)*.5+smoothstep(.997,.9978,sun)*2);
+        glow += half3(1.0,.61,.21)*(pow(sun,24)*.5+smoothstep(.99932,.99964,sun)*1.75);
         return lerp(glow*.55,glow,horizon);
     }
     half3 night = lerp(half3(.02,.012,.112),half3(.35,.26,.63),light * light);

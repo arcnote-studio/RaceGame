@@ -11,15 +11,21 @@ static partial class WorksScenery
 
     public static void Build(Track t,Transform parent)
     {
-        var material=RaceArt.Own(new Material(Resources.Load<Shader>("Works")));
+        var material=RaceArt.CourseMaterial("Works");
         material.SetFloat("_Route",t.CourseId);
         var batch=new LandscapeBatch(material,parent);
         if(t.CourseId==Track.HighriseId)
         {
             t.BindStreet(material);
-            City(t,batch);
+            var trees=new Grove(parent,t.CourseId);
+            City(t,batch,trees);
+            trees.Flush();
         }
-        else Mill(t,batch,parent);
+        else
+        {
+            material.SetTexture("_Slag",Resources.Load<Texture2D>("CalderaLava"));
+            Mill(t,batch,parent);
+        }
     }
 
     static void Mill(Track t,LandscapeBatch b,Transform parent)

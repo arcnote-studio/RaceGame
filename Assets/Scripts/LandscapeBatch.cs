@@ -19,11 +19,13 @@ sealed class LandscapeBatch : MeshBuilder
     public LandscapeBatch(Track track,Transform parent)
     {
         this.parent=parent;
-        material=RaceArt.Own(new Material(Resources.Load<Shader>("Landscape")));
+        material=RaceArt.CourseMaterial("Landscape");
         material.SetFloat("_Route",track.CourseId);
         if(track.CourseId==Track.JadeRiftId || track.CourseId==Track.TidalId ||
            track.CourseId==Track.Split || track.CourseId==Track.Driver)
             material.SetTexture("_Gneiss",Resources.Load<Texture2D>("JadeGneiss"));
+        // ほぼ全周が宇宙空間の筒。開口部から海面は見せない。
+        if(track.CourseId==Track.Infinity) return;
         Bounds bounds=track.GetBounds();
         Vector3 c=bounds.center;
         float w=bounds.extents.x+2400, d=bounds.extents.z+2400;

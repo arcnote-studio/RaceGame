@@ -137,6 +137,16 @@ Shader "RaceGame/Caldera"
                 else c=ejecta(i.pos,i.axis,n,v,t);
                 float fog=smoothstep(230,2140,d);
                 half3 haze=lerp(half3(.16,.039,.058),Horizon(22),.11+.89*fog*fog);
+                // 亀裂の周囲を照らす熱と、地表近くで光を拾う火山灰の層。
+                float low=exp2(-.006*abs(i.world.y+37));
+                if(i.info.a<.8)
+                {
+                    half ash=SAMPLE_TEXTURE2D(_Rock,sampler_Rock,i.world.xz*.0016+t*float2(.008,.003)).g;
+                    half glow=saturate(c.r-c.b-.08);
+                    c+=half3(.46,.103,.016)*glow*glow;
+                    c+=half3(.34,.053,.012)*(.28+ash)*low*smoothstep(62,465,d);
+                    haze+=half3(.13,.078,.084)*saturate(-v.y*2);
+                }
                 return half4(lerp(c,haze,fog),1);
             }
             ENDHLSL

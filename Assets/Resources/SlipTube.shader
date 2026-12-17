@@ -1,7 +1,9 @@
 Shader "RaceGame/SlipTube"
 {
     Properties { _Flux ("Spiral", Float) = 0
-        _Rail ("Rail",Vector) = (.055,.85,1.25,1) }
+        _Rail ("Rail",Vector) = (.055,.85,1.25,1)
+        _HullPanels ("Cladding", 2D)="gray" {}
+    }
     SubShader
     {
         Tags { "RenderType"="Opaque" "RenderPipeline"="UniversalPipeline" }
@@ -12,15 +14,18 @@ Shader "RaceGame/SlipTube"
             #pragma vertex vert
             #pragma fragment frag
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+            #include "RouteLight.hlsl"
             half4 _Rail;
+            float _Route;
             float _Flux;
-            struct Input { float4 p:POSITION; float2 uv:TEXCOORD0; };
-            struct Varyings { float4 p:SV_POSITION; float2 uv:TEXCOORD0; float3 world:TEXCOORD1; };
+            struct Input { float4 p:POSITION; float3 n:NORMAL; float2 uv:TEXCOORD0; };
+            struct Varyings { float4 p:SV_POSITION; float2 uv:TEXCOORD0; float3 world:TEXCOORD1; half3 n:TEXCOORD2; };
             Varyings vert(Input i)
             {
                 Varyings o;
                 o.world=TransformObjectToWorld(i.p.xyz);
                 o.p=TransformWorldToHClip(o.world);
+                o.n=TransformObjectToWorldNormal(i.n);
                 o.uv=i.uv;
                 return o;
             }
@@ -40,6 +45,26 @@ Shader "RaceGame/SlipTube"
                 alloy *= .83+.28*frac(tile.x*.726+tile.y*.317);
                 alloy *= 1-.64*max(seam(az,.012),seam(s/9,.012));
                 alloy += .028*max(seam(az-.02,.006),seam(s/9-.023,.005));
+                float3 toEye=_WorldSpaceCameraPos.xyz-i.world;
+                float dist=length(toEye);
+                half facing=dot(i.n,toEye/max(.01,dist));
+                half grazing=1-abs(facing);
+                float2 plate=float2(u*12,s/26);
+                half3 panels=SAMPLE_TEXTURE2D(_HullPanels,sampler_HullPanels,plate).rgb;
+                if(facing<0)
+                {
+                    // 遠くから見える外側。進入方向を示す内側のレールとは明るさを変える。
+                    half3 mist=_Route<.5?half3(.56,.81,.98):(_Route<1.5?half3(.91,.46,.32):
+                        (_Route<2.5?half3(.18,.17,.36):Horizon(_Route)));
+                    half rim=saturate(.48-.52*i.n.y);
+                    half3 skin=(panels+.045)*lerp(half3(.18,.25,.37),mist+.28,rim);
+                    half band=seam(z*.25,.041);
+                    skin*=1-.67*band;
+                    skin+=_Rail.rgb*(.42*seam(z*.25,.006)+.13*seam(az*.25,.008));
+                    return half4(lerp(skin,mist,smoothstep(370,2200,dist)),1);
+                }
+                alloy*=.42+panels*2.68;
+                alloy+=max(0,panels-.46)*(.18+.37*grazing);
                 half strip = seam(u*8,.013);
                 half ribs = seam(z,.028);
                 half3 col=alloy*(1-.73*max(ribs,strip));
@@ -58,7 +83,16 @@ Shader "RaceGame/SlipTube"
                     col+=spectrum*.12*exp2(-15*abs(frac(twist+.5)-.5));
                     col+=spectrum*seam(z/6,.007)*(.18+.41*seam(u*16,.42));
                 }
-                float dist = distance(i.world,_WorldSpaceCameraPos.xyz);
+                // 継ぎ目の両側に間接光。長い区間では頭上の照明がまとまって流れる。
+                half band=seam(z*.125,.038);
+                half flank=seam(u*16-.5,.336);
+                half pool=exp2(-26*abs(frac(z*.125+.5)-.5));
+                half groove=seam(z*.125,.055);
+                col*=1-.51*groove;
+                col+=_Rail.rgb*(.135*exp2(-13*r)+.19*exp2(-18*t))*(.52+1.8*panels);
+                col+=half3(.61,.845,1)*flank*(band*.7+.16*pool);
+                col+=half3(.27,.47,.71)*pool*panels*grazing;
+                col+=half3(.98,.48,.09)*seam(z*.125-.045,.004)*seam(u*16,.316);
                 col=lerp(col,half3(.072,.215,.39),smoothstep(330,1340,dist));
                 return half4(col,1);
             }

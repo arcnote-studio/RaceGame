@@ -1,6 +1,10 @@
 Shader "RaceGame/Works"
 {
-    Properties { _Route ("Route",Float) = 9 }
+    Properties { _Route ("Route",Float) = 9
+        _FlightVista ("Horizon", 2D)="black" {}
+        _HullPanels ("Cladding", 2D)="gray" {}
+        _CurtainWall ("Glass", 2D)="black" {}
+    }
     SubShader
     {
         Tags {"RenderPipeline"="UniversalPipeline" "RenderType"="Opaque"}
@@ -12,6 +16,7 @@ Shader "RaceGame/Works"
             #pragma fragment frag
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             #include "RouteLight.hlsl"
+            TEXTURE2D(_Slag); SAMPLER(sampler_Slag);
             CBUFFER_START(UnityPerMaterial)
                 float _Route;
                 float4 _CityShadows[8];
@@ -42,7 +47,7 @@ Shader "RaceGame/Works"
                 return frac((a.x+a.y)*a.z);
             }
             // 通りに沿った座標を使う。遠くの短い白線や横断帯は画素幅に合わせて消す。
-            half3 boulevard(float2 p, half shade, float d)
+            half3 boulevard(float2 p, half shade, float d, float3 v, float2 right)
             {
                 float x=abs(p.x), s=p.y;
                 float2 aa=min(fwidth(p)*.6,3)+.035;
@@ -65,7 +70,25 @@ Shader "RaceGame/Works"
                 asphalt*=1-.22*smoothstep(61,72,x);
                 asphalt+=detail*half3(.87,.94,1)*(junction*(paint*.32+shoulder*.48)+zebra*.523);
                 asphalt+=detail*half3(.86,.42,.033)*curb*junction;
-                return asphalt*tint*shade+half3(.013,.025,.042);
+                // 薄く濡れた舗装。反射方向を道幅に沿った仮の壁に当て、頭上は日空、
+                // 端は側道の灯りと対岸の窓へつなぐ。機体と高架の影は残す。
+                float3 r=reflect(-v,float3(0,1,0));
+                float along=dot(r.xz,float2(-right.y,right.x));
+                float outward=dot(r.xz,right);
+                float2 wet=SAMPLE_TEXTURE2D(_HullPanels,sampler_HullPanels,p*float2(.067,.016)).rg;
+                half grit=hash(floor(p*4));
+                float walk=(93-sign(outward)*p.x)/max(.08,abs(outward));
+                float2 wall=float2(p.y+walk*along,walk*r.y);
+                wall+=(wet.x-.25)*float2(4.3,23)+(grit-.5)*detail*float2(.86,2.8);
+                half3 across=SAMPLE_TEXTURE2D_LOD(_CurtainWall,sampler_CurtainWall,wall/float2(68,52),3.1+3*saturate(d*.007)).rgb;
+                half3 sky=VistaStrip(Longitude(r)*2+.177*9,.413+.86*r.y,3.7);
+                half3 bounce=lerp(across*1.67+half3(.019,.037,.067),sky,.58*smoothstep(160,420,walk));
+                half strip=exp2(-.19*abs(wall.y-18.0));
+                bounce+=half3(.08,.49,.74)*strip+half3(.91,.45,.13)*strip*max(0,cos(wall.x*.083));
+                half gloss=saturate(.48+.71*wet.y+.23*(grit-.5)*detail);
+                half fresnel=pow(1-saturate(v.y),3);
+                return asphalt*tint*(.54+.57*wet.x)*shade+half3(.004,.011,.022)+
+                    bounce*gloss*(.14+.75*fresnel)*(.23+.77*shade);
             }
             half4 frag(Varyings i):SV_Target
             {
@@ -98,7 +121,7 @@ Shader "RaceGame/Works"
                 }
                 else if(city && tag>.69)
                 {
-                    rgb=boulevard(i.uv,i.c.r,d);
+                    rgb=boulevard(i.uv,i.c.r,d,v,normalize(i.n.xz));
                     if(d<165)
                     {
                         half shade=0;
@@ -120,36 +143,27 @@ Shader "RaceGame/Works"
                 }
                 else if(tag>.09 && tag<.3)
                 {
-                    // 反射する窓の列。遠方で窓枠の密度を落とし、走行時のちらつきを抑える。
                     float3 ray=reflect(-v,n);
-                    float2 pane=q/float2(5.3,6.1);
-                    float tint=hash(floor(pane));
-                    float2 edge=abs(frac(pane)-.5)*2;
-                    float2 aa=min(.6,fwidth(pane));
-                    float2 seam=smoothstep(float2(.91,.82)-aa,1+aa,edge);
-                    float visible=1-smoothstep(.19,.83,max(aa.x,aa.y));
-                    half sky=saturate(.43+1.1*ray.y+.25*ray.x);
-                    half glint=pow(saturate(dot(ray,float3(-.41,.43,.804))),93);
-                    // 反対側のスカイラインと、各階でわずかに角度が違うガラスの反射。
-                    float azimuth=(ray.x+ray.z*.61)*6+q.x*.013;
-                    float skyline=.03+.39*hash(float2(floor(azimuth),7.0));
-                    float reflection=smoothstep(skyline-.04,skyline+.012,ray.y);
-                    float band=hash(float2(15.0,floor(pane.y)));
-                    rgb=i.c.rgb*i.c.rgb*(.29+.49*sky+.12*tint*visible+.17*band);
-                    rgb+=half3(.075,.176,.29)*rim*rim;
-                    rgb+=half3(.28,.37,.424)*reflection*(.42+.58*sky)+half3(1,.87,.58)*glint;
-                    rgb=lerp(rgb,half3(.015,.047,.085),visible*max(seam.x,seam.y)*.85);
-                    rgb+=half3(.65,.41,.16)*step(.98,tint)*visible;
+                    float2 uv=q/float2(73,61)+i.c.rg;
+                    half3 wall=SAMPLE_TEXTURE2D(_CurtainWall,sampler_CurtainWall,uv).rgb;
+                    half3 trim=i.c.rgb*i.c.rgb;
                     if(city)
                     {
-                        half low=1-smoothstep(17,38,i.w.y);
-                        half shop=step(.74,tint)*low*visible;
-                        rgb*=.64+.36*smoothstep(12,165,i.w.y);
-                        half trim=1-smoothstep(.32,.47,abs(frac(pane.x*3)-.5));
-                        half lighting=.24+.66*smoothstep(.05,.72,frac(pane.y))+.10*trim;
-                        rgb+=half3(.87,.41,.104)*shop*lighting*(1-max(seam.x,seam.y));
+                        float2 pane=floor(uv*float2(24,14));
+                        half offset=hash(pane);
+                        float az=Longitude(ray)*2+9*.177+offset*.002;
+                        half3 sky=VistaStrip(az,max(.408,.413+ray.y*.86),1.6);
+                        float2 facing=float2(q.x+ray.x*61+ray.z*27,i.w.y+ray.y*103);
+                        half3 opposite=SAMPLE_TEXTURE2D_LOD(_CurtainWall,sampler_CurtainWall,facing*.017,2.2+min(2,d*.003)).rgb;
+                        half skyline=smoothstep(.21,.47,ray.y+.0016*i.w.y+.14*ray.x);
+                        half3 bounce=lerp(opposite*.76+half3(.036,.072,.105),sky,skyline);
+                        half glint=pow(saturate(dot(ray,float3(-.41,.43,.804))),86);
+                        half low=1-smoothstep(18,35,i.w.y);
+                        rgb=wall*(.63+low*.75)+trim*(.48+.25*ray.y)+bounce*(.17+.47*rim*rim+.059*offset);
+                        rgb+=half3(.97,.77,.48)*glint;
+                        rgb*=.65+.35*smoothstep(7,126,i.w.y);
                     }
-                    else rgb*=.45+.55*smoothstep(65,255,i.w.y);
+                    else rgb=(wall*half3(1.42,.84,.62)+trim*.27)*(.46+.54*smoothstep(40,247,i.w.y));
                 }
                 else if(tag>.3 && tag<.5) rgb=i.c.rgb*1.52;
                 else if(tag>.5 && tag<.69)
@@ -167,17 +181,23 @@ Shader "RaceGame/Works"
                     float fire=.45+.22*sin(l.x*1.7+sin(l.y*2.2+t)+t)+.24*sin(l.y+.8*sin(l.x*4+t)+l.x-t);
                     fire+=.084*sin(4.5*l.y-2.7*t+2*sin(7*l.x+t));
                     rgb=lerp(half3(.36,.016,.004),half3(1.65,.59,.047),smoothstep(.21,.78,fire));
-                    rgb+=half3(.6,.64,.36)*smoothstep(.77,.96,fire);
+                    half3 crust=SAMPLE_TEXTURE2D(_Slag,sampler_Slag,l*.11+float2(.014*t,.017*t)).rgb;
+                    half molten=saturate((crust.r-crust.b)*1.31);
+                    rgb=crust*half3(.84,.97,.62)+rgb*(.12+.71*molten);
+                    rgb+=half3(.59,.45,.134)*smoothstep(.6,.96,fire)*molten;
                 }
                 else if(tag>.9)
                 {
                     float stripe=frac((q.x+q.y)*.077);
                     rgb=lerp(half3(.016,.022,.035),i.c.rgb*i.c.rgb,smoothstep(.44,.5,stripe));
                 }
+                if(tag<.09 || (!city && tag>.5 && tag<.69))
+                    rgb=Cladding(rgb,PanelUV(i.w,n)/(city?25:16),rim);
                 if(!city && (tag<.3 || tag>.5))
                 {
                     half heat=pow(saturate(1-i.uv.y),4);
-                    rgb+=half3(.097,.016,.002)*(.10+heat+.5*max(-n.y,0));
+                    half flicker=.8+.2*sin(i.w.z*.12+_Time.y*1.7);
+                    rgb+=half3(.26,.044,.004)*flicker*(.18+heat+.54*max(-n.y,0));
                 }
                 float haze=city ? smoothstep(108,1090,d)*.95:smoothstep(79,870,d)*.94;
                 half3 fog=Horizon(_Route);

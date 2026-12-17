@@ -5,6 +5,7 @@ Shader "RaceGame/Harbour"
         _Walls ("Facade strips", 2D) = "white" {}
         _Signs ("Neon glass", 2D) = "black" {}
         _Type ("Sign lettering", 2D) = "black" {}
+        _FlightVista ("Horizon", 2D)="black" {}
     }
     SubShader
     {
@@ -50,10 +51,12 @@ Shader "RaceGame/Harbour"
                     // 近くの窓は室内の明かりを残す。浅い角度では看板の色をガラスに反射させる。
                     half3 wall=SAMPLE_TEXTURE2D(_Walls,sampler_Walls,uv).rgb;
                     float facing=abs(dot(eye/max(d,.001),i.n));
+                    float3 other=reflect(-eye/max(.01,d),i.n);
+                    half3 city=VistaStrip(Longitude(other)*2+.29,.39+.62*other.y,1.4);
                     float az=i.world.x*.0075+i.world.z*.013;
                     float band=.5+.5*sin(az+3.8*sin(i.world.y*.008+az));
                     half3 light=lerp(half3(.017,.314,.46),half3(.87,.015,.092),band);
-                    c=wall*(.94+tint*.38)+half3(.003,.007,.023);
+                    c=wall*(.82+tint*.38)+city*(.16+.37*(1-facing))+half3(.003,.007,.023);
                     c+=light*(.016+.095*pow(1-saturate(facing),2))*(.55+wall.g);
                     c+=tint*(.009+.065*exp2(-abs(i.world.y-116)*.017));
                 }

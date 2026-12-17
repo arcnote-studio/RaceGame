@@ -3,8 +3,11 @@ Shader "RaceGame/AeroSurface"
     Properties
     {
         _Route ("Route",Float) = 0
+        _Facility ("Course structure",Float) = 0
         _Tint ("Livery",Color) = (1,0.04,0.01,1)
         _Clouds ("Reflections",2D) = "white" {}
+        _FlightVista ("Horizon", 2D)="black" {}
+        _HullPanels ("Cladding", 2D)="gray" {}
     }
     SubShader
     {
@@ -20,13 +23,14 @@ Shader "RaceGame/AeroSurface"
             TEXTURE2D(_Clouds); SAMPLER(sampler_Clouds);
             CBUFFER_START(UnityPerMaterial)
                 half4 _Tint;
-                float _Route;
+                float _Route, _Facility;
             CBUFFER_END
             struct Input { float4 p:POSITION; float3 n:NORMAL; half4 col:COLOR; };
-            struct Varyings { float4 p:SV_POSITION; float3 pos:TEXCOORD0; half3 n:TEXCOORD1; half4 col:COLOR; };
+            struct Varyings { float4 p:SV_POSITION; float3 local:TEXCOORD2; float3 pos:TEXCOORD0; half3 n:TEXCOORD1; half4 col:COLOR; };
             Varyings vert(Input v)
             {
                 Varyings o;
+                o.local = v.p.xyz;
                 o.pos = TransformObjectToWorld(v.p.xyz);
                 o.p = TransformWorldToHClip(o.pos);
                 o.n = TransformObjectToWorldNormal(v.n);
@@ -59,6 +63,19 @@ Shader "RaceGame/AeroSurface"
                     rgb = lerp(rgb,env*half3(.30,.42,.69),glass*.21+rim*.43);
                     rgb += half3(1,.95,.84)*pow(nh,100)*1.5 + pow(nh,13)*.085;
                     rgb += rim*half3(.27,.47,.76)+smoothstep(.76,.82,reflection.y)*.09;
+                }
+                if (_Facility>.5 && mode<.85)
+                {
+                    // 競技施設だけに塗装の継ぎ目を加える。回転する風車の羽根にも追従。
+                    float3 normalOS=TransformWorldToObjectDir(n);
+                    float2 coord=PanelUV(i.local,normalOS);
+                    half3 clad=Cladding(rgb,coord/24,rim);
+                    half shine=pow(saturate(dot(reflection,normalize(float3(-.48,.46,.81)))),28);
+                    rgb=lerp(rgb,clad,.81)+half3(.63,.48,.29)*shine+.043*rim;
+                    if(abs(_Route-3)<.5 || abs(_Route-19)<.5)
+                        rgb=rgb*half3(.54,.53,.78)+half3(.044,.09,.19)*rim;
+                    if(_Route<2.5 && i.pos.y<50)
+                        rgb*=.82+.18*nl;
                 }
                 if (mode>.85) rgb = paint*1.65;
                 half haze = smoothstep(110.0,1560.0,d);

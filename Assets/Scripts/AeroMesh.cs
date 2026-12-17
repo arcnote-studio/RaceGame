@@ -5,7 +5,7 @@ using UnityEngine.Rendering;
 // 空・機体・競技施設で共用する材質。シーンを開き直すときに解放する。
 public static class RaceArt
 {
-    public static Material Shell, Tube, Plume;
+    public static Material Shell, Fixtures, Tube, Plume;
     public static Mesh Shield;
     public static Texture2D Icons, Signals, ReverseThrust;
     public static readonly Dictionary<HullType, Airframe.Design> Fleet = new Dictionary<HullType, Airframe.Design>();
@@ -17,20 +17,46 @@ public static class RaceArt
         return resource;
     }
 
+    // シーン遷移をまたいでグローバルなテクスチャに依存せず、使う材質が直接参照を保持する。
+    static Texture2D vistaMap, panelMap, windowMap;
+    public static Material CourseMaterial(string shader)
+    {
+        var mat=Own(new Material(Resources.Load<Shader>(shader)));
+        if(vistaMap && mat.HasProperty("_FlightVista")) mat.SetTexture("_FlightVista",vistaMap);
+        if(panelMap && mat.HasProperty("_HullPanels")) mat.SetTexture("_HullPanels",panelMap);
+        if(windowMap && mat.HasProperty("_CurtainWall")) mat.SetTexture("_CurtainWall",windowMap);
+        return mat;
+    }
+
     public static void Init(int course = 0)
     {
+        // 空、ガラス、水面はコースに対応する同じ遠景を参照する。反射用カメラは作らない。
+        string vista = course switch {
+            Track.NeonBayId or Track.Dragon => "BayAfterglow",
+            Track.AbyssId => "BlueReef",
+            Track.JadeRiftId or Track.Glacier or Track.Dam or Track.Split => "IceRange",
+            2 or Track.HelixId or Track.StardockId or Track.MeteorId or Track.Core or Track.Infinity => "StellarDust",
+            Track.CaveId or Track.Caldera => null,
+            _ => "TradeWinds"
+        };
+        vistaMap=vista!=null ? Resources.Load<Texture2D>(vista) : null;
+        panelMap=Resources.Load<Texture2D>("HullPanels");
+        bool city = course is Track.NeonBayId or Track.HighriseId or Track.Dragon or Track.Port or Track.FoundryId;
+        windowMap=city ? Resources.Load<Texture2D>("CurtainWall") : null;
         var env = Resources.Load<Texture2D>("CloudSea");
         Icons = Resources.Load<Texture2D>("PilotAtlas");
         Signals = Resources.Load<Texture2D>("FlightSignals");
         ReverseThrust = Resources.Load<Texture2D>("ReverseThrust");
-        var sky = Own(new Material(Resources.Load<Shader>("Stratosphere")));
+        var sky = CourseMaterial("Stratosphere");
         sky.mainTexture = env;
         sky.SetFloat("_Route", course);
         RenderSettings.skybox = sky;
-        Shell = Own(new Material(Resources.Load<Shader>("AeroSurface")));
+        Shell = CourseMaterial("AeroSurface");
         Shell.SetTexture("_Clouds", env);
         Shell.SetFloat("_Route", course);
-        Tube = Own(new Material(Resources.Load<Shader>("SlipTube")));
+        Fixtures = Own(new Material(Shell));
+        Fixtures.SetFloat("_Facility",1);
+        Tube = CourseMaterial("SlipTube");
         if (course != 0) Tube.SetVector("_Rail", course switch {
             1 => new Vector4(1.45f,.52f,.06f,1),
             Track.NeonBayId => new Vector4(1.6f,.11f,.48f,1),
@@ -45,6 +71,7 @@ public static class RaceArt
             Track.StardockId => new Vector4(.66f,.35f,1.85f,1),
             _ => new Vector4(.61f,.36f,1.6f,1)
         });
+        Tube.SetFloat("_Route",course);
         if(course==Track.Infinity) Tube.SetFloat("_Flux",1);
         Plume = Own(new Material(Resources.Load<Shader>("Jet")));
         // Destroy はフレーム末まで遅れる。リトライ時に前のシーンのメッシュを再利用しない。
@@ -55,10 +82,11 @@ public static class RaceArt
     {
         foreach (var item in generated) if (item != null) Object.Destroy(item);
         generated.Clear();
+        vistaMap = panelMap = windowMap = null;
         Icons = Signals = ReverseThrust = null;
         Fleet.Clear();
         Shield = null;
-        Shell = Tube = Plume = null;
+        Shell = Fixtures = Tube = Plume = null;
     }
 }
 
@@ -163,5 +191,5 @@ public class AeroMesh
         mr.receiveShadows=false;
         return mr;
     }
-    public MeshRenderer Attach(string name, Transform parent) => Put(parent,Bake(name),RaceArt.Shell);
+    public MeshRenderer Attach(string name, Transform parent) => Put(parent,Bake(name),RaceArt.Fixtures);
 }

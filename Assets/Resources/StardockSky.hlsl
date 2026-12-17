@@ -24,7 +24,7 @@ half3 StarField(float3 ray,half3 cloud)
     float3 d=frac(bright)-.5;
     sky+=lerp(half3(1,.65,.4),half3(.5,.73,1),frac(seed*33))*step(.93,seed)*
         (.26*exp2(-98*dot(d,d))+1.4*exp2(-670*dot(d,d)));
-    return sky;
+    return sky*.83+StarMist(ray,Longitude(ray)+.116*_Route)*.81;
 }
 
 half3 StardockSky(float3 ray,half3 cloud)
@@ -35,6 +35,7 @@ half3 StardockSky(float3 ray,half3 cloud)
     float v=dot(ray,axis);
     float rim=v-.307;
     float sun=saturate(dot(ray,light));
+    half3 sky=0;
     if(rim>0)
     {
         float t=v-sqrt(max(0,v*v-.307*.307));
@@ -51,39 +52,42 @@ half3 StardockSky(float3 ray,half3 cloud)
         float lights=OrbitHash(floor(n*940));
         earth+=half3(1,.47,.078)*(1-day)*step(.94,lights)*smoothstep(.45,.71,fine.r);
         earth+=half3(.028,.31,.66)*exp2(-12*rim)*(.68+.55*day);
-        return earth+half3(.52,.86,1.1)*exp2(-109*rim);
+        sky=earth+half3(.52,.86,1.1)*exp2(-109*rim);
     }
-    half3 sky=StarField(ray,cloud);
-    sky+=half3(.037,.34,.91)*exp2(48*rim)+half3(.28,.69,.94)*exp2(215*rim);
-    sky+=half3(1,.65,.31)*(.31*pow(sun,43)+1.05*pow(sun,490)+3*smoothstep(.9989,.99935,sun));
-
-    // 暖色の衛星と、衛星本体の前後にまたがる細い環。
-    float3 center=normalize(float3(-.57,.198,1));
-    float facing=dot(ray,center);
-    if(facing>.83)
+    else
     {
-        const float radius=.159;
-        float disc=facing*facing+radius*radius-1;
-        float depth=facing-sqrt(max(0,disc));
-        float3 plane=normalize(float3(-.29,1,.04));
-        sky+=half3(.4,.077,.08)*exp2(-230*abs(disc));
-        if(disc>0)
+        sky=StarField(ray,cloud);
+        sky+=half3(.037,.34,.91)*exp2(48*rim)+half3(.28,.69,.94)*exp2(215*rim);
+        sky+=half3(1,.65,.31)*(.31*pow(sun,43)+1.05*pow(sun,490)+3*smoothstep(.9989,.99935,sun));
+
+        // 暖色の衛星と、衛星本体の前後にまたがる細い環。
+        float3 center=normalize(float3(-.57,.198,1));
+        float facing=dot(ray,center);
+        if(facing>.83)
         {
-            float3 normal=(ray*depth-center)/radius;
-            float latitude=dot(normal,plane);
-            float stripes=.5+.18*sin(latitude*33+sin(normal.z*6))+.12*sin(latitude*62)+.1*sin(latitude*126);
-            half3 albedo=lerp(half3(.39,.053,.023),half3(1,.79,.52),stripes);
-            half3 moon=albedo*saturate(dot(normal,light)+.19)+half3(.044,.014,.05);
-            moon+=half3(.9,.31,.11)*pow(1-saturate(dot(-ray,normal)),3);
-            sky=lerp(sky,moon,smoothstep(0,.00065,disc));
-        }
-        float b=dot(ray,plane);
-        float ringZ=dot(center,plane)/max(.001,b);
-        float r=length(ray*ringZ-center)/radius;
-        if(r>1.2 && r<2.65 && (disc<0 || ringZ<depth))
-        {
-            float opacity=smoothstep(1.2,1.44,r)*(1-smoothstep(2.35,2.65,r))*smoothstep(.03,.06,abs(r-2.06));
-            sky=lerp(sky,half3(1,.66,.41),opacity*(.58+.22*sin(r*69)+.17*sin(r*14)));
+            const float radius=.159;
+            float disc=facing*facing+radius*radius-1;
+            float depth=facing-sqrt(max(0,disc));
+            float3 plane=normalize(float3(-.29,1,.04));
+            sky+=half3(.4,.077,.08)*exp2(-230*abs(disc));
+            if(disc>0)
+            {
+                float3 normal=(ray*depth-center)/radius;
+                float latitude=dot(normal,plane);
+                float stripes=.5+.18*sin(latitude*33+sin(normal.z*6))+.12*sin(latitude*62)+.1*sin(latitude*126);
+                half3 albedo=lerp(half3(.39,.053,.023),half3(1,.79,.52),stripes);
+                half3 moon=albedo*saturate(dot(normal,light)+.19)+half3(.044,.014,.05);
+                moon+=half3(.9,.31,.11)*pow(1-saturate(dot(-ray,normal)),3);
+                sky=lerp(sky,moon,smoothstep(0,.00065,disc));
+            }
+            float b=dot(ray,plane);
+            float ringZ=dot(center,plane)/max(.001,b);
+            float r=length(ray*ringZ-center)/radius;
+            if(r>1.2 && r<2.65 && (disc<0 || ringZ<depth))
+            {
+                float opacity=smoothstep(1.2,1.44,r)*(1-smoothstep(2.35,2.65,r))*smoothstep(.03,.06,abs(r-2.06));
+                sky=lerp(sky,half3(1,.66,.41),opacity*(.58+.22*sin(r*69)+.17*sin(r*14)));
+            }
         }
     }
     return sky;

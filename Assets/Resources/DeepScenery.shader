@@ -100,6 +100,13 @@ Shader "RaceGame/DeepScenery"
                     else col+=half3(.08,.36,.53)*pow(1-saturate(dot(n,v)),3)*.62;
                     half3 sea=lerp(half3(.003,.065,.17),half3(.014,.42,.51),smoothstep(-.54,.38,-v.y));
                     half fog=smoothstep(115,tag>.7?891:1280,d);
+                    // 斜めに差す日光。水底とサンゴの上で同じ向きの波紋が揺れる。
+                    float2 field=w.xz-w.y*float2(-.46,.98);
+                    half cloud=SAMPLE_TEXTURE2D(_Stone,sampler_Stone,field*.0024+_Time.y*.002).g;
+                    half shaft=smoothstep(.093,.325,cloud);
+                    col*=half3(.54,.69,.79)*(.57+.88*shaft);
+                    col+=half3(.076,.265,.237)*shaft*caustic(field*.097);
+                    sea=sea*half3(.58,.7,.96)+half3(.025,.126,.137)*shaft;
                     return half4(lerp(col,sea,fog),1);
                 }
                 if(tag<.1)
@@ -111,7 +118,10 @@ Shader "RaceGame/DeepScenery"
                     half3 warm=half3(2.19,1.17,.44)*diffuse*(.27+.96*pocket);
                     half3 cold=half3(.14,1.23,1.82)*shade*(1.23-pocket*.92);
                     half3 light=half3(.19,.134,.34)+warm+cold;
-                    col=rock*light;
+                    half shelf=smoothstep(.09,.39,rock.g);
+                    half3 edge=half3(.045,.46,.57)*pow(1-saturate(dot(n,v)),3);
+                    col=rock*light*(.62+.87*shelf)+edge*(.22+.78*shade);
+                    col+=half3(.08,.27,.31)*exp2(-abs(w.y+44)*.019)*(.46+drip)*shade;
                     col+=half3(.065,.39,.46)*drip*(.12+.87*shade)*(1-smoothstep(-15,186,w.y));
                     half wet=pow(saturate(dot(reflect(-v,n),half3(.37,.86,.34))),12);
                     col+=half3(.38,.57,.58)*wet*.56;
@@ -124,7 +134,11 @@ Shader "RaceGame/DeepScenery"
                     col=lerp(half3(.003,.145,.205),half3(.015,.48,.57),edge);
                     col+=half3(.23,.61,.73)*(.5*c+.24*ripple);
                 }
-                else col=paint*(.72+.72*diffuse);
+                else
+                {
+                    half strata=SAMPLE_TEXTURE2D(_Stone,sampler_Stone,w.xz*.052+w.y*.035).r;
+                    col=paint*(.36+diffuse+.91*strata)+half3(.068,.22,.42)*pow(1-dot(n,v),2);
+                }
                 half3 haze=lerp(half3(.046,.051,.134),half3(.031,.176,.247),.5+.5*sin(w.z*.008));
                 return half4(lerp(col,haze,smoothstep(134,885,d)),1);
             }

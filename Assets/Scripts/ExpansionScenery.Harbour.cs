@@ -12,7 +12,7 @@ sealed partial class ExpansionScenery
 
     static LandscapeBatch HarbourMaterial(Transform parent)
     {
-        var m=RaceArt.Own(new Material(Resources.Load<Shader>("Harbour")));
+        var m=RaceArt.CourseMaterial("Harbour");
         m.SetTexture("_Walls",Resources.Load<Texture2D>("HarbourFronts"));
         m.SetTexture("_Signs",Resources.Load<Texture2D>("HarbourSigns"));
         m.SetTexture("_Type",Resources.Load<Texture2D>("HarbourType"));

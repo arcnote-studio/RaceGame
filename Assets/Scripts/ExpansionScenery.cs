@@ -9,6 +9,7 @@ sealed partial class ExpansionScenery
     readonly Track track;
     readonly int id;
     readonly LandscapeBatch mesh;
+    readonly Grove trees;
     readonly System.Random random;
     readonly float ground;
     static readonly Quaternion I=Quaternion.identity;
@@ -26,10 +27,11 @@ sealed partial class ExpansionScenery
         track=t;
         id=t.CourseId;
         random=new System.Random(43029+id);
-        var material=RaceArt.Own(new Material(Resources.Load<Shader>("Landscape")));
+        var material=RaceArt.CourseMaterial("Landscape");
         material.SetFloat("_Route",id);
         material.SetTexture("_Gneiss",Resources.Load<Texture2D>("JadeGneiss"));
         mesh=new LandscapeBatch(material,parent);
+        if(id==Garden || id==Coral) trees=new Grove(parent,id);
         if(id==Dragon) harbour=HarbourMaterial(parent);
         ground=id==Runway?-26:-64;
         var bounds=t.GetBounds();
@@ -110,6 +112,7 @@ sealed partial class ExpansionScenery
                 harbour?.Flush("Shop fronts");
             }
         }
+        trees?.Flush();
         mesh.Flush("Landmarks");
         harbour?.Flush("Harbour");
         t.BuildHazardModels(material);
@@ -293,48 +296,73 @@ sealed partial class ExpansionScenery
             }
         }
     }
+    // 角度ごとの起伏を上下の層で引き継ぎ、岩壁に縦の割れ目と風化した棚を作る。
+    // 既存の外径を越えないようにし、コース配置用の乱数は消費しない。
+    void Shelf(Vector3 v,float w,float height,float[] widths,float[] levels,Color32 surface,Color32 cap)
+    {
+        const int sides=16;
+        float phase=v.x*.36f+v.z*.116f;
+        Vector3 Point(int i,int layer)
+        {
+            float t=i*(Mathf.PI*2/sides);
+            float cut=.889f+.062f*Mathf.Sin(phase+3*t)+.047f*Mathf.Cos(phase+7*t+layer*.38f);
+            float rise=.056f*Mathf.Sin(phase+2*t+layer*.27f);
+            float y=levels[layer];
+            if(layer!=0 && layer!=levels.Length-1) y+=rise*Mathf.Min(1,3*(1-y));
+            return v+Radial(t)*(w*cut*widths[layer])+U*(height*y);
+        }
+        for(int i=0;i<sides;i++)
+        {
+            int next=(i+1)%sides;
+            var a=Point(i,0);
+            var b=Point(next,0);
+            for(int l=1;l<levels.Length;l++)
+            {
+                var c=Point(i,l);
+                var d=Point(next,l);
+                mesh.Face(a,c,d,b,surface);
+                a=c; b=d;
+            }
+            mesh.Triangle(a,v+U*height,b,cap);
+        }
+    }
+    static readonly float[] MesaRadius={1,.77f,.60f,.53f,.54f,.47f,.49f,.405f};
+    static readonly float[] MesaHeight={0,.17f,.29f,.57f,.60f,.9f,.916f,1};
+    static readonly float[] RockRadius={.15f,.31f,.38f,.67f,.93f,.86f};
+    static readonly float[] RockHeight={0,.18f,.35f,.59f,.85f,1};
+    static readonly float[] BeachRadius={1,.97f,.84f,.72f};
+    static readonly float[] BeachHeight={0,.26f,.72f,1};
+
     void Mesa(Vector3 v,float w,float h)
     {
-        Cone(v,w,w*.63f,h*.26f,stone);
-        Cone(v+U*h*.25f,w*.64f,w*.44f,h*.62f,stone);
-        Cone(v+U*h*.87f,w*.48f,w*.46f,h*.10f,stone);
-        Cone(v+U*h*.97f,w*.46f,w*.39f,h*.03f,chalk);
+        Shelf(v,w,h,MesaRadius,MesaHeight,stone,stone);
     }
 
     void Island(Vector3 v,float w,float h)
     {
         bool air=id==Garden;
-        Cone(v,air?w*.21f:w,w*.85f,h,air?stone:new Color32(255,221,146,Foliage),13);
+        if(air) Shelf(v,w,h,RockRadius,RockHeight,stone,leaf);
+        else
+        {
+            var sand=new Color32(255,225,163,Foliage);
+            Shelf(v,w,h,BeachRadius,BeachHeight,sand,sand);
+        }
         v+=U*h;
-        Cone(v,w*.79f,w*.63f,8,leaf);
+        Cone(v,w*.621f,w*.565f,7,leaf,13);
         if(air)
         {
             Cone(v-U*h*.4f,w*.68f,w*.7f,3,gold);
             Cone(v-U*(h+13),w*.12f,w*.22f,13,ice);
         }
-        int trees=Mathf.CeilToInt(w*.052f);
-        for(int i=0;i<trees;i++)
+        int treeCount=Mathf.CeilToInt(w*.052f);
+        for(int i=0;i<treeCount;i++)
         {
             var dir=Radial(i*2.4f);
             var p=v+dir*Pick(.08f,.62f)*w;
-            var top=p+dir*9+U*Pick(25,54);
-            Beam(p,top,3,dark);
-            if(air)
-            {
-                var petal=i%2==0?new Color32(253,126,169,Foliage):new Color32(249,190,216,Foliage);
-                Cone(top-U*18,8,24,17,petal);
-                Cone(top,24,9,17,petal);
-                continue;
-            }
-            float reach=Pick(12,26);
-            for(int j=0;j<8;j++)
-            {
-                var d=Radial(j*.7854f+i);
-                var mid=top+d*reach*.5f+U*(4+j%3);
-                var r=Vector3.Cross(d,U)*4;
-                mesh.Triangle(top,mid-r,mid+r,leaf);
-                mesh.Triangle(mid+r,mid-r,top+d*reach-U*(j%3+1)*2,leaf);
-            }
+            float height=Pick(25,54);
+            // ヤシだけは葉の広がりにも個体差をつける。島の配置に使う乱数列は保つ。
+            if(!air) height+=Pick(12,26)*.45f;
+            trees.Plant(p+U*4,air?height+18:height);
         }
     }
 
@@ -366,6 +394,13 @@ sealed partial class ExpansionScenery
             Beam(top+r*74,top+U*64,2,steel);
             Beam(top-r*77,top-r*77-U*63,2,dark);
         }
+        // 港のトラスと作業灯。手前のクレーンの骨組み越しに奥の岸が見える。
+        for(int i=-4;i<=3;i++)
+        {
+            var a=v+U*235+r*(17*i);
+            Beam(a-f*22,a+f*22+r*17,2.7f,steel);
+            if(i%3==0) Box(a-U*6,q,3,3,46,gold);
+        }
         Box(v+U*173-r*77,q,23,18,48,chalk);
         Box(v+U*229,q,22,29,64,teal);
         Box(v+U*291,q,8,19,54,orange);
@@ -389,7 +424,7 @@ sealed partial class ExpansionScenery
 
     void Airstrip(Vector3 p)
     {
-        Box(p,I,174,2,3430,dark);
+        Box(p,I,174,2,3430,new Color32(37,48,69,170));
         for(int i=-19;i<=19;i++)
         {
             Vector3 m=p+F*(i*87)+U*1.22f;
@@ -420,6 +455,12 @@ sealed partial class ExpansionScenery
         {
             Box(v+U*25,q,98,51,111,steel);
             Box(v+U*45,q,99,9,113,dark);
+            Box(v+U*48,q,100,1,114,gold);
+            for(int k=-2;k<=2;k++)
+            {
+                Box(v+U*21+q*F*k*19,q,102,38,2,steel);
+                Box(v+U*41+q*F*k*19,q,103,1.47f,9,ice);
+            }
             for(int i=-1;i<=1;i+=2)
             {
                 Box(v+U*20+q*R*(50*i),q,3,35,90,dark);

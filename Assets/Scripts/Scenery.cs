@@ -6,6 +6,8 @@ public static class Scenery
 {
     public static void Build(Track track, Transform parent)
     {
+        if (track.CourseId==Track.NeonBayId || track.CourseId==Track.Dragon)
+            Quayside.Build(track,parent);
         if (track.MasterCourse) { MasterScenery.Build(track,parent); return; }
         if (track.CourseId == Track.Caldera) { CalderaScenery.Build(track,parent); return; }
         if (track.NewCircuit) { ExpansionScenery.Build(track,parent); return; }
@@ -22,6 +24,7 @@ public static class Scenery
         if (track.CourseId == Track.TidalId) { WindFarm.Build(track,parent); return; }
         if (track.CourseId == Track.CaveId) { EchoCave.Build(track,parent); return; }
         if (track.CourseId == Track.AbyssId) { AbyssGallery.Build(track,parent); return; }
+        var lights=new ScenicLights(parent);
         var rnd=new System.Random(72 + 31 * track.CourseId);
         float Range(float a,float b) => Mathf.Lerp(a,b,(float)rnd.NextDouble());
         for(int j=0;j<24;j++)
@@ -38,8 +41,15 @@ public static class Scenery
                 cluster.rotation=Quaternion.Euler(-90,0,0);
                 cluster.origin=point;
                 if (track.CourseId != 0 && j % 2 == 0 && track.DistanceToTrackXZ(point)>265)
+                {
                     Observatory(cluster, track.CourseId, j);
-                else Tower(cluster,Range(.67f,1.22f));
+                    lights.Light(point-Vector3.up*34,track.CourseId==1?Gold:Aqua,42);
+                }
+                else
+                {
+                    Tower(cluster,Range(.67f,1.22f));
+                    lights.Light(point+Vector3.up*49,White,26);
+                }
                 for(int k=0;k<2;k++)
                 {
                     var q=point+new Vector3(Range(-120,120),0,Range(-100,100));
@@ -50,10 +60,15 @@ public static class Scenery
                     cluster.Loft(Ivory,8,R(-435,w),R(-45,w),R(-9,w*.83f),R(0,w*.54f),R(0,0));
                     cluster.Loft(Navy,8,R(-52,w*1.02f),R(-18,w*.99f));
                     cluster.Loft(Aqua,8,R(-21,w),R(-19,w));
+                    cluster.Loft(Navy,8,R(-101,w*1.012f),R(-94,w*1.012f));
+                    cluster.Loft(track.CourseId==1?Gold:White,8,R(-98,w*1.028f),R(-97,w*1.028f));
+                    cluster.Loft(Steel,8,R(0,.25f*w),R(7,.14f*w),R(18,.087f*w));
+                    cluster.Loft(Orange,8,R(17,1),R(19,1),R(20,0));
                 }
             }
             if(!cluster.Empty) cluster.Attach("Aerostat station",parent);
         }
+        lights.Flush();
     }
 
     static void Observatory(AeroMesh m,int route,int j)
@@ -77,6 +92,15 @@ public static class Scenery
     {
         float w=32*s;
         m.Loft(Ivory,18,R(-560,3),R(-72,6),R(-28,9),R(-9,.57f*w),R(1,.9f*w),R(4,0));
+        // 観測塔の下部に整備デッキと支柱を追加。
+        m.Loft(Navy,16,R(-64,7),R(-54,16),R(-48,16),R(-45,8));
+        m.Loft(Aqua,16,R(-52,16.1f),R(-51,16.1f));
+        for(int j=0;j<6;j++)
+        {
+            float a=j*Mathf.PI/3;
+            float x=Mathf.Cos(a), y=Mathf.Sin(a);
+            m.Loft(Steel,5,S(-54,1.16f,1.16f,12*y,12*x),S(-8,1.72f,1.72f,.72f*w*y,.72f*w*x));
+        }
         m.Loft(Navy,20,R(-12,.68f*w),R(-7,w),R(-3,w),R(2,.76f*w));
         m.Loft(Aqua,20,R(-9,.941f*w),R(-8,.984f*w));
         m.Loft(Ivory,24,R(-6,1.06f*w),R(-3,1.11f*w),R(-1,w),R(1,.75f*w),R(2,0));

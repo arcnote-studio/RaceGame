@@ -23,30 +23,7 @@ static partial class WorksScenery
         Concrete=new(128,151,171,0), Teal=new(26,115,131,50), Slate=new(51,74,109,50),
         Transit=new(233,240,250,150), Apron=new(100,119,134,250);
 
-    // 沿道の街路樹。外側は深い青緑、日が当たる頭頂だけ黄緑にする。
-    static void Planter(LandscapeBatch b,Vector3 p,Quaternion rot,int seed)
-    {
-        b.Box(p+Vector3.up*.84f,rot,new(6,1.7f,14),Concrete);
-        b.Box(p+Vector3.up*1.72f,rot,new(5,.2f,13),new Color32(18,52,45,0));
-        b.Box(p+Vector3.up*4,rot,new(.93f,7,.93f),Ink);
-        float h=seed%2==0?13:10;
-        Vector3 Rim(int k,float height,float rad)
-        {
-            float a=k*Mathf.PI/3+seed;
-            return p+new Vector3(Mathf.Cos(a)*rad,height,Mathf.Sin(a)*rad*1.35f);
-        }
-        var leaf=seed%3==0?new Color32(51,149,82,0):new Color32(32,117,94,0);
-        for(int j=0;j<6;j++)
-        {
-            var a=Rim(j,5,3.5f); var d=Rim(j+1,5,3.5f);
-            var c=Rim(j+1,h-2.8f,4.4f); var e=Rim(j,h-2.8f,4.4f);
-            b.Triangle(a,d,p+Vector3.up*3.6f,leaf);
-            b.Face(a,e,c,d,leaf);
-            b.Triangle(e,c,p+Vector3.up*h,new Color32(112,184,86,0));
-        }
-    }
-
-    static void City(Track t,LandscapeBatch b)
+    static void City(Track t,LandscapeBatch b,Grove trees)
     {
         var rng=new System.Random(719);
         float Rand(float a,float z) => Mathf.Lerp(a,z,(float)rng.NextDouble());
@@ -68,7 +45,7 @@ static partial class WorksScenery
             }
             b.Flush("Financial district");
         }
-        Avenue(t,b);
+        Avenue(t,b,trees);
         int count=Mathf.RoundToInt(t.Length/94);
         for(int i=0;i<count;i++)
         {
@@ -116,7 +93,7 @@ static partial class WorksScenery
 
     // 舗装は世界の高さ0に固定。メートル単位の横位置と道なりの距離を路面の材質に渡す。
     // 橋の影は頂点色に焼き、スマホ用に追加のライトやシャドウマップを使わない。
-    static void Avenue(Track t,LandscapeBatch b)
+    static void Avenue(Track t,LandscapeBatch b,Grove trees)
     {
         int n=Mathf.CeilToInt(t.Length/10);
         float step=t.Length/n;
@@ -138,6 +115,11 @@ static partial class WorksScenery
             float a=step*i,z=step*(i+1);
             b.Face(Edge(a,-72,0),Edge(z,-72,0),Edge(z,72,0),Edge(a,72,0),Shade(a),Shade(z));
             int j=b.uvs.Count-4;
+            // 舗装は常に水平なので、法線欄の空きを左右軸に使い、反射にカーブを反映。
+            var nearRight=(b.verts[j+3]-b.verts[j]).normalized;
+            var farRight=(b.verts[j+2]-b.verts[j+1]).normalized;
+            b.normals[j]=b.normals[j+3]=nearRight;
+            b.normals[j+1]=b.normals[j+2]=farRight;
             b.uvs[j]=new(-72,a); b.uvs[j+1]=new(-72,z);
             b.uvs[j+2]=new(72,z); b.uvs[j+3]=new(72,a);
             for(int side=-1;side<=1;side+=2)
@@ -164,7 +146,13 @@ static partial class WorksScenery
                         b.Box(basePt+Vector3.up*y*.62f-right*side*.63f,rot,new(.45f,7,1.2f),Blue);
                     int block=i/5+(side<0?1:0);
                     if(x<=96 && (block%8)<5 && Shade(a+20).r==255)
-                        Planter(b,Edge(a+20,side*(x-2),0),rot,block);
+                    {
+                        float setback=Mathf.Max(x,t.Bounds2D(a+20).x+20);
+                        var planter=Edge(a+20,side*setback,0);
+                        b.Box(planter+Vector3.up*.84f,rot,new(6,1.7f,14),Concrete);
+                        b.Box(planter+Vector3.up*1.72f,rot,new(5,.2f,13),Ink);
+                        trees.Plant(planter+Vector3.up*1.32f,block%2==0?16:13);
+                    }
                     if(block%3==0)
                     {
                         // 低いタクシーを側道に置き、俯瞰時も街の大きさを伝える。

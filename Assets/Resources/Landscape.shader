@@ -4,6 +4,9 @@ Shader "RaceGame/Landscape"
     {
         _Route ("Route", Float) = 3
         _Gneiss ("Mountain rock", 2D) = "white" {}
+        _FlightVista ("Horizon", 2D)="black" {}
+        _HullPanels ("Cladding", 2D)="gray" {}
+        _CurtainWall ("Glass", 2D)="black" {}
     }
     SubShader
     {
@@ -48,29 +51,37 @@ Shader "RaceGame/Landscape"
             }
             half3 glass(float2 uv,float3 w,half3 albedo,half3 n,half3 v,float d)
             {
-                float2 grid=uv/float2(6.7,7.8);
-                float2 pane=abs(frac(grid)-.5);
-                float2 edge=clamp(fwidth(grid)*.55,.018,.31);
-                float2 frame=smoothstep(float2(.39,.26)-edge,float2(.39,.26)+edge,pane);
-                float seed=variation(floor(grid)+floor(albedo.rg*252));
-                float section=variation(floor(grid*float2(.28,.5))+floor(albedo.gb*53));
-                half3 neon=lerp(half3(.086,.47,.89),half3(1,.49,.23),step(.76,section));
-                half bright=smoothstep(.71,.97,section*.55+seed*.57);
-                half3 panel=albedo*(.41+.64*section);
-                half3 refl=reflect(-v,n);
-                float shine=saturate(dot(refl,normalize(float3(.39,.123,.91))));
-                panel+=half3(.94,.34,.22)*pow(shine,12.0)*.44;
-                panel+=half3(.23,.25,.44)*pow(1-saturate(dot(v,n)),3)*.54;
-                half band=smoothstep(.27,.96,saturate(w.y*.0016+.24));
-                half lit=(1-frame.x)*(1-frame.y);
-                if(abs(_Route-19)<.5)
+                float2 seed=floor(albedo.rg*87);
+                float2 tex=uv/float2(78,68)+seed*.121;
+                float2 cell=floor(tex*float2(24,14));
+                half3 curtain=SAMPLE_TEXTURE2D(_CurtainWall,sampler_CurtainWall,tex).rgb;
+                float frame=variation(cell);
+                half3 interior=lerp(half3(.52,.84,1.15),half3(1.28,.68,.37),variation(floor(tex*3)+seed));
+                half3 wall=curtain*(.47+frame*.6)*interior+albedo*.041;
+                // 通りの反対側を窓ごとにわずかに異なる角度で映す。
+                float3 ray=reflect(-v,n);
+                float az=Longitude(ray)*2+(_Route>10?.29:0)+.0017*frame;
+                if(abs(_Route-16)<.5)
                 {
-                    half3 bulbs=lerp(half3(.08,.71,1),half3(1,.42,.077),step(.51,section));
-                    bulbs=lerp(bulbs,half3(1,.056,.27),step(.82,section));
-                    return panel*.41+bulbs*(.028+lit*smoothstep(.41,.95,section*.34+seed*.71))*(1-.8*smoothstep(530,1550,d));
+                    half3 reflected=VistaStrip(az,max(.41,.42+ray.y*.82),1.9);
+                    wall=wall*.81+reflected*.33+albedo*.33;
                 }
-                half3 wall=panel*(.52+band*.52+lit*.38)+neon*lit*bright*.61;
-                return lerp(wall,panel+neon*.021,smoothstep(480,1350,d));
+                else
+                {
+                    half3 opposite=VistaStrip(az,.39+ray.y*.56,2.14+min(d*.002,2));
+                    half grazing=1-saturate(dot(v,n));
+                    wall+=opposite*(.105+.34*grazing*grazing)+half3(.024,.044,.092)*grazing*grazing;
+                    // 数階ごとに設備階を設ける。光の芯より広い範囲を照らしてガラスに色を拾わせる。
+                    float deck=abs(frac((uv.y+seed.x*.86)/(63+seed.y*3))-.5);
+                    half zone=1-smoothstep(.026,.051,deck);
+                    float rail=abs(deck-.025);
+                    half led=(1-smoothstep(.003,.008+min(.019,fwidth(uv.y)*.005),rail))*(1-smoothstep(280,946,d));
+                    half3 strip=lerp(half3(.073,.66,1),half3(1,.296,.126),step(.5,frac(seed.y*.372)));
+                    wall=lerp(wall,half3(.009,.016,.039),.8*zone);
+                    wall+=strip*(.48*led+.081*exp2(-56*rail));
+                    wall+=half3(.012,.019,.061)*smoothstep(180,530,w.y);
+                }
+                return wall;
             }
             half3 stone(float3 w, half3 n)
             {
@@ -95,17 +106,24 @@ Shader "RaceGame/Landscape"
                 half snow=smoothstep(640,727,w.y+52*fault+101*abs(n.y)+78*veins);
                 base=lerp(base,half3(.75,.88,1)*(.81+.46*detail),snow);
                 half sun=saturate(dot(n,normalize(half3(-.53,.52,.67)))*.85+.15);
-                half3 light=half3(.32,.51,.74)*(.78+.33*n.y)+half3(1.53,1.35,1.01)*sun;
+                // 以遠の稜線と手前の岩肌に大きさの違う陰影を重ねる。
+                half flank=.5+.5*sin(.93*p.x+1.65*p.z+1.13*p.y+fault);
+                half shadow=smoothstep(.28,.7,flank+.18*veins);
+                half gutter=saturate((veins-.32)*1.42);
+                half3 light=half3(.224,.429,.68)*(.72+.32*n.y)+half3(1.5,1.33,1.04)*sun*(.51+.61*shadow);
+                base*=.83+.35*gutter+.16*shadow;
+                if(abs(_Route-14)<.5)
+                    base=lerp(base,cover*half3(.81,1.09,.67),saturate(.34+.7*abs(n.y)));
                 if(abs(_Route-18)<.5)
                 {
                     half shelf=.34*abs(n.y)+.29*veins+.13*fault+.27*detail;
                     half ice=smoothstep(.17,.45,shelf+w.y*.00069+.14*saturate(1-w.y*.013));
-                    half3 frost=half3(.79,.943,1)*(.88+detail*.51);
+                    half3 frost=half3(.72,.864,1)*(.75+detail*.64);
                     half3 rock=cliff*half3(.91,1.69,2.42)+half3(.04,.08,.14);
-                    return lerp(rock,frost,ice)*(.61*light+half3(.21,.285,.385));
+                    return lerp(rock,frost,ice)*(.63*light+half3(.129,.225,.36))+half3(.047,.12,.22)*gutter;
                 }
                 if(abs(_Route-13)<.5)
-                    return (.19+cliff)*(1+.14*sin(35*p.y+detail*2))*half3(1.58,.66,.33)*light;
+                    return (.118+cliff)*(1+.26*sin(35*p.y+detail*2))*half3(1.93,.71,.32)*light;
                 half occlusion=lerp(.57,1.0,smoothstep(-80,161,w.y));
                 return base*light*occlusion;
             }
@@ -124,19 +142,37 @@ Shader "RaceGame/Landscape"
                 float wave=ripple(w.xz*float2(.12,.26)-drift+swell*.78);
                 half fresnel=pow(1-saturate(v.y),3);
                 bool bay=_Route<3.5;
-                half3 deep=bay ? half3(.012,.023,.084) : half3(.005,.164,.225);
+                half3 deep=half3(.005,.164,.225);
                 float reflection=ripple(w.xz*.007+(.045*wave+.089*swell));
-                if(abs(_Route-19)<.5)
+                half3 water=deep;
+                if(bay || abs(_Route-19)<.5)
                 {
-                    float strand=ripple(w.xz*.017+wave*.085);
-                    half3 glow=lerp(half3(.012,.43,.77),half3(.92,.031,.12),smoothstep(.34,.54,reflection));
-                    return half3(.007,.012,.056)+glow*(.043+smoothstep(.47,.83,strand)*wave*wave*.87)+Horizon(_Route)*fresnel*.44;
+                    // 反射の縦筋を岸に向け、さざ波で小さく崩す。水面の砂嵐を防ぐため遠くは粗いミップに。
+                    float port=step(10,_Route);
+                    float az=Longitude(-v)*2+port*.29;
+                    float chop=(wave-.5)*.014+(swell-.5)*.009;
+                    float depth=saturate(v.y*1.46);
+                    half3 lights=VistaStrip(az+chop,.315-.275*depth+chop*3,1.1+fresnel*1.4);
+                    half3 ink=half3(.006,.013,.047)+half3(.037,.006,.018)*port;
+                    half3 ribbon=lerp(half3(.015,.49,.83),half3(.91,.028,.198),smoothstep(.33,.67,reflection));
+                    half3 city=lights*lerp(half3(.78,.73,1.18),half3(1.06,.45,.58),port);
+                    water=ink+city*(.5+fresnel*.43+chop*26)+ribbon*(.036+.23*smoothstep(.49,.85,wave)*swell);
                 }
-                if(abs(_Route-18)<.5) return half3(.65,.85,1)*(.76+.27*reflection);
-                if(abs(_Route-13)<.5) return lerp(half3(.34,.56,.71),half3(1,.88,.73),smoothstep(.23,.45,reflection));
-                if(abs(_Route-20)<.5) return half3(.13,.104,.15)*(.67+.42*reflection);
-                if(_Route>15.5) return half3(.036,.17,.236)*(.54+.61*wave)+Horizon(_Route)*fresnel*.48;
-                if(_Route>5.5)
+                else if(abs(_Route-18)<.5) water=half3(.65,.85,1)*(.76+.27*reflection);
+                else if(abs(_Route-13)<.5) {
+                    half dunes=sin(w.x*.043+w.z*.017+2*swell+5*reflection);
+                    half3 sand=half3(.67,.347,.155)*(.75+.23*reflection+.071*dunes+.06*wave);
+                    water=lerp(sand,half3(.61,.782,.955),.72*fresnel);
+                }
+                else if(abs(_Route-20)<.5) water=half3(.131,.091,.122)*(.61+.51*reflection+.11*swell);
+                else if(abs(_Route-16)<.5 || abs(_Route-17)<.5 || abs(_Route-24)<.5)
+                {
+                    half3 sky=VistaStrip(Longitude(-v)*2+.008*wave,.31+.73*v.y+.056*swell,2.23);
+                    half3 lake=half3(.008,.087,.143)*(.5+.52*wave+.51*reflection);
+                    water=lerp(lake,sky*.66,.09+.58*fresnel)+half3(.36,.54,.57)*smoothstep(.79,.93,wave*.4+swell*.6);
+                }
+                else if(_Route>15.5) water=half3(.036,.17,.236)*(.54+.61*wave)+Horizon(_Route)*fresnel*.48;
+                else if(_Route>5.5)
                 {
                     float reef=ripple(w.xz*.00191+.12*reflection);
                     half3 lagoon=lerp(half3(.003,.108,.28),half3(.009,.689,.637),smoothstep(.14,.9,reef));
@@ -145,14 +181,20 @@ Shader "RaceGame/Landscape"
                     float foam=smoothstep(.742,.91,swell*.37+wave*.3+reflection*.33);
                     half3 sea=lagoon*(.7+.28*wave+.19*swell)+half3(.58,.93,1)*foam;
                     sea+=half3(1,.91,.73)*glitter*(.21+3.5*pow(saturate(shine),12));
-                    return lerp(sea,Horizon(_Route),fresnel*.54);
+                    half3 sky=VistaStrip(Longitude(-v)*2+_Route*.177+(wave-.5)*.031,.39+.84*v.y+swell*.051,2);
+                    sea+=half3(.104,.34,.27)*smoothstep(.56,.84,reflection)*swell;
+                    water=lerp(sea,sky*.8,.074+.72*fresnel);
                 }
-                half3 sheen=bay ? lerp(half3(.028,.117,.345),half3(.64,.105,.187),smoothstep(.35,.85,reflection))
-                    : half3(.019,.56,.418);
-                half3 color=lerp(deep,sheen,(swell*.21+wave*.12+.22*reflection)*(.72+.28*reflection));
-                color=lerp(color,Horizon(_Route),fresnel*.42);
-                half glint=smoothstep(.79,.987,wave*.54+swell*.46);
-                return color+glint*half3(.48,.77,.87)*.62;
+                else
+                {
+                    half3 sheen=half3(.019,.56,.418);
+                    half3 color=lerp(deep,sheen,(swell*.21+wave*.12+.22*reflection)*(.72+.28*reflection));
+                    half3 cliffs=VistaStrip(Longitude(-v)*2+.068+.015*(wave-.5),.25+.76*v.y+.04*swell,2.3);
+                    color=lerp(color,cliffs*half3(.49,.71,.88),.12+fresnel*.64);
+                    half glint=smoothstep(.79,.987,wave*.54+swell*.46);
+                    water=color+glint*half3(.48,.77,.87)*.62;
+                }
+                return water;
             }
             half4 frag(Varyings i):SV_Target
             {
@@ -163,12 +205,40 @@ Shader "RaceGame/Landscape"
                 n=dot(n,v)<0 ? -n : n;
                 half3 albedo=i.color.rgb*i.color.rgb;
                 half3 col;
-                if(i.color.a<.1) col=albedo*(.41+.64*saturate(n.y*.65+n.z*.29+n.x*.33));
+                if(i.color.a<.1)
+                {
+                    half rim=1-saturate(dot(n,v));
+                    half3 panel=albedo*(.32+.75*saturate(n.y*.65+n.z*.29+n.x*.33));
+                    col=Cladding(panel,PanelUV(i.world,n)*.031,rim*rim);
+                    if(_Route<3.5 || abs(_Route-19)<.5) col=col*half3(.49,.57,.78)+half3(.013,.024,.057)*rim;
+                    if(abs(_Route-21)<.5) col*=half3(.7,.78,1.02);
+                    if(abs(_Route-16)<.5 && i.world.y<42 && abs(n.y)<.13)
+                    {
+                        float2 q=PanelUV(i.world,n);
+                        half rib=smoothstep(.18,.42,abs(frac(q.x*.41)-.5));
+                        col*=.85+.32*rib*(1-smoothstep(160,560,d));
+                    }
+                }
                 else if(i.color.a<.3) col=glass(i.uv,i.world,albedo,n,v,d);
                 else if(i.color.a<.5) col=albedo*1.49;
+                else if(i.color.a<.7 && abs(_Route-20)<.5)
+                {
+                    float2 slab=i.world.xz*float2(.044,.032);
+                    float2 slabEdge=abs(frac(slab)-.5);
+                    half groove=smoothstep(.478,.5,max(slabEdge.x,slabEdge.y));
+                    half grit=SAMPLE_TEXTURE2D(_Gneiss,sampler_Gneiss,i.world.xz*.036).g;
+                    half3 sky=VistaStrip(Longitude(-v)*2+.54,.418+.82*v.y,2.8);
+                    half shine=pow(1-saturate(v.y),4);
+                    col=albedo*(.54+grit*1.67-.26*groove+.31*variation(floor(slab)));
+                    col+=half3(.68,.36,.29)*sky*(.06+.51*shine);
+                }
                 else if(i.color.a<.7) col=stone(i.world,n);
                 else if(i.color.a<.9) col=river(i.world,v);
-                else col=albedo*(.71+.82*saturate(dot(n,half3(-.53,.52,.67))));
+                else
+                {
+                    half grains=SAMPLE_TEXTURE2D(_Gneiss,sampler_Gneiss,PanelUV(i.world,n)*.024).g;
+                    col=albedo*(.45+.97*saturate(dot(n,half3(-.53,.52,.67))))*(.53+1.44*grains);
+                }
                 if(_Route>23.5 && _Route<26.5)
                 {
                     if(_Route<24.5 && i.color.a>.5 && i.color.a<.7)
@@ -193,7 +263,12 @@ Shader "RaceGame/Landscape"
                         {
                             half3 facet=albedo*(.35+.28*n.x+.37*n.z+.24*n.y);
                             half3 glint=.33+.25*cos(6.28*(float3(.24,.51,.83)+dot(n,v)+i.world.y*.001));
-                            col=facet+glint*(.24+.56*pow(1-saturate(dot(n,v)),2));
+                            float3 mirror=reflect(-v,n);
+                            half3 ref=VistaStrip(Longitude(mirror)*2+.602,.5+.47*mirror.y,1.08);
+                            half veins=ripple(float2(i.world.x+i.world.z,i.world.y*.48)*.041);
+                            half edge=pow(1-saturate(dot(n,v)),2);
+                            col=facet*(.42+.9*veins)+glint*(.13+.47*edge)+ref*(.18+.46*edge)*half3(1,.47,.88);
+                            col+=smoothstep(.66,.91,veins)*ref*glint*.49;
                             col+=half3(1,.64,.45)*(.47*pow(w,6)+1.7*pow(w,26));
                         }
                         else if(i.color.a>.7)
@@ -209,8 +284,26 @@ Shader "RaceGame/Landscape"
                 float haze=_Route>3.5 ? smoothstep(295,2160,d) : smoothstep(150,2010,d);
                 half3 sky=Horizon(_Route);
                 half3 atmosphere=lerp(_Route<3.5?half3(.17,.12,.42):half3(.22,.52,.72),sky,haze);
-                if(abs(_Route-19)<.5 || _Route>20.5) atmosphere=sky;
-                return half4(lerp(col,atmosphere,haze),1);
+                if(_Route<3.5 || abs(_Route-19)<.5)
+                {
+                    half mist=saturate(.77+v.y*.92);
+                    atmosphere=lerp(half3(.032,.024,.116),sky,mist);
+                    haze=lerp(.42*haze,haze,smoothstep(940,1970,d))+.085*smoothstep(65,495,d);
+                }
+                else if(_Route>20.5) atmosphere=sky;
+                if(abs(_Route-6)<.5 || abs(_Route-14)<.5 || abs(_Route-16)<.5)
+                    atmosphere=lerp(half3(.092,.332,.534),half3(.42,.698,.857),haze);
+                if(abs(_Route-18)<.5) atmosphere=half3(.325,.607,.847);
+                if(i.color.a>.5 && i.color.a<.7)
+                {
+                    // 遠くの稜線を単色にせず、高度の異なる層として残す。
+                    half high=smoothstep(29,664,i.world.y);
+                    atmosphere*=.97-.24*high;
+                    haze*=.87;
+                    if(abs(_Route-6)<.5 || abs(_Route-14)<.5 || abs(_Route-16)<.5)
+                        haze*=.76;
+                }
+                return half4(lerp(col,atmosphere,saturate(haze)),1);
             }
             ENDHLSL
         }
