@@ -39,18 +39,20 @@ try {
         throw 'Expected square PNGs with a transparent cutout in Racer.png.'
     }
     # Play applies its own mask. Keep the artwork opaque right to the edges.
-    Add-IconLayer $store $sky -51 -62 575
+    Add-IconLayer $store $sky -92 -157 751
     Add-IconLayer $store $jet 33 29 463
     $store.Save("$destination/SkyIcon.png", [ImageFormat]::Png)
 
     # Android masks the inner 72dp of a 108dp canvas. Fit the ship inside the central 66dp.
-    Add-IconLayer $back $sky 0 0 432
+    # Position the ring across the flight path, with both arcs inside a round mask.
+    $skyX, $skyY, $skySide = -15, -25, 460
+    Add-IconLayer $back $sky $skyX $skyY $skySide
     Add-IconLayer $front $jet 122 104 222
     $back.Save("$destination/SkyIconBackground.png", [ImageFormat]::Png)
     $front.Save("$destination/SkyIconForeground.png", [ImageFormat]::Png)
 
     # API 25 needs a flattened disk. Crop the same 72dp viewport at 3x before downsampling.
-    Add-IconLayer $crop $sky -216 -216 1296
+    Add-IconLayer $crop $sky (($skyX-72)*3) (($skyY-72)*3) ($skySide*3)
     Add-IconLayer $crop $jet 150 96 666
     $g = [Graphics]::FromImage($crop)
     try {
