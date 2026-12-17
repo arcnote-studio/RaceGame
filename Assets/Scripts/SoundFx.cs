@@ -13,7 +13,7 @@ public class SoundFx : MonoBehaviour
     AudioSource radio, music;
     AudioClip[] signals;
     AudioClip raceMusic, afterglow, select, confirm;
-    AudioClip titleMusic, selectionMusic, optionsMusic;
+    AudioClip titleMusic, selectionMusic, courseMusic, optionsMusic;
     RaceHUD hud;
     AudioSource menu, screenMusic;
     bool racing;
@@ -96,9 +96,12 @@ public class SoundFx : MonoBehaviour
             screenMusic.volume=0;
             return;
         }
-        bool options=hud.ShowingOptions, title=hud.UsesTitleMusic;
-        var wanted=options ? (optionsMusic ??= Read("Transit")) :
-            title ? (titleMusic ??= Read("Ignite")) : (selectionMusic ??= Read("GridRush"));
+        // 各画面の曲と音量を一緒に選ぶ。クラスや候補の変更では再生を続ける。
+        (AudioClip wanted, float gainScale) =
+            hud.ShowingOptions ? (optionsMusic ??= Read("Transit"), .52f) :
+            hud.UsesTitleMusic ? (titleMusic ??= Read("Ignite"), .68f) :
+            hud.UsesCourseMusic ? (courseMusic ??= Read("Level2"), .46f) :
+            (selectionMusic ??= Read("GridRush"), .64f);
         float dt=Time.unscaledDeltaTime;
         if (screenMusic.clip!=wanted)
         {
@@ -108,7 +111,7 @@ public class SoundFx : MonoBehaviour
             screenMusic.clip=wanted;
             screenMusic.Play();
         }
-        float gain=MusicGain*(options ? .52f : title ? .68f : .64f);
+        float gain=MusicGain*gainScale;
         screenMusic.volume=Mathf.MoveTowards(screenMusic.volume,gain,dt*1.65f);
     }
 

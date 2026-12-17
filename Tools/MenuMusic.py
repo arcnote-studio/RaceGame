@@ -1,5 +1,7 @@
 """SKY GUN RACE 画面別BGM。ゲームの起動・ビルドに Python は不要。
 
+コース選択の Level2.wav は支給音源のため、この生成・編集処理の対象外。
+
 python Tools/MenuMusic.py <48 kHz原音のディレクトリ>
 初めて生成する場合は ACE-Step 1.5 の環境で --ace-root <導入先> も指定。
 生成時の環境差で拍がずれた場合は、各曲の切り出し位置を再確認する。
@@ -16,13 +18,11 @@ RATE = 24000
 # ローカルの text2music。参照音声、追加学習、歌声、外部サンプルは使わない。
 # 依頼したテンポと実音のテンポは異なるため、編集には下の実測値を使用。
 SONGS = {
-    "Ignite": (164, "D minor", 68, 118706,
-        "Fast melodic hard rock with a futuristic electronic edge, instrumental game opening "
-        "theme, 164 BPM. A thrilling doubled electric guitar hook with punchy accents, chugging "
-        "heavy rhythm guitars and a driving big beat electronic breakbeat from the first second. "
-        "A catchy singable high distorted guitar melody, live bass, fierce snare, sparkling "
-        "synth arpeggios and metallic percussion, short stop time fills, surges into an "
-        "exhilarating soaring refrain. Clean energetic instrumental mix."),
+    # タイトル曲「Scramble」。Unity 側の既存の素材名を維持する。
+    "Ignite": (170, "F# minor", 80, 216501,
+        "Melodic electronic rock, drum and bass, aggressive breakbeat with a pounding snare, "
+        "huge distorted electric guitars playing a catchy uplifting lead hook, heavy driving "
+        "synth bass, cyberpunk metal. Instrumental, high energy, futuristic, 170 bpm."),
     "GridRush": (160, "B minor", 78, 963211,
         "Euphoric instrumental futuristic racing game soundtrack, melodic synth rock, high "
         "energy drum and bass breakbeats, hard driving groovy distorted bassline and bright "
@@ -77,6 +77,11 @@ def generate(missing, root):
         Path(result.audios[0]["path"]).rename(dest)
 
 
+def crossfade(tail, lead):
+    w = np.sin(np.linspace(0, np.pi/2, len(tail)))[:, None] ** 2
+    tail += w * (lead - tail)
+
+
 def loop(x, bpm, start, measures, overlap):
     """頭のキックを残し、直前の残響だけを終端に重ねる。単位は秒、4/4小節、ms。"""
     i = round(start * RATE)
@@ -85,8 +90,7 @@ def loop(x, bpm, start, measures, overlap):
     if i < k or i+n > len(x):
         raise ValueError("音源の長さを確認してください")
     y = x[i:i+n].copy()
-    w = np.sin(np.linspace(0, np.pi/2, k))[:, None] ** 2
-    y[-k:] += w * (x[i-k:i] - y[-k:])
+    crossfade(y[-k:], x[i-k:i])
     return y
 
 
@@ -98,13 +102,15 @@ def master(title, path):
     hp = signal.butter(2, 28, "highpass", fs=RATE, output="sos")
     x = signal.sosfiltfilt(hp, x, axis=0)
     if title == "Ignite":
-        # ギターの中域に並列で軽く歪みを足す。サビ16小節を先頭に移し、
-        # 8小節のビルドアップとブレイクから元のサビに自然につなぐ。
-        band = signal.butter(2, (340, 4300), "bandpass", fs=RATE, output="sos")
-        mid = signal.sosfiltfilt(band, x, axis=0)
-        x += .038 * np.tanh(7 * mid)
-        y = loop(x, 165, 34.818 - 8*240/165, 24, 62)
-        y = np.roll(y, -round(8*240*RATE/165), axis=0)
+        # 165 BPM。ロゴの合体（0.46秒）でギターに入るよう、ドラムの最後から開始。
+        # 中間部の繰り返し8小節を省いて、後半のフィルから冒頭に戻す。
+        bar = 240 / 165
+        cut = round(21 * bar * RATE)
+        skip = round(8 * bar * RATE)
+        k = round(.075 * RATE)
+        crossfade(x[cut-k:cut], x[cut+skip-k:cut+skip])
+        x = np.concatenate((x[:cut], x[cut+skip:]))
+        y = loop(x, 165, 1.010, 28, 74)
     elif title == "GridRush":
         # 静かなイントロを外し、リフ16小節＋ドラムのリズムが変わる8小節を循環。
         y = loop(x, 160, 24.033, 24, 52)
