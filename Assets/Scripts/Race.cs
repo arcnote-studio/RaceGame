@@ -117,6 +117,8 @@ public class AIPilot : MonoBehaviour
         wallAngle=0;
         var track=ship.track;
         if(ship.spec==null || ship.Progress<0) return false;
+        // 岩の外側を選んだ機体をリングへ引き戻さない。岩の手前は Passage に任せる。
+        if(track.CourseId==Track.Dunes && track.Approach(ship.Progress,660,out _)!=null) return false;
         int lap=(int)(ship.Progress/track.Length);
         if(lap>=ship.LapLimit) return false;
         float s=ship.Progress-lap*track.Length;
@@ -183,7 +185,7 @@ public class AIPilot : MonoBehaviour
         // HUDに入る範囲で反応。操縦が苦手なCPUは回避入力を少し遅く始める。
         float caution=Mathf.InverseLerp(.86f,1.16f,response);
         float range=Mathf.Clamp(ship.Speed*Mathf.Lerp(1.12f,2.38f,caution),178,520);
-        if(track.CourseId==Track.Dunes) range=Mathf.Lerp(395,520,caution);
+        if(track.CourseId==Track.Dunes) range=Mathf.Lerp(485,615,caution);
         var hazard=track.Approach(ship.Progress,range,out float gap);
         if(hazard!=null)
         {

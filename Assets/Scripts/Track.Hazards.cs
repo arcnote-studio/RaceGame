@@ -44,15 +44,13 @@ public partial class Track
         }
         public bool Live(float time) => Age(time)>=2.25f && Age(time)<3.17f;
 
-        public bool Contact(Vector2 p,float time,out Vector2 normal)
+        public bool Contact(Vector2 p,float time,out Vector2 normal,out Vector2 exit)
         {
+            exit=p;
             switch(kind)
             {
                 case Dunes:
-                    var arch=RockPasses[index];
-                    var offset=arch.Limit(p);
-                    normal=-(offset/arch.radii).normalized;
-                    return offset.sqrMagnitude>1;
+                    return RockPasses[index].Contact(p,out normal,out exit);
                 case Dam:
                     float diff=Gap(time)-p.y;
                     normal=Vector2.up*Mathf.Sign(diff);
@@ -81,7 +79,7 @@ public partial class Track
             float lane=(pilot-3.5f)*6;
             switch(kind)
             {
-                case Dunes: return RockPasses[index].center+Vector2.right*(ship.usePlayerInput?0:lane*.8f);
+                case Dunes: return RockPasses[index].Passage(ship,pilot,index);
                 case Dam: return new Vector2(lane,Gap(time)*1.03f);
                 case Core: return Normal(time)*((pilot%2==0?1:-1)*(44+pilot));
                 case Caldera:
@@ -178,14 +176,12 @@ public partial class HoverShip
         float t=ahead/(Progress-from);
         float when=Time.time-Time.deltaTime*(1-t);
         var at=Vector2.Lerp(previous,new Vector2(X,Y),t);
-        if(!h.Contact(at,when,out var normal)) return false;
+        if(!h.Contact(at,when,out var normal,out var exit)) return false;
         // 水門と回転隔壁では、衝突後も進行を止めず、開口側に弾く。
         if(h.kind==Track.Dunes)
         {
-            var arch=Track.RockPasses[h.index];
-            var inside=arch.center+arch.Limit(at).normalized*(arch.radii-Vector2.one*5);
-            float height=track.Bounds2D(Progress).y-1;
-            X=inside.x; Y=Mathf.Clamp(inside.y,-height,height);
+            exit/=Mathf.Max(1,Track.BoundsRatio(exit,track.Bounds2D(Progress),track.BoundsPower(Progress)));
+            X=exit.x; Y=exit.y;
         }
         if(h.kind==Track.Dam) Y=h.Gap(when)-normal.y*27;
         if(h.kind==Track.Core)

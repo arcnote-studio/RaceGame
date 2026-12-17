@@ -614,7 +614,9 @@ public partial class RaceHUD : MonoBehaviour
         if(h!=null)
         {
             GuidePlate(plate);
-            Label(plate,h.Cue+"    "+Mathf.CeilToInt(distance)+" m",.033f,center,Lemon,true);
+            if(h.kind==Track.Dunes)
+                Label(plate,Track.RockPasses[h.index].Cue,.033f,center,Frost);
+            else Label(plate,h.Cue+"    "+Mathf.CeilToInt(distance)+" m",.033f,center,Lemon,true);
             return;
         }
         if(track.Meteors.Length!=0)

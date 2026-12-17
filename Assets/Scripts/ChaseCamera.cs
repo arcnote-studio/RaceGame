@@ -152,6 +152,13 @@ public class ChaseCamera : MonoBehaviour
         // 4:3 に近いほど機体と左右の操作ボタンの間が狭くなる。照準を保ちつつ後ろへ引く。
         float narrow=Mathf.InverseLerp(16f/9,4f/3,cam.aspect);
         float distance=8.24f+.1f*sn+boostAmt*.78f+3.05f*narrow+surge*1.74f;
+        // 台地を出たら機体を軸に少し上から追い、射線を画面内に保ったまま砂丘を見渡す。
+        if(track.CourseId==Track.Dunes)
+        {
+            float view=track.Overlook(ship.Progress);
+            dir=Quaternion.AngleAxis(12*view,Vector3.Cross(up,dir))*dir;
+            distance+=view;
+        }
         Vector3 pos=center-dir*distance+up*(2.78f+.34f*boostAmt+.59f*narrow+.48f*surge);
         Vector3 look=center+dir*32+up*.10f;
 

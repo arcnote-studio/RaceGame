@@ -45,7 +45,8 @@ public sealed class FlightGuide
             if (track.ForkAt(s,out _) || track.InTube(s,82) || track.NearFeature(s,108,108,out _,out _)) continue;
             // 砂岩の窓が目印になる手前では、青い枠がリングに重ならないよう空ける。
             if(track.CourseId==Track.Dunes && (track.Approach(s-85,415,out _)!=null ||
-                Mathf.Abs(s-Track.OasisAt*track.Length)<166)) continue;
+                Mathf.Abs(s-Track.OasisAt*track.Length)<166 ||
+                (track.Overlook(s)>.4f && Mathf.FloorToInt(s/spacing)%2!=0))) continue;
             float cp=track.Length/GameBootstrap.CpPerLap;
             if (Mathf.Abs(s-Mathf.Round(s/cp)*cp)<58) continue;
             track.Frame(s,out var p,out var f,out var right,out var up);
@@ -83,9 +84,24 @@ public sealed class FlightGuide
             Sign(s,spot,up*size,-right*(size*.42f),true,pitch<0);
         }
 
+        // 岩の外側は水色の誘導灯で挟む。穴を抜ける側は加速リング自体が目印。
+        if(track.CourseId==Track.Dunes)
+        foreach(var arch in Track.RockPasses)
+        {
+            float s=arch.at*track.Length;
+            track.Frame(s,out var p,out var f,out var r,out var u);
+            var across=arch.Across.x*r+arch.Across.y*u;
+            var dir=arch.bypass.x*r+arch.bypass.y*u;
+            var space=p+arch.Outside.x*r+arch.Outside.y*u-f*12;
+            float width=arch.bypass.y!=0 ? 44 : 20;
+            for(int side=-1;side<=1;side+=2)
+                Sign(s,space+across*(width*side),dir*(9*side),-across*(6*side),false,false);
+        }
+
         float lastTurnSign = float.NegativeInfinity;
         for (float s = 0; s < track.Length; s += Track.LightSpacing)
         {
+            if(track.CourseId==Track.Dunes && track.Approach(s-65,205,out _)!=null) continue;
             if (track.ForkAt(s,out _) || track.InTube(s, 65) || track.NearFeature(s,80,80,out _,out _)) continue;
             track.Frame(s, out var p, out var forward, out var right, out var up);
             track.Frame(s-45, out _, out var before, out _, out _);

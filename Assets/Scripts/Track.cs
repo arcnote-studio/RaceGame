@@ -635,6 +635,7 @@ public partial class Track : MonoBehaviour
             {
                 float z=s+i*LightSpacing;
                 if(z>=Length || InTube(z,65)) continue;
+                if(CourseId==Dunes && (Approach(z-50,100,out _)!=null || (Overlook(z)>.45f && i%2==1))) continue;
                 Frame(z,out var p,out var f,out var r,out var u);
                 Vector2 bounds=Bounds2D(z);
                 for(int sign=-1;sign<=1;sign+=2)

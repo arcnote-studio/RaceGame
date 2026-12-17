@@ -30,6 +30,7 @@ sealed class DesertScenery
         Bridge();
         Massif();
         Mesas();
+        ValleyFloor();
         land.Draw(mat,parent,track);
         land.Oasis(mat,parent,track);
     }
@@ -53,8 +54,10 @@ sealed class DesertScenery
             TunnelMouth(p,f,r,u,gap.center,gap.radii,172,123,h.index);
             for(int side=-1;side<=1;side+=2)
             {
-                Vector3 q=p+r*(side*162);
-                Stack(q,Range(58,87),Range(105,202),.89f);
+                // 迂回側には柱を立てず、上下に抜ける岩では両脚を飛行範囲の外に置く。
+                if(gap.bypass.x==side) continue;
+                Vector3 q=p+r*(side*184);
+                Stack(q,Range(48,66),Range(105,202),.89f);
                 Stack(q+f*23+r*(side*77),Range(40,60),Range(89,164),.79f);
             }
             rock.Flush("Eroded arch");
@@ -65,7 +68,7 @@ sealed class DesertScenery
     void TunnelMouth(Vector3 p,Vector3 f,Vector3 r,Vector3 u,Vector2 center,
                      Vector2 aperture,float span,float height,int seed,bool tube=false)
     {
-        const int count=48;
+        int count=tube?48:80;
         var throat=new Vector3[count];
         var outside=new Vector3[count];
         for(int i=0;i<count;i++)
@@ -75,7 +78,19 @@ sealed class DesertScenery
             throat[i]=p+r*(center.x+aperture.x*x)+u*(center.y+aperture.y*y);
             float k=Pow(Pow(Abs(x),4)+Pow(Abs(y),4),-.25f);
             float shape=.99f+.12f*Sin(3*a+seed)+.058f*Cos(7*a-2*seed)+.045f*Sin(19*a);
-            outside[i]=p+r*(span*x*k*shape)+u*(height*y*k*shape);
+            if(tube)
+                outside[i]=p+r*(span*x*k*shape)+u*(height*y*k*shape);
+            else
+            {
+                var arch=Track.RockPasses[seed];
+                var radial=new Vector2(x,y)*k;
+                float cross=Vector2.Dot(arch.Across,radial)*194;
+                float face=Mathf.Clamp01(.5f+.55f*Vector2.Dot(arch.bypass,radial));
+                // 通路側の輪郭は判定と同じ断面。反対側のみ風食による凹凸をつける。
+                float lip=Lerp(-185*shape,arch.Edge(cross),face);
+                Vector2 q=arch.Across*cross+arch.bypass*lip;
+                outside[i]=p+r*q.x+u*q.y;
+            }
         }
         for(int side=-1;side<=1;side+=2)
         {
@@ -92,7 +107,7 @@ sealed class DesertScenery
                     float striation=Sin(i*1.41f+j*5.37f+side+seed*.71f);
                     float swell=1+.27f*Sin(i*.622f+seed)+striation*.14f;
                     float q=t+(j<5?t*.086f*striation:0);
-                    next[i]=Vector3.Lerp(throat[i],outside[i],q)+f*(side*depth*swell*(tube?1.45f:1));
+                    next[i]=Vector3.Lerp(throat[i],outside[i],q)+f*(side*depth*swell*(tube?1.45f:.72f));
                 }
                 Band(last,next,shade,light);
                 last=next; shade=light;
@@ -156,6 +171,26 @@ sealed class DesertScenery
             if(j%9==8) rock.Flush("Sandstone outcrops");
         }
         rock.Flush("Sandstone outcrops");
+    }
+
+    // 低空区間で横をかすめた残丘を今度は上から見せ、降下中の高度の目安にする。
+    void ValleyFloor()
+    {
+        for(int j=0;j<5;j++)
+        {
+            float s=track.Length*(.642f+.023f*j);
+            track.Frame(s,out var p,out var f,out var r,out _);
+            var basePoint=p+r*(j%2==0?116:-174);
+            for(int i=0;i<6;i++)
+            {
+                float radius=i==0?Range(33,49):Range(10,25);
+                var q=i==0?basePoint:basePoint+f*Range(-58,88)+r*Range(-79,69);
+                float h=radius*Range(1.3f,2.4f);
+                if(land.Ground(q)+h+75<p.y-track.Bounds2D(s).y)
+                    Stack(q,radius,h,Range(.68f,1.35f));
+            }
+        }
+        rock.Flush("Dune valley");
     }
 
     // 侵食されやすい層を一段えぐった残丘。裾は砂の下まで伸ばす。

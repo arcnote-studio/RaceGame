@@ -58,6 +58,8 @@ sealed class DesertTerrain
             float ridge=Track.SandLevel(s);
             float valley=Mathf.SmoothStep(0,1,(dist-122)/451);
             float relief=Mathf.SmoothStep(0,1,(dist-100)/144);
+            // 上空を飛ぶ区間はコースの真下まで砂丘を連ねる。
+            relief=Mathf.Max(relief,Mathf.SmoothStep(0,1,Mathf.Min(s-.604f,.778f-s)/.047f));
             float angle=w.z*.017f+w.x*.0081f+1.28f*Mathf.Sin(w.x*.01f-w.z*.006f);
             float crest=1-Mathf.Abs(Mathf.Sin(angle))+.17f*Mathf.Sin(angle*2);
             float waves=crest*(35+13*Mathf.Cos(w.x*.005f+w.z*.019f))+
