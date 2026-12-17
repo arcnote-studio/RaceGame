@@ -126,6 +126,13 @@ def save(name, x, peak=.8, drive=1.55, loop=False):
           (name, round(len(x)/48), peak, 10*np.log10(np.mean(x*x))))
 
 
+def save_attack(name, x, peak, drive):
+    # In Unity WebGL the decoded clip is attenuated for about 12 ms at
+    # the start. Keep the transient after that window. The existing release
+    # fade absorbs the shifted tail without lengthening the clip.
+    save(name, later(x, .014), peak, drive)
+
+
 def bend(t, start, end, speed):
     return TAU*(end*t + (start-end)*speed*(1-np.exp(-t/speed)))
 
@@ -166,7 +173,7 @@ def impacts():
     x = .24*click(t,3101,.0026)+.34*sample(t,"clink2",2.8)*np.exp(-t/.009)
     x += .54*ping(t,1175,.013,1.005)+.29*body(t,780,395,.011)
     x += later(.52*ping(t,1760,.022,1.002)+.10*ping(t,2349,.015),.024)
-    save("Tag",x,.64,1.28)
+    save_attack("Tag",x,.64,1.28)
 
     # Rival hit: sharp armour ricochet, with a short notched hit marker.
     t = clock(.139)
@@ -175,7 +182,7 @@ def impacts():
     zipline = glide(t,830,2680,.018)*env(t,.0014,.021)
     x = rip+.62*body(t,624,158,.027)+.32*zipline
     x += later(.37*plate(t,844,.019)+.19*click(t,3103,.004),.014)
-    save("Contact",tail(x,3104,.073,.12),.71,1.56)
+    save_attack("Contact",tail(x,3104,.073,.12),.71,1.56)
 
     # Destruction: the initial hit is played by the game. Leave room for it.
     t = clock(.635)
@@ -207,7 +214,7 @@ def impacts():
     shield = glide(t,932,143,.047,.49)*env(t,.003,.070)
     x = hull+later(shock,.006)+.47*later(shield,.018)
     x += .31*later(sample(t,"impactMetal_003",.88)*np.exp(-t/.054),.073)
-    save("HullHit",tail(x,3107,.206,.23),.79,1.86)
+    save_attack("HullHit",tail(x,3107,.206,.23),.79,1.86)
 
     t = clock(.524)
     grit = band(t,1462,720,4850)*(.58+.36*np.tanh(band(t,1463,9,52)))
@@ -233,7 +240,7 @@ def shots():
         bolt = .27*plate(t,769+i*37,.006)+.16*click(t,3220+i,.003)
         x = snap+slap+core+later(bolt,.022+i*.001)
         x *= np.clip((.047-t)/.012,0,1)
-        save(name,tail(x,3230+i,.044,.080),.65,1.61)
+        save_attack(name,tail(x,3230+i,.044,.080),.65,1.61)
 
     # SWARM: pod doors and two banks of missiles, panning in pitch rather
     # than stereo so their separation survives a mono phone speaker.
@@ -279,7 +286,7 @@ def shots():
         streak = glide(t,1660+164*i,stop,.028+i*.004,.28)
         fizz = .25*band(t,3310+i,1224,5560)
         x += .26*later((streak+fizz)*env(t,.001,.042+i*.004),.0028*i)
-    save("ShotWIDE",tail(x,3320,.16,.21),.75,1.78)
+    save_attack("ShotWIDE",tail(x,3320,.16,.21),.75,1.78)
 
     # BEAM: wind two oscillators up to the sustain's 220/440 Hz pair.
     t = clock(.142)
@@ -289,7 +296,7 @@ def shots():
         coil = np.sin(p+.84*np.sin(3*p)*np.exp(-t/.055))
         x += .40*coil*env(t,.002,.068)
     x += .24*glide(t,397,1760,.031)*env(t,.003,.038)
-    save("BeamStart",x,.60,1.26)
+    save_attack("BeamStart",x,.60,1.26)
     # Hold the original loop for the remainder of the trigger press.
     t = clock(1.5)
     vibrato = .88*np.sin(TAU*30*t)+.55*np.sin(TAU*4*t)
@@ -315,7 +322,7 @@ def shots():
     ring = .32*plate(t,389,.036)+.21*plate(t,234,.068)
     ram = .61*sample(t,"mechanical1",1.38)*np.exp(-t/.039)+.51*body(t,277,109,.029)
     x = flash+boom+ring+later(ram,.088)
-    save("ShotSURGE",tail(x,3342,.179,.22),.80,2.04)
+    save_attack("ShotSURGE",tail(x,3342,.179,.22),.80,2.04)
 
 
 def warnings():
@@ -357,7 +364,7 @@ def warnings():
     steam = .32*band(t,3400,1810,6850)*env(t,.002,.047)
     steam += .24*band(t,3401,451,2010)*env(t,.016,.077)
     x = beep+later(beep,.077)+later(valve+steam,.125)
-    save("GunHot",tail(x,3402,.108,.12),.54,1.32)
+    save_attack("GunHot",tail(x,3402,.108,.12),.54,1.32)
 
     # Shared energy loss: a continuous descending turbine and a cutoff relay.
     t = clock(.664)
@@ -368,7 +375,7 @@ def warnings():
     x += .21*band(t,3410,211,1490)*env(t,.016,.102)
     latch = .43*sample(t,"clank1",1.34)*np.exp(-t/.048)+.39*body(t,247,76,.033)
     x += later(latch,.339)
-    save("Vent",tail(x,3411,.134,.13),.60,1.26)
+    save_attack("Vent",tail(x,3411,.134,.13),.60,1.26)
 
 
 def interface():
@@ -393,7 +400,7 @@ def interface():
     x = .43*click(t,3420,.003)+.56*plate(t,687,.008)
     buzz = np.tanh(2.3*np.sin(bend(t,387,202,.015)))
     x += .43*later(buzz*env(t,.001,.025),.009)
-    save("Dry",x,.62,1.26)
+    save_attack("Dry",x,.62,1.26)
 
     # The two halves of the wordmark meet at 460 ms. Keep the music's
     # downbeat clear of long tuned notes; follow it with a wing passing by.
