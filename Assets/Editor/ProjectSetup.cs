@@ -205,6 +205,12 @@ public static class ProjectSetup
         // 端末上の既存の保存先を保つため、productName はそのままで表示名だけ変更する。
         string title = System.Net.WebUtility.HtmlEncode(RaceHUD.GameTitle);
         File.Copy("Assets/Resources/Title/Wordmark.png", Path.Combine(BuildDir, "TemplateData/Wordmark.png"), true);
+        // タブとスマホのホーム画面には Google Play と同じ正方形の原稿を使う。
+        File.Copy("Assets/Editor/SkyIcon.png", Path.Combine(BuildDir, "TemplateData/SkyIcon.png"), true);
+        string icon = "TemplateData/SkyIcon.png?v=" + buildId;
+        html = html.Replace("<link rel=\"shortcut icon\" href=\"TemplateData/favicon.ico\">",
+            $"<link rel=\"icon\" type=\"image/png\" sizes=\"512x512\" href=\"{icon}\">\n" +
+            $"    <link rel=\"apple-touch-icon\" href=\"{icon}\">");
         html = html.Replace("</head>", @"    <style>
       html,body{margin:0;overflow:hidden;overscroll-behavior:none;background:#061329;}
       #unity-container.unity-desktop{box-shadow:0 12px 64px #0009;}

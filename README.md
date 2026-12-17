@@ -293,6 +293,12 @@ DRAGON LIGHTS のビル外壁とネオンの生成原画は `Assets/Resources/Ha
 
 隕石帯は `MeteorBelt.cs` と `MeteorStone.shader` で構成しています。既存の `JadeGneiss.png` で表面に凹凸の陰影を付け、飛行範囲内の隕石にのみ発光する亀裂を重ねます。遠景は区画単位でまとめて描画し、接触すると動く隕石の位置と状態を `Track.Meteors.cs` で管理します。星空とブラックホールの降着円盤の描画には `StardockSky.hlsl` の MeteorSky を使います。
 
+## スマホのアプリアイコン
+
+Google Play の掲載用は `Assets/Editor/SkyIcon.png`（512×512）です。Web ビルド時に同じ画像をタブとホーム画面用にコピーします。Android の標準アイコンにもこの画像を使います。丸形は `SkyIconRound.png`、アダプティブアイコンは `SkyIconBackground.png`（背景）と `SkyIconForeground.png`（機体）です。各解像度に対応する画像を Android の Player Settings に登録しています。
+
+原画は制作資料の「アプリアイコン」に保管しています。`Racer.png` と `BoostSky.png` のあるフォルダを指定し、`pwsh -File Tools/AppIcon.ps1 -Source "<原画フォルダ>"` で4点を書き出します。機体と背景の配置を変える場合も、既存のファイル名と .meta を維持してください。
+
 ## WebGL ビルドの作り方
 
 Unity エディタのメニュー `RaceGame > Build WebGL (docs)`、またはコマンドラインで:
