@@ -23,13 +23,18 @@ Kenney の各パッケージに同梱された License.txt で CC0 1.0、商用�
 
 配布元の Ogg ファイルを同名の 48 kHz・16 bit・モノラル WAV に変換しました。再変換する場合は各素材に `ffmpeg -i 入力.ogg -ac 1 -ar 48000 -c:a pcm_s16le -map_metadata -1 出力.wav` を使います。
 
-2026年12月17日に Sci-Fi Sounds 1.0 から警告音用の4点を追加し、同梱の License.txt を確認しました。`Tools/FlightEffects.py` の `warnings()` で各素材と合成音を重ねています。
+## 2026年12月17日の音の更新
 
-| ゲーム内の警告 | 収録素材 | 長さ |
-| --- | --- | --- |
-| 後方接近（RearAlert） | engineCircular_002 | 432ms |
-| 耐久低下（HullLow） | impactMetal_003、spaceEngineLow_001 | 815ms |
-| 射撃過熱（GunHot） | mechanical1、clank1、impactPlate_medium_001 | 415ms |
-| エネルギー過熱（Vent） | mechanical1、spaceEngineLarge_003 | 664ms |
+既存の素材と独自の合成音を `Tools/FlightEffects.py` で重ねています。乱数の種、各層の開始位置、音程、減衰、ピークの調整は同スクリプトに記載しています。新しい外部素材は使用していません。
 
-プロジェクトのルートで `python Tools/FlightEffects.py` を実行すると、上の WAV と合成音を混ぜた効果音が `Assets/Resources/RaceAudio/` に出力されます。制作環境は Python 3.12 と NumPy 2.3.5 です。配信データに入るのはミックス後の音です。
+| 用途 | 制作上の区別 |
+| --- | --- |
+| タイトル、滝、ブースト、ドリフト | ロゴの衝撃に通過音を追加。水膜と520粒の泡、回転が上がる噴射、短い2段の加速音 |
+| NOVA-A、NOVA-B | 50 msごとに異なる機関銃の発射音とボルトの戻り音。ミサイルは3連の噴射 |
+| BOLT-A、BOLT-B | 遠ざかる単発の噴射と、放電直後に金属が響くレール砲 |
+| WISP-A、WISP-B | 5方向に広がる拡散音。ビームは起動と1.5秒周期の持続音 |
+| TITAN-A、TITAN-B | 砲身が戻る重い爆発弾と、2つのパルスを重ねた高威力弾 |
+| 命中、損傷、空撃ち | 的はガラス質、敵機は金属の2連打。被弾は装甲の低い響き、壁は摩擦、空撃ちは引き金の戻り |
+| 後方接近、低耐久、射撃過熱、共通エネルギー過熱 | 高低2組、ゆっくり下がる2音、3段下降とラッチ、回転低下と排気の順に区別 |
+
+プロジェクト直下で `python Tools/FlightEffects.py` を実行すると48 kHzモノラルの収録WAVを出力します。Python 3.12、NumPy 2.3.5で検証しました。レース中の音量制御と再生条件は `Assets/Scripts/SoundFx.cs` にあります。

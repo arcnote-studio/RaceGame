@@ -1,6 +1,6 @@
 """SKY GUN RACE 画面別BGM。ゲームの起動・ビルドに Python は不要。
 
-コース選択の Level2.wav は支給音源のため、この生成・編集処理の対象外。
+選択画面共通の Level2.wav は支給音源のため、この生成・編集処理の対象外。
 
 python Tools/MenuMusic.py <48 kHz原音のディレクトリ>
 初めて生成する場合は ACE-Step 1.5 の環境で --ace-root <導入先> も指定。
@@ -18,16 +18,19 @@ RATE = 24000
 # ローカルの text2music。参照音声、追加学習、歌声、外部サンプルは使わない。
 # 依頼したテンポと実音のテンポは異なるため、編集には下の実測値を使用。
 SONGS = {
-    # タイトル曲「Scramble」。Unity 側の既存の素材名を維持する。
-    "Ignite": (170, "F# minor", 80, 216501,
-        "Melodic electronic rock, drum and bass, aggressive breakbeat with a pounding snare, "
-        "huge distorted electric guitars playing a catchy uplifting lead hook, heavy driving "
-        "synth bass, cyberpunk metal. Instrumental, high energy, futuristic, 170 bpm."),
-    "GridRush": (160, "B minor", 78, 963211,
-        "Euphoric instrumental futuristic racing game soundtrack, melodic synth rock, high "
-        "energy drum and bass breakbeats, hard driving groovy distorted bassline and bright "
-        "syncopated chiptune arpeggios, catchy electric guitar melody, punchy snare and double "
-        "time metallic hi-hats, joyful and exhilarating, 160 BPM."),
+    # Skybound と Victory Lap。Unityでの参照名を維持。
+    "Ignite": (160, "E major", 82, 803165,
+        "Instrumental Japanese arcade flight racing game title theme, bright heroic brass "
+        "fanfare hook answered by a soaring electric lead guitar, an instantly memorable "
+        "four note melody, sunny major key, clean glossy 90s game fusion. Fast syncopated "
+        "live bass, tight energetic rock drums, sparkling synth arpeggios, big open skies "
+        "and the thrill of jet fighters launching. Short pickup straight into the chorus."),
+    "Podium": (116, "A major", 81, 803288,
+        "Instrumental Japanese city pop jazz fusion, upbeat racing game results music, "
+        "bouncy slap bass groove, syncopated clean funk guitar, warm electric piano major "
+        "seventh chords, a playful catchy alto sax melody answered by short brass stabs. "
+        "Snappy acoustic drums and shimmering percussion, joyful and breezy after a great "
+        "race, polished stereo studio sound. Steady groove from the first beat."),
     "Transit": (120, "D minor", 77, 328919,
         "Instrumental futuristic racing menu soundtrack, sophisticated melodic deep electronic "
         "house, smooth spacey chill groove at 120 BPM, crisp metallic drum machine with "
@@ -35,9 +38,7 @@ SONGS = {
         "delayed clean guitar harmonics alternating with delicate cascading plucked synth "
         "sequences. Memorable short phrases with breathing space, smooth airy stereo, hypnotic "
         "steady pulse."),
-    "Podium": (130, "D major", 87, 538842,
-        "pop punk, energetic melodic rock, bright electric guitar lead, driving pop rock drums, "
-        "distorted power chords, catchy uplifting hook, instrumental"),
+
 }
 
 
@@ -94,6 +95,17 @@ def loop(x, bpm, start, measures, overlap):
     return y
 
 
+def tame_peaks(y, rms):
+    """ステレオ共通の先読みゲイン。頭と末尾をつないだ状態でピーク処理。"""
+    from scipy.ndimage import maximum_filter1d, uniform_filter1d
+    y *= rms / np.mean(y*y)**.5
+    # 10 ms前から減衰し、50 msかけて戻す。過渡音以外の音量は保つ。
+    peak = np.max(np.abs(y), axis=1)
+    peak = maximum_filter1d(peak, size=1441, origin=480, mode="wrap")
+    gain = np.minimum(1, .80 / np.maximum(peak, 1e-6))
+    return y*uniform_filter1d(gain, size=481, mode="wrap")[:, None]
+
+
 def master(title, path):
     x, sr = sf.read(path)
     if sr != 48000 or x.ndim != 2 or x.shape[1] != 2:
@@ -102,24 +114,16 @@ def master(title, path):
     hp = signal.butter(2, 28, "highpass", fs=RATE, output="sos")
     x = signal.sosfiltfilt(hp, x, axis=0)
     if title == "Ignite":
-        # 165 BPM。ロゴの合体（0.46秒）でギターに入るよう、ドラムの最後から開始。
-        # 中間部の繰り返し8小節を省いて、後半のフィルから冒頭に戻す。
-        bar = 240 / 165
-        cut = round(21 * bar * RATE)
-        skip = round(8 * bar * RATE)
-        k = round(.075 * RATE)
-        crossfade(x[cut-k:cut], x[cut+skip-k:cut+skip])
-        x = np.concatenate((x[:cut], x[cut+skip:]))
-        y = loop(x, 165, 1.010, 28, 74)
-    elif title == "GridRush":
-        # 静かなイントロを外し、リフ16小節＋ドラムのリズムが変わる8小節を循環。
-        y = loop(x, 160, 24.033, 24, 52)
+        # 0.46秒のタイトル合体を13.5秒の頭拍に合わせ、32小節を循環。
+        y = tame_peaks(loop(x, 160, 13.040, 32, 74), .187)
+    elif title == "Podium":
+        # 前半の導入を外し、33.50秒付近からの16小節を使用。
+        y = tame_peaks(loop(x, 116, 33.445, 16, 60), .198)
     elif title == "Transit":
         y = loop(x, 120, 16, 24, 82)
+        y *= .84 / np.abs(y).max()
     else:
-        y = loop(x, 128, 7.5, 24, 48)
-    # ステレオのバランスを保ち、効果音用の余裕を残す。
-    y *= .84 / np.abs(y).max()
+        raise ValueError(title)
     sf.write(OUTPUT / (title + ".wav"), y, RATE, subtype="PCM_16")
     print(title, f"{len(y)/RATE:.3f}s RMS {20*np.log10(np.mean(y*y)**.5):.2f} dBFS")
 

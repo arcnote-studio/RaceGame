@@ -7,7 +7,6 @@ public partial class RaceHUD
 {
     enum Page { Home, Title, Difficulty, Single, Series, Sets, Custom, Hangar, Options, Guide, Practice, Saves, Replace }
     bool CoursePicker => page==Page.Single || page==Page.Practice;
-    public bool UsesCourseMusic => CoursePicker || page==Page.Custom || page==Page.Series || page==Page.Sets;
     Page page, setup, returnPage;
     const string DifficultyKey = "race.difficulty";
     RaceDifficulty difficulty;

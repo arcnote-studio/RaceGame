@@ -13,7 +13,7 @@ public class SoundFx : MonoBehaviour
     AudioSource radio, music;
     AudioClip[] signals;
     AudioClip raceMusic, afterglow, select, confirm;
-    AudioClip titleMusic, selectionMusic, courseMusic, optionsMusic;
+    AudioClip titleMusic, selectionMusic, optionsMusic;
     RaceHUD hud;
     AudioSource menu, screenMusic;
     bool racing;
@@ -100,8 +100,8 @@ public class SoundFx : MonoBehaviour
         (AudioClip wanted, float gainScale) =
             hud.ShowingOptions ? (optionsMusic ??= Read("Transit"), .52f) :
             hud.UsesTitleMusic ? (titleMusic ??= Read("Ignite"), .68f) :
-            hud.UsesCourseMusic ? (courseMusic ??= Read("Level2"), .46f) :
-            (selectionMusic ??= Read("GridRush"), .64f);
+            // モード、コース、機体の選択中は同じ音源を同じ音量で流し続ける。
+            (selectionMusic ??= Read("Level2"), .46f);
         float dt=Time.unscaledDeltaTime;
         if (screenMusic.clip!=wanted)
         {
@@ -550,7 +550,9 @@ public class SoundFx : MonoBehaviour
         else if(game.cannon.ShotsFired!=lastShots) shotUntil=Time.time+Shot.length;
         float overlap=Mathf.Clamp01((Mathf.Min(shotUntil,ignitionUntil)-Time.time)*16);
         float roomForPair=Mathf.Lerp(1,SharedHeadroom,overlap);
-        float strength=(ignite ? gate : thrust.clip==gateClip) ? .94f : .84f;
+        // 赤リングは通過音と点火音を同時に鳴らす。重なる2音だけに余裕を持たせる。
+        bool gateSound=ignite ? gate : thrust.clip==gateClip;
+        float strength=gateSound ? (ship.LastGateSuper ? .62f : .94f) : .84f;
         thrust.volume=FxGain*strength*roomForPair*(1-.32f*alert)*(1-impactMix*.54f)*(1-cue*.44f)*(speaking?.51f:1);
         float bed = (1-alert*.4f) * (1-cue*.33f) * (1-impactMix*.57f) * AmbienceGain * .78f * (finishPlayed ? .17f : speaking ? .43f : 1);
         radio.volume = VoiceGain*Mathf.Lerp(1,SharedHeadroom,cue);
@@ -601,7 +603,7 @@ public class SoundFx : MonoBehaviour
         {
             lastGate = ship.GatePasses;
             Ignite(gate,pitch);
-            if(gate && ship.LastGateSuper && FxGain>0) oneShot.PlayOneShot(burnClip,.69f);
+            if(gate && ship.LastGateSuper && FxGain>0) oneShot.PlayOneShot(burnClip,.45f);
         }
         float spray=game.track.DistancePastFalls(ship.Progress);
         if(spray>=0 && spray<48 && lastWaterLap!=game.lap)

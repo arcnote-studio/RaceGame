@@ -204,15 +204,14 @@
 
 | 画面 | 曲名 | BPM | アレンジ |
 | --- | --- | ---: | --- |
-| タイトルから難易度選択まで | Scramble | 165 | 短いドラムからギターの主旋律に入り、中盤の静かな鍵盤とドラムロールを経て冒頭に戻る |
-| モード・機体の選択、記録など | Grid Rush | 160 | ギターのリフと細かく刻むドラムで始まる、テンポの速いシンセロック |
-| コース選択（シングルレース・練習・クラス連戦・カスタムレース・ショートカップ） | Level 2 | 約106 | 『リビルドコード』のアリーナ選択曲。クラスの切り替えやコースの追加中も曲が続く |
+| タイトルから難易度選択まで | Skybound | 160 | ロゴが合わさる瞬間に拍の頭が来る、明るく疾走感のある32小節 |
+| モード・コース・セット・クラス・機体の選択、記録など | Level 2 | 約106 | 選択画面を行き来する間も同じ音量で曲が続く |
 | オプション | Transit | 120 | 丸いベースと短い鍵盤のフレーズを重ねた静かなハウス |
-| リザルト | Podium | 128 | ゴール曲「Afterglow」の約9秒後から、明るいギターと軽快なリズム |
+| リザルト | Victory Lap | 約116 | ゴール曲「Afterglow」を最後まで流してから、ゆるやかなシンコペーションを刻む16小節へ |
 
 ブラウザが自動再生を止めている場合は、タイトルの背景をタップすると音楽が流れます。直接STARTを押しても難易度選択まで同じ曲が続きます。タイトル、モード選択、ポーズのどこからオプションを開いても「Transit」が流れます。ポーズを解除すると、レース曲が止めた位置から再開します。音楽の音量設定は全曲に共通です。カウントダウン中は合図が聞こえるように曲を止めます。
 
-「Scramble」（素材名 `Ignite.wav`）、「Grid Rush」「Transit」「Podium」はローカルの ACE-Step 1.5 Turbo で作ったインストです。生成条件、小節の編集、ループ処理は `Tools/MenuMusic.py` にあります。原音を指定して24 kHz・16 bit ステレオのゲーム用音源を書き出します。
+「Skybound」（素材名 `Ignite.wav`）、「Transit」「Victory Lap」（素材名 `Podium.wav`）はローカルの ACE-Step 1.5 Turbo で作ったインストです。生成条件、小節の編集、ループ処理は `Tools/MenuMusic.py` にあります。原音を指定して24 kHz・16 bit ステレオのゲーム用音源を書き出します。
 
 「Level 2」は Juhani Junkala（SubspaceAudio）の [5 Chiptunes (Action)](https://opengameart.org/content/5-chiptunes-action) に収録された曲です（[CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)）。『リビルドコード』の `arena.mp3` の変換元 `menu-level2-loop.wav` を使用しています。Web変換でループの末尾に生じる無音を短くするため、原音の最後の58サンプル（約1.8ミリ秒）だけを除き、`Assets/Resources/RaceAudio/Level2.wav` に保存しました。32 kHz・16 bit モノラル、約72.8秒。音量は再生時に調整します。
 
@@ -257,7 +256,7 @@
 - 原音から作り直す場合は、ACE-Step 1.5（ca1e85f）の仮想環境で空の原音フォルダを指定し、`--ace-root "<ACE-Stepのフォルダ>"` を付けます。モデルと重みはローカルに用意します。再生成時は環境によって仕上がりが変わるため、編集位置と音量を再確認してください。
 - 編曲のもとになる譜面と音源合成は `Tools/RaceScore.py` と `Tools/FlightMusic.py` に残しています。`python Tools/RaceAudio.py --race --stages` の書き出し先は `Library/CourseGuides` です。
 
-`python Tools/FlightEffects.py` で操作音、飛行・エンジン音、命中・爆発、射撃、警告などの効果音を再生成できます。48 kHz・16 bit モノラルで、独自の合成音とCC0の金属音・破砕音などを使っています。NOVA-Aは3種類の発射音を交互に鳴らし、WISP-Bは照射開始と持続ループを分けています。[使用素材と変換手順](Tools/AudioSources/README.md)を参照してください。
+`python Tools/FlightEffects.py` で操作音、飛行・エンジン音、命中・爆発、射撃、警告などの効果音を再生成できます。48 kHz・16 bit モノラルで、独自の合成音とCC0の金属音・破砕音などを使っています。NOVA-Aは3種類の発射音を順に鳴らし、WISP-Bは照射開始と持続ループを分けています。赤い加速ゲートは通過音と点火音を同時に鳴らすため、2音を小さめに再生します。[使用素材と変換手順](Tools/AudioSources/README.md)を参照してください。
 
 英語の音声8点とゴール曲「Afterglow」は `Assets/Resources/RaceAudio/` に収録しました。音声は [Kokoro-82M](https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX) の [af_heart](https://huggingface.co/hexgrad/Kokoro-82M/blob/main/VOICES.md) でローカル合成しました。ゴール曲の譜面と音源合成、発音、生成手順は `Tools/RaceAudio.py` にあります。再生時はUnityの音源だけを使います。
 
