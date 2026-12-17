@@ -113,6 +113,11 @@ public partial class RaceHUD : MonoBehaviour
             }
         }
 #else
+#if UNITY_ANDROID && !UNITY_EDITOR
+        Rect safe=Screen.safeArea;
+        SidePad=Mathf.Max(0f,Mathf.Max(safe.xMin,Screen.width-safe.xMax)-Unit*.02f);
+        BottomPad=Mathf.Max(0f,safe.yMin-Unit*.02f);
+#endif
         if (inputWidth != Screen.width || inputHeight != Screen.height)
         {
             ResetPointers();

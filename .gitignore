@@ -14,6 +14,11 @@
 .vscode/
 .idea/
 .gradle/
+.utmp/
+*.jks
+*.keystore
+*.p12
+*.credential.xml
 *.csproj
 *.unityproj
 *.sln

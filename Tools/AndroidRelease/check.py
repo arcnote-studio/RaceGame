@@ -19,12 +19,13 @@ def exercise(tmp, editor):
     mono = editor / "Data/MonoBleedingEdge"
     exe = str(tmp / "Offline.exe")
     subprocess.run([mono / "bin/mono.exe", mono / "lib/mono/4.5/csc.exe", "-nologo",
-                    "-out:" + exe, RUNTIME / "ResultExit.cs", HERE / "Tests/Offline.cs"], check=True)
+                    "-out:" + exe, ROOT / "Assets/Scripts/ResultExit.cs", RUNTIME / "AdRemoval.cs",
+                    HERE / "Tests/Offline.cs"], check=True)
     subprocess.run([mono / "bin/mono.exe", exe], check=True)
 
 
 def stage(tmp):
-    # Only copy the three patch targets. An accidental write to the originals is impossible.
+    # The ad integration is active on Android. Stage only the future billing patch.
     for name in ("GameBootstrap.cs", "RaceHUD.Menus.cs", "RaceHUD.Options.cs"):
         relative = Path("Assets/Scripts") / name
         (tmp / relative).parent.mkdir(parents=True, exist_ok=True)
@@ -38,10 +39,13 @@ def stage(tmp):
     if draw.index("game.ResultsPainted();") > draw.index("if (game.Practice)"):
         raise AssertionError("Practice results bypassed the result exit hook")
     bootstrap = (scripts / "GameBootstrap.cs").read_text(encoding="utf-8-sig")
-    sales = (RUNTIME / "RaceSales.cs").read_text(encoding="utf-8-sig")
-    if re.search(r"resultExit\.(Presented|Leave)\([^;]*\bPractice\b", bootstrap) or "game.Practice" in sales:
+    if re.search(r"resultExit\.(Presented|Leave)\([^;]*\bPractice\b", bootstrap):
         raise AssertionError("Practice must use the same preload and exit checks as every race")
-    print("PASS: staged race and practice result hooks, ad preload and option screen")
+    ads = (HERE / "RaceAds.java").read_text(encoding="utf-8")
+    assert "AndroidRaceAds.Preload()" in bootstrap and "AndroidRaceAds.TryShow" in bootstrap
+    assert "RaceSales.CanAdvertise" in bootstrap and "DrawStore()" in (scripts / "RaceHUD.Options.cs").read_text()
+    assert ads.count("current.show(a)") == 1 and "consent.canRequestAds()" in ads
+    print("PASS: Android result hooks, ad preload and separately staged billing controls")
 
 
 def font_check(tmp):

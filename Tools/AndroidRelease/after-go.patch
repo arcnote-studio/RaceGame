@@ -1,98 +1,69 @@
 --- a/Assets/Scripts/GameBootstrap.cs
 +++ b/Assets/Scripts/GameBootstrap.cs
-@@ -85,7 +85,15 @@
-         Mathf.Max(0f, raceTime - player.TotalCentis / 100f) : 0f;
-
-+#if UNITY_ANDROID && !UNITY_EDITOR && SGR_GOOGLE_PLAY
-+    readonly ResultExit resultExit = new ResultExit();
-+    internal void ResultsPainted() => resultExit.Presented(player.finished, TestRun);
-+#endif
-+
-     void Awake()
+@@ -93,4 +93,7 @@
      {
          FlightLog.Load();
 +#if UNITY_ANDROID && !UNITY_EDITOR && SGR_GOOGLE_PLAY
-+        RaceSales.Bind(this);
++        RaceSales.Bind();
 +#endif
          Plan = pending;
          pending = null;
-@@ -536,4 +544,18 @@
-         ChangingScene = true;
-         Sound.Silence();
-+#if UNITY_ANDROID && !UNITY_EDITOR && SGR_GOOGLE_PLAY
-+        var sales = RaceSales.Current;
-+        if (sales != null && phase == Phase.Results)
-+        {
-+            resultExit.Leave(player.finished && !TestRun,
-+                sales.Rights.CanAdvertise, sales.TryShow, () => LoadRound(plan));
-+            return;
-+        }
+@@ -261,5 +264,9 @@
+         phase = Phase.Countdown;
+ #if UNITY_ANDROID && !UNITY_EDITOR && SGR_ANDROID_ADS
++#if SGR_GOOGLE_PLAY
++        if (!TestRun && RaceSales.CanAdvertise) AndroidRaceAds.Preload();
++#else
+         if (!TestRun) AndroidRaceAds.Preload();
 +#endif
-+        LoadRound(plan);
-+    }
-+
-+    void LoadRound(RacePlan plan)
-+    {
-         pending = plan;
-         if (Paused) SetPaused(false);
+ #endif
+         countdown = 3f;
+@@ -550,5 +557,10 @@
+         if (phase == Phase.Results)
+         {
+-            resultExit.Leave(player.finished && !TestRun, true,
++#if SGR_GOOGLE_PLAY
++            bool free=RaceSales.CanAdvertise;
++#else
++            const bool free=true;
++#endif
++            resultExit.Leave(player.finished && !TestRun, free,
+                 resume => AndroidRaceAds.TryShow(this,resume), () => LoadRound(plan));
+             return;
 --- a/Assets/Scripts/RaceHUD.Menus.cs
 +++ b/Assets/Scripts/RaceHUD.Menus.cs
-@@ -83,4 +83,7 @@
-         if (page == Page.Title && target == Page.Difficulty) ReleaseTitle();
-         controlsTab = false;
-+#if UNITY_ANDROID && !UNITY_EDITOR && SGR_GOOGLE_PLAY
+@@ -87,4 +87,7 @@
+ #if UNITY_ANDROID && !UNITY_EDITOR && SGR_ANDROID_ADS
+         privacyTab = false;
++#if SGR_GOOGLE_PLAY
 +        storeTab = false;
 +#endif
+ #endif
          page = target;
-         cursor = target == Page.Difficulty ? (int)difficulty : 0;
-@@ -788,5 +791,8 @@
-     void DrawResults()
-     {
-+#if UNITY_ANDROID && !UNITY_EDITOR && SGR_GOOGLE_PLAY
-+        game.ResultsPainted();
-+#endif
-         if (game.Practice) { DrawPracticeResults(); return; }
-         var p=game.Plan;
-         bool cup=p.Count>1;
 --- a/Assets/Scripts/RaceHUD.Options.cs
 +++ b/Assets/Scripts/RaceHUD.Options.cs
-@@ -9,5 +9,11 @@
-     bool controlsTab;
-
--    Rect TabRect(int i) => Box(.33f+.21f*i,.042f,.19f,.101f);
-+    Rect TabRect(int i)
-+    {
-+#if UNITY_ANDROID && !UNITY_EDITOR && SGR_GOOGLE_PLAY
-+        if (StoreVisible) return Box(.316f+.169f*i,.042f,.157f,.101f);
-+#endif
-+        return Box(.33f+.21f*i,.042f,.19f,.101f);
-+    }
-     Rect OptionRow(int i) => Box(.075f,.222f+i*.18f,.85f,.131f);
-     Rect OptionCell(int row,int col,int columns)
-@@ -21,4 +27,7 @@
-     void HandleOptions()
-     {
-+#if UNITY_ANDROID && !UNITY_EDITOR && SGR_GOOGLE_PLAY
-+        if (StoreInput()) return;
-+#endif
-         if (Hit(TabRect(controlsTab?0:1)) || Input.GetKeyDown(KeyCode.Tab))
+@@ -32,4 +32,7 @@
          {
-@@ -71,4 +80,18 @@
-         Fill(Box(0,0,1,1),Panel);
-         Text(Box(.055f,.04f,.26f,.1f),"オプション",.061f,Color.white,true);
-+#if UNITY_ANDROID && !UNITY_EDITOR && SGR_GOOGLE_PLAY
-+        if (StoreVisible)
-+        {
-+            Button(TabRect(2),"広告",storeTab);
-+            if (storeTab)
-+            {
-+                Button(TabRect(0),"音量");
-+                Button(TabRect(1),"操作");
-+                Button(BackRect,"もどる");
-+                DrawStore();
-+                return;
-+            }
-+        }
+             privacyTab=true;
++#if SGR_GOOGLE_PLAY
++            storeTab=false;
 +#endif
-         Button(TabRect(0),"音量",!controlsTab);
-         Button(TabRect(1),"操作",controlsTab);
+             controlsTab=false;
+             showChoices=AndroidRaceAds.NeedsOptions();
+@@ -45,4 +48,7 @@
+                 game.Sound.Click();
+             }
++#if SGR_GOOGLE_PLAY
++            else if (StoreInput()) return;
++#endif
+             else if (Hit(OptionRow(0))) Application.OpenURL(AndroidRaceAds.PrivacyUrl);
+             else if (showChoices && Hit(OptionRow(1))) AndroidRaceAds.Privacy();
+@@ -110,4 +116,8 @@
+             Button(TabRect(1),"操作");
+             Button(BackRect,"もどる");
++#if SGR_GOOGLE_PLAY
++            if(StoreVisible && storeTab) { DrawStore(); return; }
++            if(StoreVisible) Button(OptionRow(2),"広告を非表示にする");
++#endif
+             Button(OptionRow(0),"プライバシーポリシー");
+             if(showChoices) Button(OptionRow(1),"データの設定");

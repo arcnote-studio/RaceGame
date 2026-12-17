@@ -8,7 +8,14 @@ public partial class RaceHUD
     bool inverted;
     bool controlsTab;
 
-    Rect TabRect(int i) => Box(.33f+.21f*i,.042f,.19f,.101f);
+    Rect TabRect(int i)
+    {
+#if UNITY_ANDROID && !UNITY_EDITOR && SGR_ANDROID_ADS
+        return Box(.318f+.17f*i,.042f,.16f,.101f);
+#else
+        return Box(.33f+.21f*i,.042f,.19f,.101f);
+#endif
+    }
     Rect OptionRow(int i) => Box(.075f,.222f+i*.18f,.85f,.131f);
     Rect OptionCell(int row,int col,int columns)
     {
@@ -20,6 +27,28 @@ public partial class RaceHUD
 
     void HandleOptions()
     {
+#if UNITY_ANDROID && !UNITY_EDITOR && SGR_ANDROID_ADS
+        if (Hit(TabRect(2)) || (controlsTab && Input.GetKeyDown(KeyCode.Tab)))
+        {
+            privacyTab=true;
+            controlsTab=false;
+            showChoices=AndroidRaceAds.NeedsOptions();
+            game.Sound.Click();
+            return;
+        }
+        if (privacyTab)
+        {
+            if (Hit(TabRect(0)) || Hit(TabRect(1)) || Input.GetKeyDown(KeyCode.Tab))
+            {
+                controlsTab=Hit(TabRect(1));
+                privacyTab=false;
+                game.Sound.Click();
+            }
+            else if (Hit(OptionRow(0))) Application.OpenURL(AndroidRaceAds.PrivacyUrl);
+            else if (showChoices && Hit(OptionRow(1))) AndroidRaceAds.Privacy();
+            return;
+        }
+#endif
         if (Hit(TabRect(controlsTab?0:1)) || Input.GetKeyDown(KeyCode.Tab))
         {
             controlsTab = !controlsTab;
@@ -65,11 +94,26 @@ public partial class RaceHUD
     static readonly string[] VolumeLevels = { "OFF", "25%", "50%", "75%", "100%" };
     static readonly string[] VerticalModes = { "標準", "反転" };
 
+#if UNITY_ANDROID && !UNITY_EDITOR && SGR_ANDROID_ADS
+    bool privacyTab,showChoices;
+#endif
     void DrawOptions()
     {
         if (backdrop!=null) DrawTitleArt();
         Fill(Box(0,0,1,1),Panel);
         Text(Box(.055f,.04f,.26f,.1f),"オプション",.061f,Color.white,true);
+#if UNITY_ANDROID && !UNITY_EDITOR && SGR_ANDROID_ADS
+        Button(TabRect(2),"プライバシー",privacyTab,.032f);
+        if (privacyTab)
+        {
+            Button(TabRect(0),"音量");
+            Button(TabRect(1),"操作");
+            Button(BackRect,"もどる");
+            Button(OptionRow(0),"プライバシーポリシー");
+            if(showChoices) Button(OptionRow(1),"データの設定");
+            return;
+        }
+#endif
         Button(TabRect(0),"音量",!controlsTab);
         Button(TabRect(1),"操作",controlsTab);
         Button(BackRect,"もどる");

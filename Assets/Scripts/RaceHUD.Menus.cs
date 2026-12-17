@@ -84,6 +84,9 @@ public partial class RaceHUD
         if (target == Page.Home) ReadSaves();
         if (page == Page.Title && target == Page.Difficulty) ReleaseTitle();
         controlsTab = false;
+#if UNITY_ANDROID && !UNITY_EDITOR && SGR_ANDROID_ADS
+        privacyTab = false;
+#endif
         page = target;
         cursor = target == Page.Difficulty ? (int)difficulty : 0;
         details = false;
@@ -787,6 +790,9 @@ public partial class RaceHUD
 
     void DrawResults()
     {
+#if UNITY_ANDROID && !UNITY_EDITOR && SGR_ANDROID_ADS
+        game.ResultsPainted();
+#endif
         if (game.Practice) { DrawPracticeResults(); return; }
         var p=game.Plan;
         bool cup=p.Count>1;

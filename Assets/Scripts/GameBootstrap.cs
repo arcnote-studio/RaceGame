@@ -84,6 +84,11 @@ public class GameBootstrap : MonoBehaviour
     public float CurrentLapTime => phase == Phase.Race && !player.finished ?
         Mathf.Max(0f, raceTime - player.TotalCentis / 100f) : 0f;
 
+#if UNITY_ANDROID && !UNITY_EDITOR && SGR_ANDROID_ADS
+    readonly ResultExit resultExit = new ResultExit();
+    internal void ResultsPainted() => resultExit.Presented(player.finished, TestRun);
+#endif
+
     void Awake()
     {
         FlightLog.Load();
@@ -162,6 +167,9 @@ public class GameBootstrap : MonoBehaviour
         gameObject.AddComponent<RaceBursts>().Init(this,cam);
         gameObject.AddComponent<ShotTrails>().Init(this,cam);
         if (Plan != null) StartRace();
+#if UNITY_ANDROID && !UNITY_EDITOR && SGR_ANDROID_ADS
+        else if (!TestRun) AndroidRaceAds.EnterMenu();
+#endif
     }
 
     void OnDestroy()
@@ -251,6 +259,9 @@ public class GameBootstrap : MonoBehaviour
         PlayerPrefs.Save();
         ApplySpecs();
         phase = Phase.Countdown;
+#if UNITY_ANDROID && !UNITY_EDITOR && SGR_ANDROID_ADS
+        if (!TestRun) AndroidRaceAds.Preload();
+#endif
         countdown = 3f;
         startFrame = Time.frameCount;
         readyToLaunch = rocketUsed = false;
@@ -535,6 +546,19 @@ public class GameBootstrap : MonoBehaviour
         if (ChangingScene) return;
         ChangingScene = true;
         Sound.Silence();
+#if UNITY_ANDROID && !UNITY_EDITOR && SGR_ANDROID_ADS
+        if (phase == Phase.Results)
+        {
+            resultExit.Leave(player.finished && !TestRun, true,
+                resume => AndroidRaceAds.TryShow(this,resume), () => LoadRound(plan));
+            return;
+        }
+#endif
+        LoadRound(plan);
+    }
+
+    void LoadRound(RacePlan plan)
+    {
         pending = plan;
         if (Paused) SetPaused(false);
         UnityEngine.SceneManagement.SceneManager.LoadScene(0);
