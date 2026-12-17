@@ -161,23 +161,21 @@ def plate(t, pitch, decay):
 
 
 def impacts():
-    # A single ceramic pop on a target. Put the body below the menu pings.
+    # A short upward interval confirms a target hit, even over sustained fire.
     t = clock(.106)
-    chip = .49*sample(t,"glass_breaking",2.7)*np.exp(-t/.014)
-    x = .40*glide(t,1920,1050,.004)*env(t,.00035,.021)
-    x += .50*body(t,580,280,.018)+.21*click(t,2020,.0033)+chip
-    x += .14*later(ping(t,2740,.012,1),.008)
-    save("Tag",tail(x,2021,.054,.13),.69,1.46)
+    x = .24*click(t,3101,.0026)+.34*sample(t,"clink2",2.8)*np.exp(-t/.009)
+    x += .54*ping(t,1175,.013,1.005)+.29*body(t,780,395,.011)
+    x += later(.52*ping(t,1760,.022,1.002)+.10*ping(t,2349,.015),.024)
+    save("Tag",x,.64,1.28)
 
-    # A rival's shield breaks up electronically, with a lower steel return.
+    # Rival hit: sharp armour ricochet, with a short notched hit marker.
     t = clock(.139)
-    steel = sample(t,"impactPlate_medium_001",1.89)*np.exp(-t/.032)
-    snap = .24*band(t,2022,1320,5540)*env(t,.0003,.010)
-    carrier = bend(t,2120,665,.008)
-    bite = np.sin(carrier+.67*np.sin(1.42*carrier))*env(t,.00054,.022)
-    x = .71*steel+snap+.38*bite+.45*body(t,387,116,.021)
-    x += .18*later(plate(t,613,.026),.018)
-    save("Contact",tail(x,2023,.082,.16),.73,1.75)
+    rip = .68*sample(t,"clank1",1.56)*np.exp(-t/.022)
+    rip += .33*band(t,3102,896,4400)*env(t,.00045,.009)
+    zipline = glide(t,830,2680,.018)*env(t,.0014,.021)
+    x = rip+.62*body(t,624,158,.027)+.32*zipline
+    x += later(.37*plate(t,844,.019)+.19*click(t,3103,.004),.014)
+    save("Contact",tail(x,3104,.073,.12),.71,1.56)
 
     # Destruction: the initial hit is played by the game. Leave room for it.
     t = clock(.635)
@@ -201,16 +199,15 @@ def impacts():
     x += .41*room(core,705,1.3,72)
     save("Blast",later(x,.024),.87,2.43)
 
-    # Close pilot perspective: bass pressure, armour cracking, cockpit rattle.
+    # Pilot hit: the shell rings around the listener, then the shield buckles.
     t = clock(.337)
-    thump = .86*sample(t,"lowFrequency_explosion_000",2.43)*np.exp(-t/.104)
-    thump += .7*body(t,312,81,.053)+.44*sample(t,"thud3",.95)
-    shear = sample(t,"mechanical_explosion",2.5)*np.exp(-t/.064)
-    glass = sample(t,"glass_breaking",1.37)*np.exp(-t/.060)
-    x = thump+.55*shear+.40*later(glass,.012)
-    x += .32*later(sample(t,"rattle1",2.16)*np.exp(-t/.083),.053)
-    x += .17*plate(t,316,.061)
-    save("HullHit",tail(x,2027,.188,.20),.8,2.16)
+    hull = .87*sample(t,"impactPlate_heavy_002",.81)*np.exp(-t/.086)
+    hull += .64*plate(t,173,.055)+.25*band(t,3105,296,2640)*env(t,.0003,.017)
+    shock = .79*body(t,251,68,.067)+.29*band(t,3106,75,418)*env(t,.006,.053)
+    shield = glide(t,932,143,.047,.49)*env(t,.003,.070)
+    x = hull+later(shock,.006)+.47*later(shield,.018)
+    x += .31*later(sample(t,"impactMetal_003",.88)*np.exp(-t/.054),.073)
+    save("HullHit",tail(x,3107,.206,.23),.79,1.86)
 
     t = clock(.524)
     grit = band(t,1462,720,4850)*(.58+.36*np.tanh(band(t,1463,9,52)))
@@ -224,17 +221,19 @@ def impacts():
 
 
 def shots():
-    # Fire exactly one report for each NOVA-A round. The three mono crops
-    # come from the approved Blind Front SMG takes, without their later rounds.
-    for i,(name,take,rate) in enumerate([("ShotRAPID","01",1.08),
-                                        ("RapidB","02",1.0),("RapidC","04",1.05)]):
+    # Rotary autocannon. Each 50 ms cycle has a muzzle snap, a low pressure
+    # pulse and a bolt return. Use the SMG only as a short texture underneath.
+    for i,(name,take,rate) in enumerate([("ShotRAPID","01",.81),
+                                        ("RapidB","02",.77),("RapidC","04",.85)]):
         t = clock(.094)
-        report = sample(t,"SmgSingle"+take,rate)
-        # Leave the first 13 ms dry, release into a gap before the next round.
-        report *= np.exp(-np.maximum(0,t-.013)/.017)*np.clip((.051-t)/.009,0,1)
-        x = report+.16*body(t,298,99+i*11,.018)
-        x += .105*later(report,.017)
-        save(name,tail(x,2030+i,.054,.13),.65,1.17)
+        snap = .36*band(t,3200+i,1230,7250)*env(t,.00019,.0048)
+        slap = .51*band(t,3210+i,212,1960)*env(t,.00042,.011)
+        core = .97*body(t,522+29*i,122-6*i,.013)
+        core += .59*sample(t,"SmgSingle"+take,rate)*np.exp(-t/.016)
+        bolt = .27*plate(t,769+i*37,.006)+.16*click(t,3220+i,.003)
+        x = snap+slap+core+later(bolt,.022+i*.001)
+        x *= np.clip((.047-t)/.012,0,1)
+        save(name,tail(x,3230+i,.044,.080),.65,1.61)
 
     # SWARM: pod doors and two banks of missiles, panning in pitch rather
     # than stereo so their separation survives a mono phone speaker.
@@ -272,25 +271,25 @@ def shots():
     x += .23*later(arc+crack,.091)+.11*later(arc,.155)
     save("ShotFOCUS",tail(x,2064,.30,.27),.80,2.19)
 
-    # SPREAD: short full-band blast, separating pellets, then shell ejection.
+    # SPREAD: five diverging ion streaks from a single pressure release.
     t = clock(.302)
-    x = .89*sample(t,"explosionCrunch_002",1.87)*np.exp(-t/.057)
-    x += .84*body(t,397,91,.041)+.29*click(t,2070,.007)
-    for i,at in enumerate((0,.003,.008,.016,.023)):
-        grain = band(t,2071+i,345+182*i,2570+880*i)*env(t,.00022,.018)
-        x += .32*later(grain,at)
-    eject = .50*sample(t,"mechanical1",2.24)+.21*sample(t,"rattle1",2.63)
-    x += later(eject*np.exp(-t/.054),.082)
-    save("ShotWIDE",tail(x,2078,.162,.21),.76,2.02)
+    x = .73*body(t,605,107,.043)+.27*click(t,3300,.006)
+    x += .35*band(t,3301,236,2100)*env(t,.001,.022)
+    for i,stop in enumerate((231,342,495,671,904)):
+        streak = glide(t,1660+164*i,stop,.028+i*.004,.28)
+        fizz = .25*band(t,3310+i,1224,5560)
+        x += .26*later((streak+fizz)*env(t,.001,.042+i*.004),.0028*i)
+    save("ShotWIDE",tail(x,3320,.16,.21),.75,1.78)
 
-    # BEAM: electrical ignition sweeps down to the 440 Hz sustain harmonic.
+    # BEAM: wind two oscillators up to the sustain's 220/440 Hz pair.
     t = clock(.142)
-    spark = .24*band(t,2080,1700,7900)*env(t,.0002,.005)
-    p = bend(t,2380,440,.015)
-    ion = np.sin(p+.85*np.sin(2*p)*np.exp(-t/.019))
-    x = spark+.40*ion*env(t,.00047,.033)+.24*body(t,532,220,.026)
-    x += .17*glide(t,1380,660,.023)*env(t,.003,.041)
-    save("BeamStart",tail(x,2081,.061,.10),.63,1.36)
+    x = .24*click(t,3330,.003)+.28*body(t,491,172,.018)
+    for harmonic in (1,2):
+        p = bend(t,51*harmonic,220*harmonic,.023)
+        coil = np.sin(p+.84*np.sin(3*p)*np.exp(-t/.055))
+        x += .40*coil*env(t,.002,.068)
+    x += .24*glide(t,397,1760,.031)*env(t,.003,.038)
+    save("BeamStart",x,.60,1.26)
     # Hold the original loop for the remainder of the trigger press.
     t = clock(1.5)
     vibrato = .88*np.sin(TAU*30*t)+.55*np.sin(TAU*4*t)
@@ -307,15 +306,16 @@ def shots():
     x += .59*later(sample(t,"lowFrequency_explosion_000",1.54)*np.exp(-t/.18),.021)
     x += .31*click(t,1592,.019)+.68*later(sample(t,"clank1",1.08)*np.exp(-t/.13),.128)
     save("ShotFLUX",tail(x,1593,.48,.29),.82,2.17)
-    # SURGE: one compressed plasma slug. The bass has a slower pitch envelope
-    # than the modulated laser head so it remains distinct from the rail crack.
+    # SURGE: a single broad, bass-heavy blast and a return stroke before
+    # the next projectile (320 ms). The overtone stays audible on small speakers.
     t = clock(.275)
-    p = bend(t,752,92,.036)
-    zap = np.sin(p+1.61*np.sin(1.5*p)*np.exp(-t/.058))*env(t,.00048,.046)
-    slam = .77*body(t,401,65,.052)+.45*sample(t,"explosionCrunch_000",2.56)*np.exp(-t/.062)
-    x = slam+.65*zap+.29*click(t,2090,.009)
-    x += .21*later(band(t,2091,205,1450)*env(t,.002,.053),.013)
-    save("ShotSURGE",tail(x,2092,.14,.18),.78,1.75)
+    flash = .31*click(t,3340,.007)+.50*sample(t,"impactMetal_003",2.12)*np.exp(-t/.020)
+    boom = .81*sample(t,"lowFrequency_explosion_000",2.07)*np.exp(-t/.09)
+    boom += .79*body(t,315,73,.070)+.34*band(t,3341,124,1060)*env(t,.001,.040)
+    ring = .32*plate(t,389,.036)+.21*plate(t,234,.068)
+    ram = .61*sample(t,"mechanical1",1.38)*np.exp(-t/.039)+.51*body(t,277,109,.029)
+    x = flash+boom+ring+later(ram,.088)
+    save("ShotSURGE",tail(x,3342,.179,.22),.80,2.04)
 
 
 def warnings():
@@ -350,25 +350,25 @@ def warnings():
         x += later(.32*w+.31*body(t,158,85,.098),at)
     save("HullLow",tail(x,1651,.28,.17),.71,1.48)
 
-    # Gun: three steps down, closed by a hard mechanical interlock.
+    # Gun overheating: two rapid equal-pitch pulses, then a steam jet.
     t = clock(.415)
-    x = .63*sample(t,"mechanical1",1.82)*np.exp(-t/.097)
-    for i,hz in enumerate((1245,932,622)):
-        x += later(.27*pulse(hz,.049)+.14*click(t,1660+i),i*.069)
-    x += .71*later(sample(t,"clank1",1.68)*np.exp(-t/.064),.198)
-    save("GunHot",tail(x,1665,.135,.12),.57,1.41)
+    beep = .41*pulse(985,.041)+.15*pulse(1477,.033)
+    valve = .30*sample(t,"mechanical1",2.17)*np.exp(-t/.020)
+    steam = .32*band(t,3400,1810,6850)*env(t,.002,.047)
+    steam += .24*band(t,3401,451,2010)*env(t,.016,.077)
+    x = beep+later(beep,.077)+later(valve+steam,.125)
+    save("GunHot",tail(x,3402,.108,.12),.54,1.32)
 
-    # Low paired cutoff, then a descending filtered air release. Leave a gap
-    # between the pulses so this can't be confused with the three gun tones.
+    # Shared energy loss: a continuous descending turbine and a cutoff relay.
     t = clock(.664)
-    x = .39*pulse(585,.080,.18)+.21*pulse(292.5,.094)
-    x += later(.38*pulse(390,.114,.12)+.16*pulse(195,.135),.137)
-    x += .53*sample(t,"mechanical1",1.46)*np.exp(-t/.064)
-    air = .28*band(t,2101,2440,7650)*env(t,.009,.060)
-    air += .27*band(t,2102,810,2730)*env(t,.05,.126)
-    air += .22*band(t,2103,319,854)*env(t,.068,.153)
-    x += later(air,.216)
-    save("Vent",tail(x,2104,.137,.12),.62,1.37)
+    p = bend(t,885,105,.145)
+    rotor = np.sin(p)+.36*np.sin(2*p)+.16*np.sin(3*p)
+    rotor *= .76+.24*np.cos(bend(t,52,7,.144))
+    x = .46*rotor*env(t,.004,.24)+.21*body(t,462,102,.045)
+    x += .21*band(t,3410,211,1490)*env(t,.016,.102)
+    latch = .43*sample(t,"clank1",1.34)*np.exp(-t/.048)+.39*body(t,247,76,.033)
+    x += later(latch,.339)
+    save("Vent",tail(x,3411,.134,.13),.60,1.26)
 
 
 def interface():
@@ -388,11 +388,12 @@ def interface():
     sign("Lap",[(0,740),(.091,1109),(.167,1480),(.256,2217)],.864,.136,.75)
     sign("Repair",[(0,660),(.045,831),(.091,989),(.139,1319)],.651,.105,.70)
     sign("Ready",[(0,990),(.058,1485),(.108,1980)],.431,.081,.71)
-    # Empty trigger with a spring returning to rest.
+    # Empty trigger: dry detent followed by a muted electronic refusal.
     t = clock(.152)
-    x = .63*sample(t,"mechanical1",2.43)*np.exp(-t/.019)+.32*plate(t,1135,.012)
-    x += .37*later(sample(t,"clank1",2.14)*np.exp(-t/.027)+.42*plate(t,692,.018),.057)
-    save("Dry",x,.67,2.09)
+    x = .43*click(t,3420,.003)+.56*plate(t,687,.008)
+    buzz = np.tanh(2.3*np.sin(bend(t,387,202,.015)))
+    x += .43*later(buzz*env(t,.001,.025),.009)
+    save("Dry",x,.62,1.26)
 
     # The two halves of the wordmark meet at 460 ms. Keep the music's
     # downbeat clear of long tuned notes; follow it with a wing passing by.

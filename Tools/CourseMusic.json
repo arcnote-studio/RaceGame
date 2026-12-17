@@ -98,17 +98,17 @@
     "caption": "Instrumental, 184 BPM, high speed futuristic arcade racing game soundtrack, electric guitar and synthesizer. Cavern sprint, high speed industrial techno rock. Cascading crystalline high synth arpeggios echo around syncopated heavy electric guitar chugs and a piercing melodic solo, powerful fast four on the floor beat with metallic accents. Full band throughout, immediate hook, clear wide mix."
   },
   "Undertow": {
-    "key": "C# minor",
-    "seed": 922103,
+    "key": "D minor",
+    "seed": 948303,
     "strength": 0,
-    "render_bpm": 182,
-    "bpm": 180,
+    "render_bpm": 194,
+    "bpm": 192,
     "bars": 24,
-    "start": 31.942,
-    "seconds": 32.0,
-    "blend_ms": 76,
+    "start": 30.095,
+    "seconds": 30.0,
+    "blend_ms": 67,
     "lufs": -13.4,
-    "caption": "Instrumental, 182 BPM, high speed futuristic arcade racing game soundtrack, electric guitar and synthesizer. Deep sea cyberpunk drum and bass metal. A cold resonant underwater synth sequence and fast growling reese bass race underneath a soaring distorted guitar melody. Hard rolling breaks and explosive snare, dark and propulsive, deep pressure. Full band throughout, immediate hook, clear wide mix."
+    "caption": "Instrumental, 194 BPM, Relentless industrial speed metal for a deep ocean tunnel race. Huge low drop-D palm muted electric guitar riff in tight straight sixteenths, very fast thundering double kick drums, hard snare, snarling sawtooth synth ostinato. Dark, tense, brutal. A repeating four-note hook rises over pounding power chords. Futuristic high speed racing game soundtrack. Strict straight 4/4 beat, simple minor triads and fifths. Full energy from the first beat through the end, hard hitting, clear stereo production."
   },
   "Crosswind": {
     "key": "Ab major",
@@ -159,17 +159,17 @@
     "caption": "Instrumental, fast J-rock, pop punk, melodic speed metal, high speed racing rock, hard driving riffing guitars, shredding lead guitar solo, ferocious drums with quick fills. Instrumental chorus."
   },
   "HeatHaze": {
-    "key": "D minor",
-    "seed": 922105,
+    "key": "G minor",
+    "seed": 951305,
     "strength": 0,
-    "render_bpm": 180,
-    "bpm": 180,
-    "bars": 32,
-    "start": 20.635,
-    "seconds": 42.666667,
-    "blend_ms": 78,
+    "render_bpm": 192,
+    "bpm": 190,
+    "bars": 24,
+    "start": 32.829,
+    "seconds": 30.315789,
+    "blend_ms": 66,
     "lufs": -13.4,
-    "caption": "Instrumental, 180 BPM, high speed futuristic arcade racing game soundtrack, electric guitar and synthesizer. Scorching desert highway electro metal. Exotic harmonic minor electric guitar bends and rapid picked riffs answer a staccato trance synthesizer, galloping palm muted guitars, tight snare and double kick, wild and urgent. Full band throughout, immediate hook, clear wide mix."
+    "caption": "Instrumental. 192 BPM super eurobeat, hard dance, high velocity arcade street racing anthem, strict straight 4/4 dance kick every beat. Soaring distorted electric guitar playing a simple repeated minor scale hook over pounding octave synth bass, brilliant layers of saw synthesizer riffs, furious straight sixteenth note arpeggios. Loud racing drums from the first bar to the end. Full throttle, blazing hot desert highway dash, vivid and crisp."
   },
   "Lagoon": {
     "key": "A major",
@@ -320,42 +320,42 @@
     "caption": "Instrumental, 192 BPM, high speed futuristic arcade racing game soundtrack, electric guitar and synthesizer. Magnetic acceleration launch, futuristic industrial metal and hardcore techno. Heavy low guitar riffs in fast sixteenth notes, laser-like ascending synth runs, pounding electronic kick drum, sharp metallic snare, urgent powerful forward momentum. Full band throughout, immediate hook, clear wide mix."
   },
   "Refraction": {
-    "key": "A major",
-    "seed": 922127,
+    "key": "B minor",
+    "seed": 948327,
     "strength": 0,
-    "render_bpm": 176,
-    "bpm": 174,
+    "render_bpm": 188,
+    "bpm": 192,
     "bars": 32,
-    "start": 22.093,
-    "seconds": 44.137931,
-    "blend_ms": 70,
+    "start": 24.871,
+    "seconds": 40.0,
+    "blend_ms": 68,
     "lufs": -13.4,
-    "caption": "Instrumental, 176 BPM, high speed futuristic arcade racing game soundtrack, electric guitar and synthesizer. Prismatic sea, uplifting high speed trance rock. Iridescent glistening synthesizer arpeggios, bright bold singing electric guitar solo, sidechained supersaw chords and rapid dance drums with restless bass octaves. Radiant, weightless and euphoric. Full band throughout, immediate hook, clear wide mix."
+    "caption": "Instrumental, 188 BPM, Melodic happy hardcore, high speed rave, futuristic ocean race. Relentless straight four on the floor dance kick, pounding offbeat bass, very fast sparkling gated synth arpeggios, wide euphoric supersaw anthem with a sharp electric guitar power chord backing. Brilliant soaring simple melody with a rapid answer. Futuristic high speed racing game soundtrack. Strict straight 4/4 beat, simple minor triads and fifths. Full energy from the first beat through the end, hard hitting, clear stereo production."
   },
   "Axial": {
-    "key": "F minor",
-    "seed": 922128,
+    "key": "E minor",
+    "seed": 948328,
     "strength": 0,
-    "render_bpm": 196,
-    "bpm": 192,
-    "bars": 24,
-    "start": 22.117,
-    "seconds": 30.0,
-    "blend_ms": 70,
+    "render_bpm": 200,
+    "bpm": 200,
+    "bars": 32,
+    "start": 19.78,
+    "seconds": 38.4,
+    "blend_ms": 62,
     "lufs": -13.4,
-    "caption": "Instrumental, 196 BPM, high speed futuristic arcade racing game soundtrack, electric guitar and synthesizer. Zero gravity tunnel race. Neurofunk drum and bass and technical metal, machine tight electric guitar picking, spiralling stereo synth scales, huge rolling bass and relentless rapid snare breaks, intense twisting hook. Full band throughout, immediate hook, clear wide mix."
+    "caption": "Instrumental, 200 BPM, Cyberpunk hard techno meets heavy metal. High velocity tunnel sprint. Powerful straight four on the floor distorted kick drums on every beat, rapid mechanical sixteenth note bass sequence, aggressive staccato electric guitar power chords and a rotating hypnotic acid synthesizer riff. Unstoppable intense mechanical acceleration. Futuristic high speed racing game soundtrack. Strict straight 4/4 beat, simple minor triads and fifths. Full energy from the first beat through the end, hard hitting, clear stereo production."
   },
   "Sirocco": {
     "key": "A minor",
-    "seed": 922129,
+    "seed": 948329,
     "strength": 0,
-    "render_bpm": 182,
-    "bpm": 180,
+    "render_bpm": 196,
+    "bpm": 196,
     "bars": 32,
-    "start": 20.62,
-    "seconds": 42.666667,
-    "blend_ms": 69,
+    "start": 16.837,
+    "seconds": 39.183673,
+    "blend_ms": 72,
     "lufs": -13.4,
-    "caption": "Instrumental, 182 BPM, high speed futuristic arcade racing game soundtrack, electric guitar and synthesizer. Sandstone canyon dash. Fast electronic rock with Middle Eastern melodic electric guitar runs, bright phrygian synth lead, rolling tom fills and relentless double time drums, stuttering guitar accents under a sweeping memorable chorus. Full band throughout, immediate hook, clear wide mix."
+    "caption": "Instrumental, 196 BPM, Heroic melodic power metal, breakneck final sprint through a canyon. Very fast nonstop double bass drums under galloping distorted rhythm guitars, soaring harmonized twin lead electric guitars in straight sixteenths with a memorable determined melody. Rapid bright synthesizer runs. Triumphant, fiery, epic. Futuristic high speed racing game soundtrack. Strict straight 4/4 beat, simple minor triads and fifths. Full energy from the first beat through the end, hard hitting, clear stereo production."
   }
 }
