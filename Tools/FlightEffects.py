@@ -1,10 +1,12 @@
 """SKY GUN RACE effects. Run python Tools/FlightEffects.py at the project root.
-Original DSP, CC0 layers and single rounds from Blind Front. See AudioSources/README.md.
+Requires numpy, scipy and soundfile. See AudioSources/README.md for recording credits.
 """
 from pathlib import Path
 import wave
 
 import numpy as np
+import soundfile as sf
+from scipy.signal import resample_poly
 
 RATE = 48000
 OUT = Path("Assets/Resources/RaceAudio")
@@ -126,6 +128,23 @@ def save(name, x, peak=.8, drive=1.55, loop=False):
           (name, round(len(x)/48), peak, 10*np.log10(np.mean(x*x))))
 
 
+def use_recording(cue, source, duration_ms, peak, trim_ms=0):
+    """Keep one Kenney recording at its native pitch. Leave room for WebGL AAC."""
+    raw, sr = sf.read(SOURCES / "Kenney" / (source + ".ogg"), always_2d=True)
+    start = round(sr * trim_ms / 1000)
+    mono = raw[start:].mean(axis=1)
+    wave48 = resample_poly(mono, RATE, sr)
+    lead = round(RATE * .014)
+    pcm = np.zeros(round(RATE * duration_ms / 1000))
+    sample_count = min(len(wave48), len(pcm) - lead)
+    clip = wave48[:sample_count].copy()
+    fade = min(round(.010 * RATE), len(clip))
+    clip[-fade:] *= np.linspace(1, 0, fade)
+    pcm[lead:lead+sample_count] = clip * (peak / np.max(np.abs(clip)))
+    sf.write(OUT / (cue + ".wav"), pcm, RATE, subtype="PCM_16")
+    print(f"{cue:14} {duration_ms:4d} ms   {source}.ogg")
+
+
 def save_attack(name, x, peak, drive):
     # In Unity WebGL the decoded clip is attenuated for about 12 ms at
     # the start. Keep the transient after that window. The existing release
@@ -168,21 +187,8 @@ def plate(t, pitch, decay):
 
 
 def impacts():
-    # A short upward interval confirms a target hit, even over sustained fire.
-    t = clock(.106)
-    x = .24*click(t,3101,.0026)+.34*sample(t,"clink2",2.8)*np.exp(-t/.009)
-    x += .54*ping(t,1175,.013,1.005)+.29*body(t,780,395,.011)
-    x += later(.52*ping(t,1760,.022,1.002)+.10*ping(t,2349,.015),.024)
-    save_attack("Tag",x,.64,1.28)
-
-    # Rival hit: sharp armour ricochet, with a short notched hit marker.
-    t = clock(.139)
-    rip = .68*sample(t,"clank1",1.56)*np.exp(-t/.022)
-    rip += .33*band(t,3102,896,4400)*env(t,.00045,.009)
-    zipline = glide(t,830,2680,.018)*env(t,.0014,.021)
-    x = rip+.62*body(t,624,158,.027)+.32*zipline
-    x += later(.37*plate(t,844,.019)+.19*click(t,3103,.004),.014)
-    save_attack("Contact",tail(x,3104,.073,.12),.71,1.56)
+    use_recording("Tag", "impactGlass_light_004", 106, 0.78)
+    use_recording("Contact", "impactMetal_light_001", 139, 0.74)
 
     # Destruction: the initial hit is played by the game. Leave room for it.
     t = clock(.635)
@@ -206,15 +212,7 @@ def impacts():
     x += .41*room(core,705,1.3,72)
     save("Blast",later(x,.024),.87,2.43)
 
-    # Pilot hit: the shell rings around the listener, then the shield buckles.
-    t = clock(.337)
-    hull = .87*sample(t,"impactPlate_heavy_002",.81)*np.exp(-t/.086)
-    hull += .64*plate(t,173,.055)+.25*band(t,3105,296,2640)*env(t,.0003,.017)
-    shock = .79*body(t,251,68,.067)+.29*band(t,3106,75,418)*env(t,.006,.053)
-    shield = glide(t,932,143,.047,.49)*env(t,.003,.070)
-    x = hull+later(shock,.006)+.47*later(shield,.018)
-    x += .31*later(sample(t,"impactMetal_003",.88)*np.exp(-t/.054),.073)
-    save_attack("HullHit",tail(x,3107,.206,.23),.79,1.86)
+    use_recording("HullHit", "impactPlate_heavy_000", 337, 0.85)
 
     t = clock(.524)
     grit = band(t,1462,720,4850)*(.58+.36*np.tanh(band(t,1463,9,52)))
@@ -278,25 +276,9 @@ def shots():
     x += .23*later(arc+crack,.091)+.11*later(arc,.155)
     save("ShotFOCUS",tail(x,2064,.30,.27),.80,2.19)
 
-    # SPREAD: five diverging ion streaks from a single pressure release.
-    t = clock(.302)
-    x = .73*body(t,605,107,.043)+.27*click(t,3300,.006)
-    x += .35*band(t,3301,236,2100)*env(t,.001,.022)
-    for i,stop in enumerate((231,342,495,671,904)):
-        streak = glide(t,1660+164*i,stop,.028+i*.004,.28)
-        fizz = .25*band(t,3310+i,1224,5560)
-        x += .26*later((streak+fizz)*env(t,.001,.042+i*.004),.0028*i)
-    save_attack("ShotWIDE",tail(x,3320,.16,.21),.75,1.78)
+    use_recording("ShotWIDE", "laserSmall_003", 302, 0.78)
+    use_recording("BeamStart", "phaserUp6", 274, 0.58, trim_ms=66)
 
-    # BEAM: wind two oscillators up to the sustain's 220/440 Hz pair.
-    t = clock(.142)
-    x = .24*click(t,3330,.003)+.28*body(t,491,172,.018)
-    for harmonic in (1,2):
-        p = bend(t,51*harmonic,220*harmonic,.023)
-        coil = np.sin(p+.84*np.sin(3*p)*np.exp(-t/.055))
-        x += .40*coil*env(t,.002,.068)
-    x += .24*glide(t,397,1760,.031)*env(t,.003,.038)
-    save_attack("BeamStart",x,.60,1.26)
     # Hold the original loop for the remainder of the trigger press.
     t = clock(1.5)
     vibrato = .88*np.sin(TAU*30*t)+.55*np.sin(TAU*4*t)
@@ -313,16 +295,7 @@ def shots():
     x += .59*later(sample(t,"lowFrequency_explosion_000",1.54)*np.exp(-t/.18),.021)
     x += .31*click(t,1592,.019)+.68*later(sample(t,"clank1",1.08)*np.exp(-t/.13),.128)
     save("ShotFLUX",tail(x,1593,.48,.29),.82,2.17)
-    # SURGE: a single broad, bass-heavy blast and a return stroke before
-    # the next projectile (320 ms). The overtone stays audible on small speakers.
-    t = clock(.275)
-    flash = .31*click(t,3340,.007)+.50*sample(t,"impactMetal_003",2.12)*np.exp(-t/.020)
-    boom = .81*sample(t,"lowFrequency_explosion_000",2.07)*np.exp(-t/.09)
-    boom += .79*body(t,315,73,.070)+.34*band(t,3341,124,1060)*env(t,.001,.040)
-    ring = .32*plate(t,389,.036)+.21*plate(t,234,.068)
-    ram = .61*sample(t,"mechanical1",1.38)*np.exp(-t/.039)+.51*body(t,277,109,.029)
-    x = flash+boom+ring+later(ram,.088)
-    save_attack("ShotSURGE",tail(x,3342,.179,.22),.80,2.04)
+    use_recording("ShotSURGE", "laserLarge_001", 310, 0.75)
 
 
 def warnings():
@@ -395,12 +368,7 @@ def interface():
     sign("Lap",[(0,740),(.091,1109),(.167,1480),(.256,2217)],.864,.136,.75)
     sign("Repair",[(0,660),(.045,831),(.091,989),(.139,1319)],.651,.105,.70)
     sign("Ready",[(0,990),(.058,1485),(.108,1980)],.431,.081,.71)
-    # Empty trigger: dry detent followed by a muted electronic refusal.
-    t = clock(.152)
-    x = .43*click(t,3420,.003)+.56*plate(t,687,.008)
-    buzz = np.tanh(2.3*np.sin(bend(t,387,202,.015)))
-    x += .43*later(buzz*env(t,.001,.025),.009)
-    save_attack("Dry",x,.62,1.26)
+    use_recording("Dry", "switch_002", 158, 0.82)
 
     # The two halves of the wordmark meet at 460 ms. Keep the music's
     # downbeat clear of long tuned notes; follow it with a wing passing by.

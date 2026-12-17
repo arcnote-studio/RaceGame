@@ -37,7 +37,7 @@ Kenney の各パッケージに同梱された License.txt で CC0 1.0、商用�
 | 命中、損傷、空撃ち | 的はガラス質、敵機は金属の2連打。被弾は装甲の低い響き、壁は摩擦、空撃ちは引き金の戻り |
 | 後方接近、低耐久、射撃過熱、共通エネルギー過熱 | 高低2組、ゆっくり下がる2音、3段下降とラッチ、回転低下と排気の順に区別 |
 
-プロジェクト直下で `python Tools/FlightEffects.py` を実行すると48 kHzモノラルの収録WAVを出力します。Python 3.12、NumPy 2.3.5で検証しました。レース中の音量制御と再生条件は `Assets/Scripts/SoundFx.cs` にあります。
+プロジェクト直下で `python Tools/FlightEffects.py` を実行すると48 kHzモノラルの収録WAVを出力します。Python 3.12、NumPy 2.3.5、SciPy 1.17.0、SoundFile 0.13.1で検証しました。レース中の音量制御と再生条件は `Assets/Scripts/SoundFx.cs` にあります。
 
 ## 2026年12月18日の射撃・命中・過熱音
 
@@ -51,8 +51,23 @@ NOVA-A は『惑星戦線 ― ブラインドフロント』で採用した Adob
 
 `FlightEffects.py` ではこの単発音を薄く重ね、短い破裂音と低い打音を前に出します。22〜24 ms後にボルトの戻る作動音を入れ、次の発射までに減衰させています。発射間隔は従来どおり50 msです。
 
-- S17 は4回に分けた噴射、S19 は放電と低い衝撃。S20 は5つの音程に広がる拡散弾、S21 は220 Hzと440 Hzの持続音へ立ち上がる起動音、S24 は重い砲撃と88 ms後の反動です。S22 のビーム持続音は従来どおりです。
-- S25 は的への命中を知らせる上昇する2音、S27 は敵機の装甲に当たる短い金属音、S28 は自機の装甲が響いた後に下がる電子音です。
-- S32 は引き金のクリックと短くくぐもった電子音。S35 は同じ高さの警告音2回と蒸気、S36 は回転が落ちる発電機と停止時の作動音で区別します。
+- S17 は4回に分けた噴射、S19 は放電と低い衝撃です。
+- S35 は同じ高さの警告音2回と蒸気、S36 は回転が落ちる発電機と停止時の作動音で区別します。
 
-WebGL版をEdgeで再生すると、デコード後の先頭約12 msの振幅が小さくなり、機関銃の最初の衝撃が消えていました。S14〜16・S20・S21・S24・S25・S27・S28・S32・S35・S36は `save_attack` で音の立ち上がりを14 ms後に移し、末尾の余韻を既存のフェード内で収めています。各ファイルの長さ、武器の発射間隔、ビーム持続音のループは変更していません。
+## 2026年12月18日　配布素材を単独で使う7点
+
+配布元は [Kenney](https://kenney.nl/) です。各配布ページとZIPに同梱された License.txt で [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/deed.ja) を確認しました。商用ゲームに利用でき、クレジットは任意です。ZIP内の Audio フォルダから採用したOggをそのまま `Tools/AudioSources/Kenney` に保存しています。表のハッシュは原音のSHA-256の先頭16桁です。
+
+| 番号 | 用途 | 配布ページ | ファイル名 | ハッシュ | 収録先 |
+| --- | --- | --- | --- | --- | --- |
+| S20 | 拡散弾 | [Sci-fi Sounds](https://kenney.nl/assets/sci-fi-sounds) | laserSmall_003.ogg | cfa4391ca280933f | ShotWIDE.wav |
+| S21 | ビーム起動 | [Digital Audio](https://kenney.nl/assets/digital-audio) | phaserUp6.ogg | 39616fbeb3cf2828 | BeamStart.wav |
+| S24 | 高威力弾 | [Sci-fi Sounds](https://kenney.nl/assets/sci-fi-sounds) | laserLarge_001.ogg | e678aca631495b7d | ShotSURGE.wav |
+| S25 | 的に命中 | [Impact Sounds](https://kenney.nl/assets/impact-sounds) | impactGlass_light_004.ogg | f535b7cb7835400d | Tag.wav |
+| S27 | 敵機に命中 | [Impact Sounds](https://kenney.nl/assets/impact-sounds) | impactMetal_light_001.ogg | fba69c467ddd85da | Contact.wav |
+| S28 | 自機の被弾 | [Impact Sounds](https://kenney.nl/assets/impact-sounds) | impactPlate_heavy_000.ogg | 112d4f93ddcc370b | HullHit.wav |
+| S32 | 空撃ち | [Interface Sounds](https://kenney.nl/assets/interface-sounds) | switch_002.ogg | 6fc395be2ad1f99c | Dry.wav |
+
+各音は `Tools/FlightEffects.py` の `use_recording` でモノラル化し、48 kHz・16 bitで保存します。音程と再生速度を保ったままそれぞれの使用尺と音量に合わせ、末尾の10 msをフェードします。S21のみ先頭の空白を66 ms取り除いています。音の合成、別素材との重ね合わせ、残響の追加は行っていません。S22の照射ループは従来のままです。
+
+WebGL版で先頭約12 msの音が弱くなるため、この7点は音源の前に14 msの無音を設けています。S14〜16・S35・S36は従来どおり `save_attack` で立ち上がりを14 ms後に移しています。
