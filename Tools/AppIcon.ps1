@@ -39,21 +39,22 @@ try {
         throw 'Expected square PNGs with a transparent cutout in Racer.png.'
     }
     # Play applies its own mask. Keep the artwork opaque right to the edges.
-    Add-IconLayer $store $sky -92 -157 751
-    Add-IconLayer $store $jet 33 29 463
+    Add-IconLayer $store $sky 0 0 512
+    Add-IconLayer $store $jet 0 16 498
     $store.Save("$destination/SkyIcon.png", [ImageFormat]::Png)
 
-    # Android masks the inner 72dp of a 108dp canvas. Fit the ship inside the central 66dp.
-    # Position the ring across the flight path, with both arcs inside a round mask.
-    $skyX, $skyY, $skySide = -15, -25, 460
+    # Android masks the inner 72dp of a 108dp canvas. Keep the ship, tracers and
+    # both exhausts together on the moving layer inside the central 66dp.
+    $skyX, $skyY, $skySide = -95, -95, 527
+    $jetX, $jetY, $jetSide = 85, 103, 246
     Add-IconLayer $back $sky $skyX $skyY $skySide
-    Add-IconLayer $front $jet 122 104 222
+    Add-IconLayer $front $jet $jetX $jetY $jetSide
     $back.Save("$destination/SkyIconBackground.png", [ImageFormat]::Png)
     $front.Save("$destination/SkyIconForeground.png", [ImageFormat]::Png)
 
     # API 25 needs a flattened disk. Crop the same 72dp viewport at 3x before downsampling.
     Add-IconLayer $crop $sky (($skyX-72)*3) (($skyY-72)*3) ($skySide*3)
-    Add-IconLayer $crop $jet 150 96 666
+    Add-IconLayer $crop $jet (($jetX-72)*3) (($jetY-72)*3) ($jetSide*3)
     $g = [Graphics]::FromImage($crop)
     try {
         $g.CompositingMode = 'SourceCopy'
