@@ -12,13 +12,20 @@ function New-IconLayer([int]$Size) {
     [Bitmap]::new($Size, $Size, [PixelFormat]::Format32bppArgb)
 }
 
-function Add-IconLayer($Canvas, $Image, [int]$X, [int]$Y, [int]$Side) {
+function Add-IconLayer($Canvas, $Image, [int]$X, [int]$Y, [int]$Side, [float]$Roll = 0) {
     $graphics = [Graphics]::FromImage($Canvas)
     $options = [ImageAttributes]::new()
     try {
         $options.SetWrapMode([WrapMode]::TileFlipXY)
         $graphics.InterpolationMode = 'HighQualityBicubic'
         $graphics.PixelOffsetMode = 'HighQuality'
+        if ($Roll) {
+            $cx = $X + $Side / 2.0
+            $cy = $Y + $Side / 2.0
+            $graphics.TranslateTransform($cx, $cy)
+            $graphics.RotateTransform($Roll)
+            $graphics.TranslateTransform(-$cx, -$cy)
+        }
         $rect = [Rectangle]::new($X, $Y, $Side, $Side)
         $graphics.DrawImage($Image, $rect, 0, 0, $Image.Width, $Image.Height, [GraphicsUnit]::Pixel, $options)
     } finally {
@@ -38,23 +45,25 @@ try {
     if ($sky.Width -ne $sky.Height -or $jet.Width -ne $jet.Height -or $jet.GetPixel(0,0).A -ne 0) {
         throw 'Expected square PNGs with a transparent cutout in Racer.png.'
     }
-    # Play applies its own mask. Keep the artwork opaque right to the edges.
-    Add-IconLayer $store $sky 0 0 512
-    Add-IconLayer $store $jet 0 16 498
+    # The master is head-on. Rotate the entire foreground once so both
+    # bursts stay aligned with their barrels. Keep the clouds clear of the shots.
+    $roll = 38
+    Add-IconLayer $store $sky 0 0 571
+    Add-IconLayer $store $jet 6 37 452 $roll
     $store.Save("$destination/SkyIcon.png", [ImageFormat]::Png)
 
     # Android masks the inner 72dp of a 108dp canvas. Keep the ship, tracers and
     # both exhausts together on the moving layer inside the central 66dp.
-    $skyX, $skyY, $skySide = -95, -95, 527
-    $jetX, $jetY, $jetSide = 85, 103, 246
+    $skyX, $skyY, $skySide = -35, -35, 467
+    $jetX, $jetY, $jetSide = 96, 103, 236
     Add-IconLayer $back $sky $skyX $skyY $skySide
-    Add-IconLayer $front $jet $jetX $jetY $jetSide
+    Add-IconLayer $front $jet $jetX $jetY $jetSide $roll
     $back.Save("$destination/SkyIconBackground.png", [ImageFormat]::Png)
     $front.Save("$destination/SkyIconForeground.png", [ImageFormat]::Png)
 
     # API 25 needs a flattened disk. Crop the same 72dp viewport at 3x before downsampling.
     Add-IconLayer $crop $sky (($skyX-72)*3) (($skyY-72)*3) ($skySide*3)
-    Add-IconLayer $crop $jet (($jetX-72)*3) (($jetY-72)*3) ($jetSide*3)
+    Add-IconLayer $crop $jet (($jetX-72)*3) (($jetY-72)*3) ($jetSide*3) $roll
     $g = [Graphics]::FromImage($crop)
     try {
         $g.CompositingMode = 'SourceCopy'
