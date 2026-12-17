@@ -49,8 +49,8 @@ public class Racer
 
     public void KnockOutRival()
     {
+        // 撃墜点は上部の撃墜通知にまとめ、照準横には的の得点だけを出す。
         Knockouts++;
-        ShowPoints(KnockoutPoints);
     }
 
     void ShowPoints(int points)

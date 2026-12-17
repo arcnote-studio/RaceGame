@@ -581,6 +581,14 @@ public partial class RaceHUD : MonoBehaviour
         return new Rect(pt.x-.59f*size,pt.y-.59f*size,1.18f*size,1.18f*size);
     }
 
+    // チューブ内の回転指示や分岐・障害物の案内を撃墜通知より優先する。
+    void GuidePlate(Rect rect)
+    {
+        Fill(rect,Navy);
+        float until=game.cannon.DownUntil;
+        if (until>Time.time && rect.Overlaps(DownRect)) downLeftUntil=until;
+    }
+
     void DrawFeature(HoverShip ship)
     {
         var track=game.track;
@@ -590,7 +598,7 @@ public partial class RaceHUD : MonoBehaviour
         var center=TextAnchor.MiddleCenter;
         if(Time.time<ship.ObstacleUntil)
         {
-            Fill(plate,Navy);
+            GuidePlate(plate);
             Label(plate,"HP  -"+ship.ObstacleDamage,.034f,center,new Color(1,.52f,.33f),true);
             return;
         }
@@ -598,14 +606,14 @@ public partial class RaceHUD : MonoBehaviour
         {
             plate.width=u*.70f;
             plate.center=new Vector2(Screen.width*.5f,plate.center.y);
-            Fill(plate,Navy);
+            GuidePlate(plate);
             Label(plate,fork.vertical?"上  超加速　／　下  金の的":"左  近道　／　右  的",.033f,center,Frost);
             return;
         }
         var h=track.Approach(ship.Progress,525,out float distance);
         if(h!=null)
         {
-            Fill(plate,Navy);
+            GuidePlate(plate);
             Label(plate,h.Cue+"    "+Mathf.CeilToInt(distance)+" m",.033f,center,Lemon,true);
             return;
         }
@@ -620,14 +628,14 @@ public partial class RaceHUD : MonoBehaviour
                 float miss=Vector3.Cross(ship.MoveDir,ray).magnitude;
                 if(miss>rock.radius+22 || Vector3.Dot(ship.MoveDir,ray)<0) return;
             }
-            Fill(plate,Navy);
+            GuidePlate(plate);
             Label(plate,hit?"HP  -"+HoverShip.MeteorDamage:"METEOR    "+Mathf.CeilToInt(gap)+" m",
                 .034f,center,new Color(1,.51f,.36f),true);
             return;
         }
         if(track.NearFeature(ship.Progress,590,0,out var entry,out float d))
         {
-            Fill(plate,Navy);
+            GuidePlate(plate);
             if(track.CourseId==Track.HighriseId)
             {
                 for(int side=-1;side<=1;side+=2)
@@ -642,7 +650,7 @@ public partial class RaceHUD : MonoBehaviour
         }
         else if(Time.time<ship.PassageUntil && ship.LastPassage!=HoverShip.Passage.None)
         {
-            Fill(plate,Navy);
+            GuidePlate(plate);
             bool hot=ship.LastPassage==HoverShip.Passage.Heat;
             Label(plate,hot?"HEAT   /   -22% SPEED":ship.LastPassage==HoverShip.Passage.Clean?"CLEAR":"CHARGED",
                 .037f,center,hot?new Color(1,.46f,.19f):Frost,true);
@@ -700,7 +708,7 @@ public partial class RaceHUD : MonoBehaviour
                 string cue=Mathf.Abs(turn)<23 ? (gate.super?"SUPER":kind) : choice?"左 / 右":turn>0 ? "右に回転" : "左に回転";
                 if(gate.super) color=new Color(1,.52f,.43f);
                 var strip=new Rect((Screen.width-.39f*u)*.5f,(kind=="HP+"?.273f:.218f)*u,.39f*u,.05f*u);
-                Fill(strip,Navy);
+                GuidePlate(strip);
                 Label(new Rect(strip.x,strip.y,.22f*u,strip.height),cue,.027f,TextAnchor.MiddleCenter,color,true);
                 Label(new Rect(strip.x+.22f*u,strip.y,.15f*u,strip.height),Mathf.CeilToInt(ahead)+" m",.027f,TextAnchor.MiddleRight,color,true);
                 return;
@@ -713,7 +721,7 @@ public partial class RaceHUD : MonoBehaviour
             float width=(gate.total>1?.312f:.242f)*u;
             var rect=new Rect(sp.x-width*.5f,y+.051f*u,width,.044f*u);
             if(rect.Overlaps(MapArea)) continue;
-            Fill(rect,Navy);
+            GuidePlate(rect);
             string counter=gate.total>1?" "+gate.step+"/"+gate.total:"";
             Label(rect,(gate.super?"SUPER":gate.apex?"APEX":kind)+counter+"  "+Mathf.CeilToInt(ahead)+" m",.026f,TextAnchor.MiddleCenter,gate.super?new Color(1,.54f,.46f):color);
             return;
@@ -736,17 +744,67 @@ public partial class RaceHUD : MonoBehaviour
         Fill(timer,ink);
     }
 
+    // CPの下、加速表示の上。案内と重なったら、その通知が消えるまでHPの下に寄せる。
+    float downLeftUntil;
+    Rect DownRect => new Rect(Screen.width*.5f-.352f*Unit,.237f*Unit,.704f*Unit,.075f*Unit);
+
+    void DrawDown(MainCannon gun,bool busy)
+    {
+        float u=Unit;
+        float left=gun.DownUntil-Time.time;
+        if (left<=0) return;
+        float age=MainCannon.DownDuration-left;
+        float enter=1-Mathf.SmoothStep(0,1,age/.18f);
+        float alpha=Mathf.SmoothStep(0,1,left/.26f);
+        var r=DownRect;
+        if (busy || downLeftUntil>Time.time)
+        {
+            downLeftUntil=gun.DownUntil;
+            r.x=SidePad+.054f*u;
+            r.y=.258f*u;
+            r.width=Mathf.Min(r.width,Screen.width*.5f-r.x-.23f*u);
+        }
+        r.x-=enter*.026f*u;
+        float accent=Mathf.SmoothStep(0,1,age/.32f);
+        Color gold=Color.Lerp(Color.white,Lemon,accent);
+        gold.a=alpha;
+        var ink=new Color(.012f,.035f,.092f,alpha);
+        bool compact=r.width<.54f*u;
+        float scoreWidth=r.width*(compact?.43f:.316f);
+        var score=new Rect(r.xMax-scoreWidth,r.y,scoreWidth,r.height);
+
+        // 斜めの帯に光が走る。文字は傾けず、数字だけ加速表示と同じ書体を使う。
+        var before=GUI.matrix;
+        var skew=Matrix4x4.identity;
+        skew.m01=-.22f;
+        skew.m03=.22f*r.center.y;
+        GUI.matrix=before*skew;
+        Fill(r,new Color(.01f,.043f,.108f,.91f*alpha));
+        Fill(new Rect(r.x-.012f*u,r.y,.008f*u,r.height),gold);
+        Fill(score,gold);
+        Fill(new Rect(r.x,r.yMax-.005f*u,r.width*accent,.005f*u),gold);
+        if (accent<1)
+            Fill(new Rect(r.x+accent*(r.width-.05f*u),r.y,.05f*u,r.height),new Color(1,1,1,.32f*(1-accent)));
+        GUI.matrix=before;
+
+        var mid=TextAnchor.MiddleCenter;
+        int count=gun.DownCount;
+        if (!compact)
+        {
+            var name=new Rect(r.x+.018f*r.width,r.y,.26f*r.width,r.height);
+            Label(name,count>1?"×"+count:gun.DownName,count>1?.049f:.036f,mid,new Color(Frost.r,Frost.g,1,alpha),true,true,false);
+        }
+        float x=r.x+(compact?.024f:.298f)*r.width;
+        var title=new Rect(x,r.y,score.x-x-.024f*r.width,r.height);
+        Label(title,compact && count>1?count+"機撃墜":"敵機撃墜",.055f,mid,new Color(1,1,1,alpha),false,true,false);
+        score.xMin+=.012f*u;
+        score.xMax-=.012f*u;
+        Label(score,"+"+(Racer.KnockoutPoints*count).ToString("N0"),.061f+.009f*enter,mid,ink,true,true,false);
+    }
+
     void DrawConfirmation(MainCannon gun,Vector2 aim)
     {
         float u=Unit;
-        if (gun.DownUntil>Time.time)
-        {
-            float a=Mathf.Clamp01((gun.DownUntil-Time.time)*4);
-            var tag=new Rect(.056f*u,.261f*u,.39f*u,.060f*u);
-            Fill(tag,new Color(.05f,.073f,.14f,.84f*a));
-            Fill(new Rect(tag.x,tag.y,.007f*u,tag.height),new Color(1,.65f,.18f,a));
-            Label(tag,gun.DownName+"   DOWN",.034f,TextAnchor.MiddleCenter,new Color(1,.86f,.36f,a),true);
-        }
         if (Time.time>=gun.MarkerUntil) return;
         bool broken=gun.Marker.destroyed;
         float life=(gun.MarkerUntil-Time.time)/(broken?.34f:.21f);
@@ -905,6 +963,7 @@ public partial class RaceHUD : MonoBehaviour
             Fill(new Rect(0,0,w,b),c); Fill(new Rect(0,h-b,w,b),c);
             Fill(new Rect(0,0,b,h),c); Fill(new Rect(w-b,0,b,h),c);
         }
+        bool downBusy=game.lapFlash>1.35f || game.Signal>=0;
         if(cam!=null && !me.finished)
         {
             var sp=cam.WorldToScreenPoint(ship.transform.position+ship.MoveDir*150);
@@ -968,8 +1027,15 @@ public partial class RaceHUD : MonoBehaviour
             }
             if(game.Signal<0) DrawRivals(cam,ship,gun.LockShip,sight,arrow,lockLabel);
             if(sp.z>0) DrawConfirmation(gun,aim);
+            var pointsRect=new Rect(aim.x-u*.14f,aim.y-u*.19f,u*.28f,u*.06f);
             if(me.smallPopupTime>0)
-                Label(new Rect(aim.x-u*.14f,aim.y-u*.19f,u*.28f,u*.06f),"+"+me.smallPopupPoints,.052f,middle,Lemon,true);
+                Label(pointsRect,"+"+me.smallPopupPoints,.052f,middle,Lemon,true);
+            if (gun.DownUntil>Time.time)
+            {
+                var tag=DownRect;
+                downBusy|=tag.Overlaps(sight) || tag.Overlaps(arrow) || tag.Overlaps(lockLabel)
+                    || (me.smallPopupTime>0 && tag.Overlaps(pointsRect));
+            }
         }
 
         // レース情報は画面の上端に集約し、飛ぶ先と機体を空ける。
@@ -1021,6 +1087,7 @@ public partial class RaceHUD : MonoBehaviour
             Label(new Rect(0,h*.155f,w,h*.08f),me.popup,.057f,middle,new Color(1,.95f,.6f,Mathf.Clamp01(me.popupTime*2)),true);
         if(me.finished) return;
 
+        DrawDown(gun,downBusy);
         Color hot=new Color(1,.40f,.21f);
         bool touch=usedTouch || Input.touchSupported || stickId>=0;
         bool notice=ship.ReleaseBrake || (ship.RearGuard ? ship.Deflected : ship.Incoming);

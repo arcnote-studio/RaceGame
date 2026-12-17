@@ -3,7 +3,7 @@ Run from the repository root. Use CourseMusic.py for the released course loops.
 Python 3.12, numpy 2.3.5. Voice rendering also needs onnxruntime 1.32.0.
 python Tools/RaceAudio.py --voice-dir <directory> --music --race --stages
 Voice directory contents: tokenizer.json, onnx/model.onnx and voices/af_heart.bin
-(saved by basename) from https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX
+(also accepts a flat directory) from https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX
 revision 1939ad2a8e416c0acfeecc08a694d14ef25f2231. No TTS runtime in the player.
 """
 import argparse
@@ -37,14 +37,18 @@ def save(name, data, peak):
 
 def calls(root):
     import onnxruntime as ort
-    engine = ort.InferenceSession(str(root / "model.onnx"), providers=["CPUExecutionProvider"])
+    def asset(folder, name):
+        path = root / folder / name
+        return path if path.is_file() else root / name
+    engine = ort.InferenceSession(str(asset("onnx", "model.onnx")), providers=["CPUExecutionProvider"])
     vocab = json.loads((root / "tokenizer.json").read_text(encoding="utf-8"))["model"]["vocab"]
-    voice = np.fromfile(root / "af_heart.bin", np.float32).reshape(-1, 256)
+    voice = np.fromfile(asset("voices", "af_heart.bin"), np.float32).reshape(-1, 256)
     # Broad American pronunciation, one event per file. No intervening silence.
     cues = [
         ("Three", "θɹˈi!", 1.0), ("Two", "tˈu!", 1.0), ("One", "wˈʌn!", 1.0),
         ("Go", "ɡˈOː!", 1.02), ("SecondLap", "sˈɛkənd lˈæp!", .99),
         ("FinalLap", "fˈInəl lˈæp!", .93), ("Finish", "ɹˈAs kəmplˈit!", 1.0),
+        ("EnemyDown", "ˈɛnəmi dˈWn!", 1.06),
     ]
     for name, phones, speed in cues:
         tokens = [vocab[c] for c in phones]
@@ -55,7 +59,9 @@ def calls(root):
         sound = sound[max(0, active[0]-290):active[-1]+600].astype(float)
         # Light high shelf, a soft limiter and a quiet double for the ship's comms.
         sound = sound + .45 * np.diff(sound, prepend=0)
-        sound = np.tanh(1.75 * sound / np.max(abs(sound)))
+        # Keep the first syllable intelligible over the tail of a rival explosion.
+        drive = 2.65 if name == "EnemyDown" else 1.75
+        sound = np.tanh(drive * sound / np.max(abs(sound)))
         mixed = np.pad(sound, (0, int(.19 * RATE)))
         for delay, gain in [(.021, .115), (.085, .095), (.161, .052)]:
             start = round(delay * RATE)

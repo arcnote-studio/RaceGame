@@ -280,15 +280,19 @@ public partial class MainCannon : MonoBehaviour
     public event System.Action<HitCue> Confirmed;
     public HitCue Marker { get; private set; }
     public float MarkerUntil { get; private set; }
+    public const float DownDuration = 1.45f;
     public float DownUntil { get; private set; }
     public string DownName { get; private set; }
+    public int DownCount { get; private set; }
     internal void Confirm(HitCue hit)
     {
         if (!owner.isPlayer || owner.finished) return;
         if (hit.OnShip && hit.destroyed)
         {
+            // 同時撃墜や表示中の追撃は同じ通知にまとめる。
+            DownCount = Time.time < DownUntil ? DownCount + 1 : 1;
             DownName = hit.rival;
-            DownUntil = Time.time + 1.05f;
+            DownUntil = Time.time + DownDuration;
         }
         // 撃破の直後に別の弾が当たっても、強調を一瞬で消さない。
         if (hit.destroyed || !Marker.destroyed || Time.time >= MarkerUntil)

@@ -17,7 +17,8 @@ public class SoundFx : MonoBehaviour
     RaceHUD hud;
     AudioSource menu, screenMusic;
     bool racing;
-    AudioClip secondLap, finalLap, finish;
+    AudioClip secondLap, finalLap, finish, enemyDown;
+    float downCallAt = -1f;
     float duckUntil;
 
     // Web 版でも音声、曲、効果音、環境音を別々の音量で扱う。
@@ -66,6 +67,7 @@ public class SoundFx : MonoBehaviour
         blastUntil=0;
         menu.Stop();
         duckUntil = 0;
+        downCallAt = -1f;
     }
 
     // レース曲の再開位置は、ポーズ中に開くオプションの音楽と分けて保持する。
@@ -199,6 +201,7 @@ public class SoundFx : MonoBehaviour
         secondLap = Read("SecondLap");
         finalLap = Read("FinalLap");
         finish = Read("Finish");
+        enemyDown = Read("EnemyDown");
         radio = gameObject.AddComponent<AudioSource>();
         music = gameObject.AddComponent<AudioSource>();
         music.playOnAwake = radio.playOnAwake = false;
@@ -293,7 +296,11 @@ public class SoundFx : MonoBehaviour
 
     void PlayImpact(HitCue hit)
     {
-        if (Blocked || game.Paused || game.ChangingScene || FxGain<=0) return;
+        if (Blocked || game.Paused || game.ChangingScene) return;
+        // 爆発の立ち上がりを避ける。音声は効果音OFFでもアナウンス設定に従う。
+        if (hit.OnShip && hit.destroyed && game.cannon.DownCount==1 && VoiceGain>0)
+            downCallAt=Time.time+.25f;
+        if (FxGain<=0) return;
         if (hitFrame != Time.frameCount)
         {
             hitFrame=Time.frameCount;
@@ -477,6 +484,7 @@ public class SoundFx : MonoBehaviour
                 return;
             }
             finishPlayed = true;
+            downCallAt = -1f;
             lockTone.Stop();
             if (gunSrc.loop) gunSrc.Stop();
             thrust.Stop();
@@ -488,6 +496,13 @@ public class SoundFx : MonoBehaviour
         {
             Call(game.lap == GameBootstrap.Laps ? finalLap : secondLap);
             oneShot.PlayOneShot(lapClip, .24f);
+        }
+        else if (downCallAt>=0 && Time.time>=downCallAt && Time.time>=duckUntil)
+        {
+            // 周回コールは最後まで再生し、古くなった通知は持ち越さない。
+            downCallAt=-1f;
+            if (game.phase==GameBootstrap.Phase.Race && Time.time<game.cannon.DownUntil)
+                Call(enemyDown);
         }
         lastLap = game.lap;
     }
