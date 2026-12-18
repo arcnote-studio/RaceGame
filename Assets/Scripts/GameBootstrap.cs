@@ -312,7 +312,12 @@ public class GameBootstrap : MonoBehaviour
             readyToLaunch = true;
         if (phase == Phase.Countdown && countdown <= 0)
         {
-            foreach (var r in racers) r.ship.controlEnabled = true;
+            // GOをまたいだ1フレームだけ、CPUごとに独立して判定。自機の受付時間とは別。
+            foreach (var r in racers)
+            {
+                r.ship.controlEnabled = true;
+                if (!r.isPlayer && r.ai!=null) r.ai.Launch(Plan.Cpu);
+            }
             raceClock = 0f;
             lap = 1;
             phase = Phase.Race;
@@ -495,7 +500,12 @@ public class GameBootstrap : MonoBehaviour
             if (a.finished) return a.finishPos.CompareTo(b.finishPos);
             return b.ship.Progress.CompareTo(a.ship.Progress);
         });
-        for (int i = 0; i < order.Count; i++) order[i].position = i + 1;
+        for (int i = 0; i < order.Count; i++)
+        {
+            var racer=order[i];
+            racer.position=i+1;
+            if(racer.ai!=null) racer.ai.place=racer.position;
+        }
     }
 
     // スリップストリーム（前の機体の真後ろにつくと最高速が上がる）と、機体同士の押し合い

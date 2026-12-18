@@ -53,16 +53,25 @@ public partial class Track
         return 28*Mathf.SmoothStep(0,1,(112+d)/62);
     }
 
-    public void PilotFeature(HoverShip ship,ref float x,ref float y)
+    public void PilotFeature(HoverShip ship,ref float x,ref float y,ref int approachSide,bool chasing)
     {
-        if(!NearFeature(ship.Progress,525,0,out var entry,out float d)) return;
+        if(!NearFeature(ship.Progress,525,0,out var entry,out float d))
+        {
+            approachSide=0;
+            return;
+        }
         float weight=Mathf.SmoothStep(0,1,(525-d)/112);
         int lane=ship.spec==null ? 0 : (int)ship.spec.hull;
         if(CourseId==HighriseId)
         {
-            float side=ship.Energy<ship.maxEnergy*(.38f+.06f*(lane%5)) ? -entry.RushSide : entry.RushSide;
-            if(d<230) side=Mathf.Sign(ship.X);
-            x=Mathf.Lerp(x,side*(50+5*(lane%6)),weight);
+            // 分岐への進入中にブーストや防御で残量が変わっても、タワーの前を横切らない。
+            if(approachSide==0)
+            {
+                bool charge=!chasing && ship.Energy<ship.maxEnergy*(.38f+.06f*(lane%5));
+                approachSide=charge ? -entry.RushSide : entry.RushSide;
+            }
+            if(d<230 && Mathf.Abs(ship.X)>26) approachSide=ship.X<0?-1:1;
+            x=Mathf.Lerp(x,approachSide*(50+5*(lane%6)),weight);
         }
         else y=Mathf.Lerp(y,entry.TargetY(ship,d)+(lane-3.5f)*2.4f,weight);
     }

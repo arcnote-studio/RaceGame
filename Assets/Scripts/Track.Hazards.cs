@@ -71,7 +71,7 @@ public partial class Track
         }
 
         // 直前まで中央を追い続けない。機体ごとに左右の余裕を取る。
-        public Vector2 Passage(HoverShip ship,float distance,Vector2 wanted)
+        public Vector2 Passage(HoverShip ship,float distance,Vector2 wanted,bool preferBoost=false)
         {
             float travel=distance/Mathf.Max(85,ship.Speed*ship.ArcFactor);
             float time=Time.time+travel;
@@ -79,7 +79,7 @@ public partial class Track
             float lane=(pilot-3.5f)*6;
             switch(kind)
             {
-                case Dunes: return RockPasses[index].Passage(ship,pilot,index);
+                case Dunes: return RockPasses[index].Passage(ship,pilot,preferBoost);
                 case Dam: return new Vector2(lane,Gap(time)*1.03f);
                 case Core: return Normal(time)*((pilot%2==0?1:-1)*(44+pilot));
                 case Caldera:

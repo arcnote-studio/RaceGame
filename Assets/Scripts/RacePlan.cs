@@ -8,9 +8,12 @@ public readonly struct CpuSettings
 {
     public readonly string name;
     public readonly float response, spread, activity;
+    public readonly int rocketPercent;
+    public readonly float boostRest, gateLook;
     readonly float slowAhead, boostBehind;
 
-    CpuSettings(string name, float response, float spread, float activity, float slowAhead, float boostBehind)
+    CpuSettings(string name, float response, float spread, float activity, float slowAhead, float boostBehind,
+        int rocketPercent, float boostRest, float gateLook)
     {
         this.name=name;
         this.response=response;
@@ -18,14 +21,17 @@ public readonly struct CpuSettings
         this.activity=activity;
         this.slowAhead=slowAhead;
         this.boostBehind=boostBehind;
+        this.rocketPercent=rocketPercent;
+        this.boostRest=boostRest;
+        this.gateLook=gateLook;
     }
 
     public static readonly CpuSettings[] Levels = {
-        //                 操舵   ぶれ   頻度    先行時減速  後方時加速
-        new("EASY",       .86f, 1.30f,  .82f,    .10f,       .04f),
-        new("NORMAL",    1.00f, 1.00f, 1.00f,    .07f,       .07f),
-        new("HARD",      1.08f,  .84f, 1.08f,    .035f,      .035f),
-        new("VERY HARD", 1.16f,  .68f, 1.16f,    0,          0)
+        //                 操舵   ぶれ   頻度    先行時減速  後方時加速  GO成功％  休止秒  リング先読みm
+        new("EASY",       .86f, 1.30f,  .82f,    .10f,       .04f,        0,    6.2f,    175),
+        new("NORMAL",    1.00f, 1.00f, 1.00f,    .07f,       .07f,       30,    5.0f,    245),
+        new("HARD",      1.08f,  .84f, 1.08f,    .035f,      .035f,      50,    3.6f,    315),
+        new("VERY HARD", 1.16f,  .68f, 1.16f,    0,          0,          90,    2.1f,    385)
     };
 
     public float GapFactor(float gap)

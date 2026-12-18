@@ -37,11 +37,10 @@ public partial class Track
 
     public static bool Divided(int a,int b) => a!=0 && a==-b;
 
-    public void PilotFork(HoverShip ship,ref float x,ref float y)
+    public void PilotFork(HoverShip ship,Fork fork,ref float x,ref float y,bool preferBoost)
     {
-        if(!ForkAt(ship.Progress,out var fork,540)) return;
         int lane=(int)ship.spec.hull+Mathf.FloorToInt(ship.Progress/Length)+(fork.vertical?1:0);
-        float side=(lane&1)==0?1:-1;
+        float side=preferBoost?fork.FastSide:-fork.FastSide;
         if(fork.distance>0) side=Mathf.Sign(fork.Axis(ship.X,ship.Y));
         float at=side*(fork.Span+(fork.vertical?48:62)+((lane>>1)%4-1.5f)*6);
         if(fork.vertical) { y=at; x=side>0 ? 0 : x; }

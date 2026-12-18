@@ -63,8 +63,7 @@ public class Racer
     }
 }
 
-// CPU の操縦。決めた通り道（コースの左右・上下の位置）に向かって飛び、ときどきブーストし、
-// 前方に的やほかの機体があれば撃つ。
+// CPU の操縦。走行順位と目前の攻撃機会から加速する進路を選ぶ。
 public class AIPilot : MonoBehaviour
 {
     public HoverShip ship;
@@ -75,9 +74,16 @@ public class AIPilot : MonoBehaviour
     public float response = 1f;   // 目標進路へ機首を戻す速さ
 
     float laneX, laneY, laneTimer;
-    float boostTimer, boostCooldown = 2f;
+    internal int place;
+    float boostTimer, boostCooldown;
     float burst, fireWait = 1f;
     float reactAt, brakeUntil, nextDefense;
+
+    internal void Launch(CpuSettings cpu)
+    {
+        if(cpu.rocketPercent>0 && Random.Range(0,100)<cpu.rocketPercent) ship.StartRocket();
+        boostCooldown=cpu.boostRest*Random.Range(.23f,.37f);
+    }
 
     // プレイヤーと同じ警告を受けてから判断する。全弾に反応せず、短い逆噴射のあと間を空ける。
     bool Defend()
@@ -110,48 +116,159 @@ public class AIPilot : MonoBehaviour
         return true;
     }
 
-    // 峡谷のゲートや連続リングを機体と周ごとに狙い分ける。全員が一点に集まるのを避け、
-    // 取る時にも内側と外側に少し間を空ける。使う操作は通常の旋回だけ。
+    float Chase => Mathf.InverseLerp(3,7,place);
+    int aimIndex=-1, approachSide;
+    float aimPlane=-1;
+    float routeEnd=-1;
+    bool fastRoute;
+    bool wasTurning;
+
+    // いま撃てる相手だけを考慮。高得点の結晶や撃墜間近の相手なら射線を長めに保つ。
+    float ShotValue()
+    {
+        if(gun==null || !gun.HasLock || gun.Overheated || gun.GunEnergy<=25 ||
+           (burst<=0 && fireWait>.55f)) return 0;
+        if(gun.LockPoints>TargetField.Points || (gun.LockShip!=null && gun.LockShip.LowHull)) return 1;
+        return burst>0 ? .8f : .55f;
+    }
+
+    // 岩穴・分岐に向かい始めたら途中の順位変動で進路を反転させない。
+    bool ChooseRoute(float end,bool preferOther)
+    {
+        if(ship.Progress>=routeEnd)
+        {
+            routeEnd=end;
+            fastRoute=Chase>=.5f || (ShotValue()==0 && !preferOther);
+        }
+        return fastRoute;
+    }
+
+    // リングは配列順とコース上の順序が異なる。同じ面に複数あれば近くて効果の高い方へ。
+    int SelectGate(float station,float look)
+    {
+        var t=ship.track;
+        int best=-1;
+        float nearest=look, bestCost=float.PositiveInfinity;
+        var pos=new Vector2(ship.X,ship.Y);
+        for(int i=0;i<t.BoostGates.Length;i++)
+        {
+            var gate=t.BoostGates[i];
+            float ahead=gate.s-station;
+            if(ahead<=0 || ahead>nearest || gate.arch || ship.OnWall!=t.InTube(gate.s)) continue;
+            if(t.CourseId==Track.Split && Track.Divided(ship.Branch,t.Branch(gate.s,gate.offset.x,gate.offset.y))) continue;
+            float lateral=ship.OnWall
+                ? Mathf.Abs(Mathf.DeltaAngle(ship.ControlRoll*Mathf.Rad2Deg,gate.RollDegrees))*Mathf.Deg2Rad*Track.TubeR
+                : Vector2.Distance(pos,gate.offset);
+            // 残り時間で届かないゲートへ急旋回しない。後続も同じ旋回限界を使う。
+            float travel=ahead/Mathf.Max(80,ship.Speed);
+            float reach=ship.OnWall ? ship.orbitRate*Track.TubeR*.94f*travel : .45f*ahead;
+            if(lateral>Track.BoostRadius+reach) continue;
+            float cost=lateral-(gate.super?55:gate.total>1?25:0);
+            if(ahead==nearest && cost>=bestCost) continue;
+            best=i; bestCost=cost; nearest=ahead;
+        }
+        return best;
+    }
+
     bool ApproachGate(ref float tx,ref float ty,out float wallAngle)
     {
         wallAngle=0;
         var track=ship.track;
-        if(ship.spec==null || ship.Progress<0) return false;
-        // 岩の外側を選んだ機体をリングへ引き戻さない。岩の手前は Passage に任せる。
+        if(aimPlane<=ship.Progress) aimIndex=-1;
+        if(ship.spec==null || ship.Progress<0 || ship.Progress>=ship.LapLimit*track.Length) return false;
+        if(!ship.OnWall && track.RideWeight(ship.Progress)>0) return false;
         if(track.CourseId==Track.Dunes && track.Approach(ship.Progress,660,out _)!=null) return false;
         int lap=(int)(ship.Progress/track.Length);
-        if(lap>=ship.LapLimit) return false;
-        float s=ship.Progress-lap*track.Length;
-        for(int i=0;i<track.BoostGates.Length;i++)
+        float station=ship.Progress-lap*track.Length;
+        float look=game.Plan.Cpu.gateLook+Chase*92+(ship.OnWall?65:0);
+        if(aimIndex<0)
         {
-            var gate=track.BoostGates[i];
-            bool meteor=track.CourseId==Track.MeteorId;
-            if(!track.MasterCourse && gate.total==1 && !gate.apex && !meteor && track.CourseId!=Track.JadeRiftId) continue;
-            float ahead=gate.s-s;
-            if(ahead<=0 || ahead>660f || ship.OnWall!=track.InTube(gate.s)) continue;
-            int lane=((int)ship.spec.hull+2*lap+(i-gate.step+1)*5)%8;
-            if(track.MasterCourse)
-            {
-                if(Track.Divided(ship.Branch,track.Branch(gate.s,gate.offset.x,gate.offset.y))) continue;
-                lane=((int)ship.spec.hull+lap+gate.chain)%8;
-                if(lane>=(gate.super?6:ship.OnWall?5:4)) continue;
-                if(ship.OnWall && i+1<track.BoostGates.Length && track.BoostGates[i+1].s==gate.s && lane%2!=0) continue;
-                lane%=3;
-            }
-            else if(lane>=(meteor?5:gate.apex?4:ship.OnWall?3:2)) continue;
-            if(ship.OnWall)
-            {
-                wallAngle=gate.RollDegrees+(lane-1)*12;
-                return true;
-            }
-            if(track.RideWeight(ship.Progress)>0) continue;
-            float aim=Mathf.SmoothStep(0,1,(660-ahead)/175);
-            float spacing=meteor ? (lane-2)*6 : gate.apex ? (lane-1.5f)*5 : (lane-.5f)*10;
-            tx=Mathf.Lerp(tx,gate.offset.x+spacing,aim);
-            ty=Mathf.Lerp(ty,gate.offset.y,aim);
-            break;
+            aimIndex=SelectGate(station,look);
+            if(aimIndex<0) return false;
+            aimPlane=lap*track.Length+track.BoostGates[aimIndex].s;
         }
+        var gate=track.BoostGates[aimIndex];
+        if(ship.OnWall!=track.InTube(gate.s)) { aimIndex=-1; return false; }
+        // ロックが途中で入る場合も再評価。照準が外れそうな横断だけを遅らせる。
+        // 後方は進路を変えずに撃てる相手を狙い、リングへ向かい続ける。
+        float shot=ShotValue()*(1-Chase);
+        if(shot>0)
+        {
+            var pos=new Vector2(ship.X,ship.Y);
+            float cost=Vector2.Distance(pos,gate.offset);
+            float value=gate.super?75:gate.total>1?42:23;
+            if(cost*shot>value*.57f)
+            {
+                tx=ship.X; ty=ship.Y;
+                wallAngle=ship.ControlRoll*Mathf.Rad2Deg;
+                return ship.OnWall;
+            }
+        }
+        // 同時に狙っても中央の一点に密集しないよう、開口内で機体ごとに少しずらす。
+        int lane=((int)ship.spec.hull+lap*3+gate.chain)%8;
+        if(ship.OnWall)
+        {
+            wallAngle=gate.RollDegrees+(lane-3.5f)*3.6f;
+            return true;
+        }
+        float blend=Mathf.SmoothStep(0,1,(look-(aimPlane-ship.Progress))/105);
+        var goal=gate.offset+GateOffsets[lane];
+        tx=Mathf.Lerp(tx,goal.x,blend);
+        ty=Mathf.Lerp(ty,goal.y,blend);
         return false;
+    }
+
+    static readonly Vector2[] GateOffsets={
+        new(-10,0),new(7,7),new(0,-10),new(-7,7),new(10,0),new(-7,-7),new(0,10),new(7,-7)
+    };
+
+    // ブースト速度で進んだ場合、曲がるために必要になる操舵量。直線、立ち上がりを見分ける。
+    float TurnDemand(float distance)
+    {
+        float at=ship.Progress+distance;
+        var t=ship.track;
+        return ship.boostMaxSpeed*Mathf.Max(Mathf.Abs(t.CurvatureH(at))/ship.turnRate,
+                                          Mathf.Abs(t.CurvatureV(at))/ship.pitchRate);
+    }
+
+    bool UseBoost(float dt,float bend,bool hazard)
+    {
+        boostCooldown-=dt;
+        float remaining=ship.track.Length*ship.LapLimit-ship.Progress;
+        bool exit=wasTurning && Mathf.Abs(bend)<.54f;
+        if(Mathf.Abs(bend)>.74f || ship.Drifting) wasTurning=true;
+        else if(exit) wasTurning=false;
+        if(ship.input.brake || ship.RocketActive || ship.GateActive || !ship.BoostReady ||
+           hazard || (!ship.OnWall && Mathf.Abs(bend)>.92f))
+        {
+            boostTimer=0;
+            return false;
+        }
+
+        bool finish=remaining>0 && remaining<ship.boostMaxSpeed*2.1f;
+        float reserve=finish?2:17-5*Chase;
+        if(ship.Energy<=reserve) { boostTimer=0; return false; }
+        if(boostTimer>0) { boostTimer-=dt; return true; }
+
+        // 直前の加速がまだ残る間と、リングを取る直前はエネルギーを温存。
+        float coast=ship.Energy>=ship.maxEnergy*.92f ? ship.boostMaxSpeed*.92f : ship.maxSpeed*(1.15f+.06f*Chase);
+        if(ship.Speed>coast) return false;
+        if(aimIndex>=0 && aimPlane-ship.Progress<ship.Speed*.62f) return false;
+        bool slow=ship.Speed<ship.maxSpeed*.81f;
+        bool accelerateNow=(exit || slow) && ship.Energy>68 && ship.Progress>0;
+        if(!finish && (ship.Energy<57-9*Chase || (boostCooldown>0 && !accelerateNow))) return false;
+        if(!ship.OnWall)
+        {
+            float next=Mathf.Max(TurnDemand(60),TurnDemand(145));
+            if(next>.88f || (!finish && !slow && !exit && (next>.62f || TurnDemand(245)>.82f))) return false;
+        }
+
+        // 短い区間でも失速後の再加速を優先。時間を決めて押し、実消費と過熱は自機と同じ処理に任せる。
+        float span=finish ? 2.2f : Random.Range(1.85f,2.55f)*response;
+        span=Mathf.Min(span,(ship.Energy-reserve)/ship.boostDrain);
+        boostTimer=span-dt;
+        boostCooldown=span+game.Plan.Cpu.boostRest*Random.Range(.86f,1.14f)*(1-.12f*Chase);
+        return true;
     }
 
     void Update()
@@ -175,8 +292,14 @@ public class AIPilot : MonoBehaviour
         float tx = laneX * bd.x * spread, ty = laneY * bd.y * spread;
 
         bool approachWall=ApproachGate(ref tx,ref ty,out float gateAngle);
-        track.PilotFeature(ship,ref tx,ref ty);
-        if(track.CourseId==Track.Split) track.PilotFork(ship,ref tx,ref ty);
+        track.PilotFeature(ship,ref tx,ref ty,ref approachSide,Chase>=.5f);
+        if(track.ForkAt(ship.Progress,out var fork,540))
+        {
+            // SPLIT FALLS の迂回側には密集した的・高得点の結晶がある。
+            bool armed=gun!=null && !gun.Overheated && gun.GunEnergy>55;
+            bool rush=ChooseRoute(ship.Progress-fork.distance+Track.ForkLength,armed && place<=3);
+            track.PilotFork(ship,fork,ref tx,ref ty,rush);
+        }
         if(track.Meteors.Length!=0)
         {
             var safe=track.AvoidMeteor(ship,new Vector2(tx,ty));
@@ -187,10 +310,19 @@ public class AIPilot : MonoBehaviour
         float range=Mathf.Clamp(ship.Speed*Mathf.Lerp(1.12f,2.38f,caution),178,520);
         if(track.CourseId==Track.Dunes) range=Mathf.Lerp(485,615,caution);
         var hazard=track.Approach(ship.Progress,range,out float gap);
+        bool avoid=hazard!=null;
         if(hazard!=null)
         {
             var target=new Vector2(tx,ty);
-            var safe=Vector2.Lerp(target,hazard.Passage(ship,gap,target),Mathf.SmoothStep(0,1,(range-gap)/121));
+            bool rush=false;
+            if(hazard.kind==Track.Dunes)
+            {
+                var arch=Track.RockPasses[hazard.index];
+                float cross=Vector2.Dot(arch.bypass,new Vector2(ship.X,ship.Y));
+                rush=ChooseRoute(ship.Progress+gap,!arch.red && cross>8);
+                avoid=!rush || Vector2.Distance(new Vector2(ship.X,ship.Y),arch.center)>18 || gap<165;
+            }
+            var safe=Vector2.Lerp(target,hazard.Passage(ship,gap,target,rush),Mathf.SmoothStep(0,1,(range-gap)/121));
             tx=safe.x; ty=safe.y;
         }
 
@@ -222,15 +354,7 @@ public class AIPilot : MonoBehaviour
         if(ship.input.brake && !ship.OnWall && Mathf.Abs(ship.input.steer)>.60f)
             ship.input.steer=Mathf.Sign(ship.input.steer)*Mathf.Clamp(Mathf.Abs(bend)/ship.driftSideBonus,.64f,1);
 
-        // --- ブースト（エネルギーに余裕があるとき、ときどき） ---
-        boostCooldown -= dt;
-        if (boostTimer > 0f) boostTimer -= dt;
-        else if (!ship.input.brake && hazard==null && Mathf.Abs(bend)<.66f && boostCooldown <= 0f && ship.BoostReady && !ship.GateActive && ship.Energy > 55f && Random.value < dt * 0.6f)
-        {
-            boostTimer = Random.Range(1f, 2.2f);
-            boostCooldown = Random.Range(3f, 7f);
-        }
-        ship.input.boost = !ship.input.brake && boostTimer > 0f && ship.BoostReady && ship.Energy > 5f;
+        ship.input.boost=UseBoost(dt,bend,avoid);
 
         // --- 射撃（前に狙える相手がいれば、短く連射） ---
         fireWait -= dt;

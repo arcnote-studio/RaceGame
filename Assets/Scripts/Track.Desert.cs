@@ -29,7 +29,7 @@ public partial class Track
             return 14+shape+3*Mathf.Sin(cross*.047f+at*95)+2*Mathf.Cos(cross*.091f);
         }
 
-        public Vector2 Passage(HoverShip ship,int pilot,int index)
+        public Vector2 Passage(HoverShip ship,int pilot,bool preferBoost)
         {
             bool outside;
             float spread=0;
@@ -40,9 +40,7 @@ public partial class Track
             }
             else
             {
-                int lap=Mathf.FloorToInt(ship.Progress/ship.track.Length);
-                int lane=(pilot*3+lap*3+index*5)%8;
-                outside=lane>=(red?5:4);
+                outside=!preferBoost;
                 spread=(pilot-3.5f)*(outside?3:1.8f);
             }
             return (outside ? Outside : center)+Across*spread;
