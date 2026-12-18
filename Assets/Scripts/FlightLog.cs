@@ -14,7 +14,7 @@ public static class FlightLog
         }
     }
 
-    public static readonly string[] Groups={"飛行","順位","得点","射撃","操縦","連戦","マスター"};
+    public static readonly string[] Groups={"飛行","順位","得点","射撃","操縦","連戦","マスター","チャレンジ","最高難度"};
     public const int PerGroup=6;
     // 保存済みの番号と対応するので並べ替えない。
     public static readonly Award[] Awards={
@@ -62,7 +62,19 @@ public static class FlightLog
         new("マスター制覇","マスター5連戦を完走"),
         new("全コース踏破","全29コースを完走",29),
         new("宝石ハンター","PRISM SEAで的の得点6,000点",6000),
-        new("マスター王者","マスター5連戦で総合1位")
+        new("マスター王者","マスター5連戦で総合1位"),
+        new("岩穴の達人","DUNE ARCHの1戦で岩穴のリングを12回通過",12),
+        new("壁を駆ける","INFINITY TUBEの1戦で加速リングを40回通過",40),
+
+        new("五百個突破","通算で的を500個破壊",500),
+        new("機体マスター","全8機でそれぞれ15,000点",8),
+        new("整備いらず","回復リングの満タンボーナスを1レースで3回獲得",3),
+        new("攻防一体","1レースで3機撃墜し、後方バリアで3回防ぐ"),
+        new("無事帰還","HARD以上で撃墜されずに得点1位"),
+        new("伏兵","HARD以上で4着以下から得点1位"),
+
+        new("限界突破","VERY HARDのマスター5連戦で総合1位"),
+        new("全空域制覇","VERY HARDで全29コースの金メダルを獲得",29)
     };
 
     const string Key="flight.log.1";
@@ -102,6 +114,8 @@ public static class FlightLog
         Array.Resize(ref data.medals,data.scores.Length);
         Array.Resize(ref data.ships,ShipSpec.All.Length*Levels);
         Array.Resize(ref data.values,Awards.Length);
+        // 旧版で保存できた通算破壊数は100個まで。新しい累計にも引き継ぐ。
+        Best(42,Value(20));
         // 旧シングルには機体・着順の情報がないため、点数で確認できる条件だけ引き継ぐ。
         for (int i=0;i<data.scores.Length;i++)
         {
@@ -135,6 +149,10 @@ public static class FlightLog
         Best(5,Qualified(data.ships,1));
         Best(16,Qualified(data.ships,10000));
         Best(17,Qualified(data.medals,1));
+        Best(43,Qualified(data.ships,15000));
+        int gold=0;
+        for(int c=0;c<Track.Courses.Length;c++) if (Medal(c,RaceDifficulty.VeryHard)==3) gold++;
+        Best(49,gold);
         EarnedCount=0;
         for (int i=0;i<Awards.Length;i++) if (Earned(i)) EarnedCount++;
     }
@@ -167,12 +185,23 @@ public static class FlightLog
         Best(25,s.GatePasses); Best(26,s.BestGateStreak);
         Best(27,s.DriftBoosts); Best(28,s.ApexPasses); Best(29,s.Blocks);
         if (plan.Course==Track.Prism) Best(38,player.targetScore);
+        if (plan.Course==Track.Dunes) Best(40,s.ArchPasses);
+        if (plan.Course==Track.Infinity) Best(41,s.GatePasses);
+        Add(42,player.targetsDestroyed);
+        Best(44,s.FullHullPasses);
+        if (player.Knockouts>=3 && s.Blocks>=3) Best(45,1);
+        if (place==1 && (plan.difficulty is RaceDifficulty.Hard or RaceDifficulty.VeryHard))
+        {
+            if (s.Losses==0) Best(46,1);
+            if (player.finishPos>=4) Best(47,1);
+        }
         if (plan.ClassSeries && !plan.HasNext)
         {
             if (plan.mode==RacePlan.Mode.Master)
             {
                 Best(36,1);
                 if (overall==1) Best(39,1);
+                if (overall==1 && plan.difficulty==RaceDifficulty.VeryHard) Best(48,1);
             }
             else Best(30+plan.ClassIndex,1);
             Best(34,Value(30)+Value(31)+Value(32)+Value(33));

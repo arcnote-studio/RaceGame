@@ -9,7 +9,9 @@ internal sealed class HullBuilder
     readonly AeroMesh m = new AeroMesh();
     readonly MeshBuilder plume = new MeshBuilder();
     readonly List<Vector3> flow = new List<Vector3>();
-    static readonly Color32 Ceramic = new Color32(209,222,238,55);
+    // 外装パネルだけに材質番号40を割り当てる。鋼材・窓・発光部は共通色。
+    static readonly Color32 Pearl = new Color32(235,241,250,40);
+    static readonly Color32 Ceramic = new Color32(209,222,238,40);
     static readonly Color32 Carbon = new Color32(41,63,89,55);
     static readonly Color Ice = new Color(.025f,.77f,1);
     static readonly Color Amber = new Color(1,.48f,.036f);

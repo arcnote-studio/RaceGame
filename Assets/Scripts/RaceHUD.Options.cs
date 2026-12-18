@@ -17,9 +17,9 @@ public partial class RaceHUD
 #endif
     }
     Rect OptionRow(int i) => Box(.075f,.222f+i*.18f,.85f,.131f);
-    Rect OptionCell(int row,int col,int columns)
+    Rect SoundRow(int i) => Box(.075f,.193f+i*.155f,.85f,.128f);
+    Rect OptionCell(Rect r,int col,int columns)
     {
-        var r=OptionRow(row);
         float pitch=r.width*.668f/columns;
         return new Rect(r.xMax-pitch*(columns-col),r.y,pitch-r.width*.009f,r.height);
     }
@@ -66,14 +66,17 @@ public partial class RaceHUD
         {
             if (Hit(RestoreControlsRect)) { SetControls(1,false); return; }
             for (int i=0;i<3;i++)
-                if (Hit(OptionCell(0,i,3))) { SetControls(i,inverted); return; }
+                if (Hit(OptionCell(OptionRow(0),i,3))) { SetControls(i,inverted); return; }
             for (int i=0;i<2;i++)
-                if (Hit(OptionCell(1,i,2))) { SetControls(sensitivity,i==1); return; }
+                if (Hit(OptionCell(OptionRow(1),i,2))) { SetControls(sensitivity,i==1); return; }
             return;
         }
         for (int i=0;i<SoundFx.Channels.Length;i++)
             for (int k=0;k<=4;k++)
-                if (Hit(OptionCell(i,k,5))) { game.Sound.SetLevel(i,k); return; }
+                if (Hit(OptionCell(SoundRow(i),k,5))) { game.Sound.SetLevel(i,k); return; }
+        var row=SoundRow(SoundFx.Channels.Length);
+        for (int i=0;i<FlightRewards.Voices.Length;i++)
+            if (Hit(OptionCell(row,i,FlightRewards.Voices.Length))) { game.Sound.SelectAnnouncer(i); return; }
     }
 
     void SetControls(int scale, bool reverse)
@@ -86,14 +89,18 @@ public partial class RaceHUD
         game.Sound.Click();
     }
 
-    void DrawOptionRow(int row,string title,string[] values,int selected)
+    void OptionHeading(Rect r,string title)
     {
-        var r=OptionRow(row);
         var header=new Rect(r.x,r.y,r.width*.303f,r.height);
         MenuBar(header,Tint,Accent,false);
         header.x+=r.width*.025f;
         header.width-=r.width*.04f;
         Text(header,title,.043f,Frost,true);
+    }
+
+    void DrawOptionRow(Rect row,string title,string[] values,int selected)
+    {
+        OptionHeading(row,title);
         for(int i=0;i<values.Length;i++)
             Button(OptionCell(row,i,values.Length),values[i],i==selected,.04f);
     }
@@ -113,7 +120,7 @@ public partial class RaceHUD
         Button(TabRect(2),"プライバシー",privacyTab,.032f);
         if (privacyTab)
         {
-            Button(TabRect(0),"音量");
+            Button(TabRect(0),"サウンド");
             Button(TabRect(1),"操作");
             Button(BackRect,"もどる");
 #if SGR_GOOGLE_PLAY
@@ -129,17 +136,27 @@ public partial class RaceHUD
             return;
         }
 #endif
-        Button(TabRect(0),"音量",!controlsTab);
+        Button(TabRect(0),"サウンド",!controlsTab);
         Button(TabRect(1),"操作",controlsTab);
         Button(BackRect,"もどる");
         if (controlsTab)
         {
-            DrawOptionRow(0,"操作感度",Sensitivities,sensitivity);
-            DrawOptionRow(1,"上下操作",VerticalModes,inverted?1:0);
+            DrawOptionRow(OptionRow(0),"操作感度",Sensitivities,sensitivity);
+            DrawOptionRow(OptionRow(1),"上下操作",VerticalModes,inverted?1:0);
             Button(RestoreControlsRect,"操作をリセット",false,.039f);
             return;
         }
         for(int i=0;i<SoundFx.Channels.Length;i++)
-            DrawOptionRow(i,SoundFx.Channels[i],VolumeLevels,game.Sound.Level(i));
+            DrawOptionRow(SoundRow(i),SoundFx.Channels[i],VolumeLevels,game.Sound.Level(i));
+        var row=SoundRow(SoundFx.Channels.Length);
+        OptionHeading(row,"ボイス");
+        int selected=FlightRewards.Voice;
+        for (int i=0;i<FlightRewards.Voices.Length;i++)
+        {
+            var voice=FlightRewards.Voices[i];
+            string title=i==1 ? voice.name : "女性・"+voice.name;
+            if (!voice.Available) title+=$"\n実績{voice.required}個で解放";
+            Button(OptionCell(row,i,FlightRewards.Voices.Length),title,i==selected,voice.Available?.036f:.031f,voice.Available);
+        }
     }
 }

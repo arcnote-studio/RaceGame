@@ -130,7 +130,7 @@ public partial class RaceHUD
         Button(LogTab(2),"実績",bookTab==2);
         if (bookTab==2)
         {
-            Text(LogLevel,"全難易度共通",.030f,Frost,false,TextAnchor.MiddleRight);
+            Text(LogLevel,FlightRewards.Progress(FlightLog.EarnedCount),.031f,Frost,true,TextAnchor.MiddleRight);
             DrawAwards();
         }
         else

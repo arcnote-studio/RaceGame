@@ -15,6 +15,7 @@ public partial class RaceHUD
     string LevelName => Levels[(int)difficulty];
     int cursor, course, set;
     bool details, confirmExit, exitSelected, touchGuide;
+    bool choosingPaint;
     readonly List<int> order = new List<int>(RacePlan.MaxRounds);
     static readonly Color[] RouteColor = { new(.32f,.95f,1), new(1,.64f,.27f), new(.77f,.65f,1), new(1,.46f,.71f), new(.32f,1,.73f), new(1,.72f,.27f), new(.31f,.87f,1), new(.88f,.63f,1), new(.23f,1,.82f), new(.5f,.85f,1), new(1,.49f,.23f), new(.74f,.71f,1), new(1,.63f,.41f),
         new(1,.79f,.37f),new(.25f,1,.78f),new(.78f,1,.49f),new(1,.39f,.65f),
@@ -57,6 +58,8 @@ public partial class RaceHUD
     }
     Rect BackRect => Box(.836f,.042f,.125f,.101f);
     Rect DetailsRect => Box(.306f,.696f,.15f,.093f);
+    Rect PaintRect => Box(.031f,.696f,.269f,.093f);
+    Rect PaintRow(int i) => Box(.524f,.218f+i*.145f,.437f,.13f);
     Rect PauseRect => new(Screen.width*.5f-Unit*.089f,Unit*.024f,Unit*.178f,Unit*.088f);
     Rect ModeRect(int i) => Box(.524f,.163f+i*.164f,.437f,.147f);
     Rect SeriesRect(int i) => Box(.036f,.211f+i*.15f,.414f,.138f);
@@ -93,6 +96,7 @@ public partial class RaceHUD
         page = target;
         cursor = target == Page.Difficulty ? (int)difficulty : 0;
         details = false;
+        choosingPaint = false;
         menuPointer = -1;
         game.Sound.Click(target == Page.Hangar);
     }
@@ -225,6 +229,24 @@ public partial class RaceHUD
             if (back || pause || Hit(PauseRect)) TogglePause();
             return;
         }
+        if (page==Page.Hangar && choosingPaint)
+        {
+            if (back || enter || space || Hit(BackRect) || Hit(StartRect) || Hit(PaintRect) || Input.GetKeyDown(KeyCode.C))
+            {
+                choosingPaint=false;
+                game.Sound.Click();
+                return;
+            }
+            int step=dx+dy;
+            if (step!=0)
+            {
+                int n=FlightRewards.Paints.Length, pick=FlightRewards.Paint(game.ship.spec.hull);
+                do { pick=(pick+(step>0?1:-1)+n)%n; } while (!FlightRewards.Paints[pick].Available);
+                SetPaint(pick);
+            }
+            for(int i=0;i<FlightRewards.Paints.Length;i++) if (Hit(PaintRow(i))) { SetPaint(i); return; }
+            return;
+        }
         if (page != Page.Title && (back || Hit(BackRect)))
         {
             if (details) { details = false; return; }
@@ -255,6 +277,13 @@ public partial class RaceHUD
         }
         if (page == Page.Hangar)
         {
+            if ((!details && Hit(PaintRect)) || Input.GetKeyDown(KeyCode.C))
+            {
+                details=false;
+                choosingPaint=true;
+                game.Sound.Click();
+                return;
+            }
             if (Hit(DetailsRect) || Input.GetKeyDown(KeyCode.Tab)) { details = !details; game.Sound.Click(); return; }
             if (Hit(StartRect) || enter || space) { Launch(); return; }
             if (!details && Hit(PreviewRect)) dx=1;
@@ -567,6 +596,34 @@ public partial class RaceHUD
         Button(StartRect,"機体選択　／　"+RacePlan.Classes[flight],true,.041f);
     }
 
+    void SetPaint(int index)
+    {
+        if (!FlightRewards.ChoosePaint(game.ship.spec.hull,index)) return;
+        game.ship.RefreshPaint();
+        game.Sound.Click(true);
+    }
+
+    void DrawPaints(ShipSpec spec,int selected)
+    {
+        Header("機体カラー");
+        Text(Box(.535f,.142f,.413f,.07f),$"{spec.name}　／　実績 {FlightLog.EarnedCount} / {FlightLog.Awards.Length}",.032f,Frost);
+        for(int i=0;i<FlightRewards.Paints.Length;i++)
+        {
+            var choice=FlightRewards.Paints[i];
+            var (panel,stripe)=Airframe.Colors(spec,i);
+            var row=PaintRow(i);
+            float y=row.y/MenuHeight;
+            bool current=selected==i;
+            MenuBar(row,current?Highlight:Tint,current?Accent:Frost,current);
+            Fill(Box(.551f,y+.03f,.074f,.07f),panel);
+            Fill(Box(.601f,y+.03f,.024f,.07f),stripe);
+            Text(Box(.645f,y,.133f,.13f),choice.name,.042f,Color.white,true);
+            string state=current?"使用中":choice.Available?"選ぶ":$"実績{choice.required}個で解放";
+            Text(Box(.777f,y,.152f,.13f),state,.031f,current?Lemon:Frost,false,TextAnchor.MiddleRight);
+        }
+        Button(StartRect,"機体選択へ",true,.04f);
+    }
+
     void DrawHangar()
     {
         var ship = game.ship;
@@ -574,6 +631,30 @@ public partial class RaceHUD
         var gun = s.Weapon;
         bool beam=gun==WeaponSpec.Beam;
         int power=PowerIndex(beam?gun.PowerPerSecond:gun.damage);
+        int scheme=FlightRewards.Paint(s.hull);
+        if (choosingPaint) DrawPaints(s,scheme);
+        else DrawShipCards();
+
+        Fill(details ? Box(0,0,.487f,1) : Box(.031f,.009f,.425f,.211f),Panel);
+        var colors=Airframe.Colors(s,scheme);
+        Fill(Box(.031f,.009f,.005f,details?.19f:.211f),scheme>=2?colors.panel:colors.stripe);
+        string speed=Mathf.RoundToInt(ship.maxSpeed*3.6f)+" km/h";
+        Text(Box(.048f,.012f,.237f,.089f),s.name,.073f,Color.white,true);
+        Text(Box(.28f,.018f,.158f,.08f),details?s.role:"最高速  "+speed,.032f,Frost,true,TextAnchor.MiddleRight);
+        if (!details)
+        {
+            Caption(Box(.048f,.107f,.059f,.05f),"特性",.029f,Frost);
+            Caption(Box(.11f,.107f,.332f,.05f),s.traits,.035f,Color.white);
+        }
+        float weaponY=details?.125f:.161f;
+        Caption(Box(.048f,weaponY,.059f,.05f),"武装",.029f,Frost);
+        Caption(Box(.11f,weaponY,.332f,.05f),gun.label+"　／　"+WeaponFeature(gun),.033f,Color.white);
+
+        DrawStats(s,gun,beam,power,speed,scheme);
+    }
+
+    void DrawShipCards()
+    {
         Header("機体選択");
         for(int i=0;i<ShipSpec.All.Length;i++)
         {
@@ -594,21 +675,11 @@ public partial class RaceHUD
             setup==Page.Sets ? "セット"+(set==0?"Ａ":"Ｂ")+"　全"+RacePlan.Sets[set].Length+"戦" :
             "カスタム　全"+order.Count+"戦";
         Button(StartRect,"START　　"+title+(setup==Page.Practice?"　１周":"　／　"+LevelName),true,.039f);
+    }
 
-        Fill(details ? Box(0,0,.487f,1) : Box(.031f,.009f,.425f,.211f),Panel);
-        Fill(Box(.031f,.009f,.005f,details?.19f:.211f),s.color);
-        string speed=Mathf.RoundToInt(ship.maxSpeed*3.6f)+" km/h";
-        Text(Box(.048f,.012f,.237f,.089f),s.name,.073f,Color.white,true);
-        Text(Box(.28f,.018f,.158f,.08f),details?s.role:"最高速  "+speed,.032f,Frost,true,TextAnchor.MiddleRight);
-        if (!details)
-        {
-            Caption(Box(.048f,.107f,.059f,.05f),"特性",.029f,Frost);
-            Caption(Box(.11f,.107f,.332f,.05f),s.traits,.035f,Color.white);
-        }
-        float weaponY=details?.125f:.161f;
-        Caption(Box(.048f,weaponY,.059f,.05f),"武装",.029f,Frost);
-        Caption(Box(.11f,weaponY,.332f,.05f),gun.label+"　／　"+WeaponFeature(gun),.033f,Color.white);
-
+    void DrawStats(ShipSpec s,WeaponSpec gun,bool beam,int power,string speed,int scheme)
+    {
+        var ship=game.ship;
         if (details)
         {
             Row(0,"最高速",speed);
@@ -620,10 +691,11 @@ public partial class RaceHUD
             Row(5,beam?"連続照射": "連射速度",beam?$"約{MainCannon.MaxGunEnergy/gun.EnergyPerSecond:0.00}秒":$"毎秒{1f/gun.interval:0.#}回");
             Row(6,"射撃ゲージ消費",beam?$"毎秒{gun.EnergyPerSecond:0.#} / {MainCannon.MaxGunEnergy:0}":$"{gun.energy:0.##} / {MainCannon.MaxGunEnergy:0}");
             Row(7,gun.Missile?"ロック範囲":beam?"照射開始時の補助":"照準補助",$"±{gun.assistCone:0.#}度 ／ {gun.assistRange:0} m");
+            Text(Box(.045f,.695f,.246f,.09f),"機体性能　NOVA-A ＝ 100",.030f,Frost);
         }
-        if (!details) Fill(Box(.031f,.696f,.269f,.093f),Navy);
-        Text(Box(.045f,.695f,.246f,.09f),"機体性能　NOVA-A ＝ 100",.030f,Frost);
-        Button(DetailsRect,details?"機体表示":"性能詳細",true,.031f);
+        else
+            Button(PaintRect,"機体カラー　"+FlightRewards.Paints[scheme].name,choosingPaint,.032f);
+        if (!choosingPaint) Button(DetailsRect,details?"機体表示":"性能詳細",true,.031f);
 
         Fill(Box(.031f,.801f,.425f,.171f),Panel);
         Stat(0,"最高速",s.speed);
@@ -861,7 +933,8 @@ public partial class RaceHUD
         {
             int n=0, first=-1;
             for(int i=0;i<FlightLog.Awards.Length;i++) if (NewAward(i)) { if (first<0) first=i; n++; }
-            Button(AwardRect,$"実績 {n}件　{FlightLog.Awards[first].name}　›",true,.033f);
+            string reward=FlightRewards.Progress(FlightLog.EarnedCount-n);
+            Button(AwardRect,$"実績 {n}件　{FlightLog.Awards[first].name}　›\n{reward}",true,.031f);
         }
         DrawLapPanel();
         Button(HomeRect,"メニューへ");

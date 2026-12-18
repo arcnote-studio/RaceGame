@@ -113,7 +113,7 @@ public partial class Track
                 break;
             case Dunes:
                 foreach(var arch in RockPasses)
-                    gates.Add(new Gate(this,arch.at*Length,arch.center,super:arch.red));
+                    gates.Add(new Gate(this,arch.at*Length,arch.center,super:arch.red,arch:true));
                 WallLine(.338f,0,48,96);
                 gates.Add(WallGate(.395f,164,super:true));
                 gates.Add(new Gate(this,.603f,38,-30));

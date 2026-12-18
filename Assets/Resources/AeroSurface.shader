@@ -5,6 +5,7 @@ Shader "RaceGame/AeroSurface"
         _Route ("Route",Float) = 0
         _Facility ("Course structure",Float) = 0
         _Tint ("Livery",Color) = (1,0.04,0.01,1)
+        _PanelTint ("Hull panels",Vector) = (1,1,1,1)
         _Clouds ("Reflections",2D) = "white" {}
         _FlightVista ("Horizon", 2D)="black" {}
         _HullPanels ("Cladding", 2D)="gray" {}
@@ -22,7 +23,7 @@ Shader "RaceGame/AeroSurface"
             #include "RouteLight.hlsl"
             TEXTURE2D(_Clouds); SAMPLER(sampler_Clouds);
             CBUFFER_START(UnityPerMaterial)
-                half4 _Tint;
+                half4 _Tint, _PanelTint;
                 float _Route, _Facility;
             CBUFFER_END
             struct Input { float4 p:POSITION; float3 n:NORMAL; half4 col:COLOR; };
@@ -35,6 +36,7 @@ Shader "RaceGame/AeroSurface"
                 o.p = TransformWorldToHClip(o.pos);
                 o.n = TransformObjectToWorldNormal(v.n);
                 o.col = v.col;
+                if (v.col.a > .14h && v.col.a < .17h) o.col.rgb *= _PanelTint.rgb;
                 return o;
             }
             half4 frag(Varyings i) : SV_Target

@@ -95,6 +95,7 @@ public partial class HoverShip : MonoBehaviour
     public bool LastGateSuper { get; private set; }
     public float GatePitch { get; private set; } = 1f;
     public int GatePasses { get; private set; }
+    public int ArchPasses { get; private set; }
     public int GateStreak { get; private set; }
     public int BestGateStreak { get; private set; }
     float TargetSpeed
@@ -188,7 +189,7 @@ public partial class HoverShip : MonoBehaviour
         if (model.Rolling) trails.RollWake(transform, model, player);
     }
 
-    public void ApplySpec(ShipSpec s)
+    public void ApplySpec(ShipSpec s,bool isPlayer)
     {
         spec = s;
         float sp = s.speed / 100f, ac = s.accel / 100f, ha = s.handling / 100f;
@@ -200,9 +201,11 @@ public partial class HoverShip : MonoBehaviour
         Armor = s.armor / 100f;
         maxEnergy = s.capacity;
         if (!controlEnabled) { Energy = maxEnergy; Hull = MaxHull; BoostOverheated = false; }
-        model.Select(s);
+        model.Select(s,isPlayer ? FlightRewards.Paint(s.hull) : 0);
         if (usePlayerInput && shield == null) shield = new LaunchShield(transform);
     }
+
+    internal void RefreshPaint() => model.Paint(spec,FlightRewards.Paint(spec.hull));
 
     public void StartRocket() => IgniteRocket(RocketDuration);
 
@@ -363,6 +366,7 @@ public partial class HoverShip : MonoBehaviour
         if(index<0) return;
         var gate=track.BoostGates[index];
         if(input.brake && !gate.apex) return;
+        if(gate.arch) ArchPasses++;
         if(gate.apex)
         {
             ApexPasses++;

@@ -230,7 +230,7 @@ public class GameBootstrap : MonoBehaviour
                 spec = ShipSpec.All[k % ShipSpec.All.Length];
                 k++;
             }
-            r.ship.ApplySpec(spec);
+            r.ship.ApplySpec(spec,r.isPlayer);
             r.gun.ApplyWeapon(spec.Weapon);
             r.name = r.isPlayer ? "YOU" : spec.name;
         }

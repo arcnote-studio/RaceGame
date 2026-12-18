@@ -2,7 +2,9 @@
 Run from the repository root. Use CourseMusic.py for the released course loops.
 Python 3.12, numpy 2.3.5. Voice rendering also needs onnxruntime 1.32.0.
 python Tools/RaceAudio.py --voice-dir <directory> --music --race --stages
-Voice directory contents: tokenizer.json, onnx/model.onnx and voices/af_heart.bin
+Voice directory contents: tokenizer.json, onnx/model.onnx and voices/af_heart.bin.
+Use --announcer Male (am_michael.bin) or Pop (af_sky.bin and af_bella.bin)
+to render the unlockable calls separately. All voices are in voices/
 (also accepts a flat directory) from https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX
 revision 1939ad2a8e416c0acfeecc08a694d14ef25f2231. No TTS runtime in the player.
 """
@@ -35,14 +37,21 @@ def save(name, data, peak):
     print(name, round(size / RATE, 3), "s, RMS", round(np.mean(data**2)**.5, 3))
 
 
-def calls(root):
+def calls(root, announcer=""):
     import onnxruntime as ort
     def asset(folder, name):
         path = root / folder / name
         return path if path.is_file() else root / name
     engine = ort.InferenceSession(str(asset("onnx", "model.onnx")), providers=["CPUExecutionProvider"])
     vocab = json.loads((root / "tokenizer.json").read_text(encoding="utf-8"))["model"]["vocab"]
-    voice = np.fromfile(asset("voices", "af_heart.bin"), np.float32).reshape(-1, 256)
+    def style(name):
+        return np.fromfile(asset("voices", name+".bin"), np.float32).reshape(-1, 256)
+    if announcer == "Male":
+        voice = style("am_michael")
+    elif announcer == "Pop":
+        voice = .62*style("af_sky") + .38*style("af_bella")
+    else:
+        voice = style("af_heart")
     # Broad American pronunciation, one event per file. No intervening silence.
     cues = [
         ("Three", "θɹˈi!", 1.0), ("Two", "tˈu!", 1.0), ("One", "wˈʌn!", 1.0),
@@ -51,22 +60,31 @@ def calls(root):
         ("EnemyDown", "ˈɛnəmi dˈWn!", 1.06),
     ]
     for name, phones, speed in cues:
+        speed *= {"Male": .99, "Pop": 1.02}.get(announcer, 1.)
         tokens = [vocab[c] for c in phones]
         sound = engine.run(None, {"input_ids": np.array([[0, *tokens, 0]], np.int64),
                                   "style": voice[len(tokens):len(tokens)+1],
                                   "speed": np.array([speed], np.float32)})[0].ravel()
         active = np.where(abs(sound) > .003 * np.max(abs(sound)))[0]
         sound = sound[max(0, active[0]-290):active[-1]+600].astype(float)
+        if announcer == "Pop":
+            # A light upward inflection on the last stressed vowel.
+            t = np.linspace(0, 1, len(sound))
+            steps = 1.35 + .8*np.cos(2*np.pi*(t-.13)) + 1.7*np.exp(-((t-.80)/.16)**2)
+            positions = np.cumsum(2**(steps/12)) - 1
+            sound = np.interp(positions[positions < len(sound)-1], np.arange(len(sound)), sound)
         # Light high shelf, a soft limiter and a quiet double for the ship's comms.
         sound = sound + .45 * np.diff(sound, prepend=0)
         # Keep the first syllable intelligible over the tail of a rival explosion.
         drive = 2.65 if name == "EnemyDown" else 1.75
+        if announcer == "Male" and name != "EnemyDown":
+            drive = 3.15 if name == "FinalLap" else 2.4
         sound = np.tanh(drive * sound / np.max(abs(sound)))
         mixed = np.pad(sound, (0, int(.19 * RATE)))
         for delay, gain in [(.021, .115), (.085, .095), (.161, .052)]:
             start = round(delay * RATE)
             mixed[start:start+len(sound)] += gain * sound
-        save(name, mixed, .86)
+        save(announcer + name, mixed, .86)
 
 def finish_cue():
     # "Afterglow" — 150 BPM, A major. The downbeat at 5.6s welcomes the results.
@@ -153,13 +171,14 @@ def finish_cue():
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--voice-dir", type=Path)
+    parser.add_argument("--announcer", choices=["Male", "Pop"], default=None)
     parser.add_argument("--music", action="store_true")
     parser.add_argument("--race", action="store_true", help="Write the SKYLINE guide in Library/CourseGuides")
     parser.add_argument("--stages", action="store_true", help="Write remaining guides in Library/CourseGuides")
     args = parser.parse_args()
     OUT.mkdir(parents=True, exist_ok=True)
     if args.voice_dir:
-        calls(args.voice_dir)
+        calls(args.voice_dir, args.announcer or "")
     if args.music:
         finish_cue()
     if args.race or args.stages:

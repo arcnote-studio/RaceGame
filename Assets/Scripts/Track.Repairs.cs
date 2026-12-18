@@ -10,15 +10,15 @@ public partial class Track
         public readonly Vector2 offset;
         public readonly Vector3 world;
         public readonly int step, total;
-        public readonly bool apex,super;
+        public readonly bool apex,super,arch;
         public readonly int chain;
         public float RollDegrees => Mathf.Atan2(offset.x,-offset.y)*Mathf.Rad2Deg;
         public Gate(Track track,float fraction,float x,float y)
             : this(track, track.Length * fraction, new Vector2(x,y)) { }
 
-        public Gate(Track track,float distance,Vector2 location,int step=1,int total=1,bool apex=false,bool super=false,int chain=0)
+        public Gate(Track track,float distance,Vector2 location,int step=1,int total=1,bool apex=false,bool super=false,int chain=0,bool arch=false)
         {
-            this.apex=apex; this.super=super; this.chain=chain;
+            this.apex=apex; this.super=super; this.chain=chain; this.arch=arch;
             this.step=step; this.total=total;
             s = distance;
             offset = location;

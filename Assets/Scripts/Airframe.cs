@@ -21,6 +21,7 @@ public sealed class Airframe
     readonly MeshFilter hullFilter, jetFilter;
     readonly MaterialPropertyBlock paint = new MaterialPropertyBlock();
     static readonly int Tint = Shader.PropertyToID("_Tint");
+    static readonly int PanelTint = Shader.PropertyToID("_PanelTint");
     static readonly int Length = Shader.PropertyToID("_Length");
     static readonly int Reverse = Shader.PropertyToID("_Reverse");
     internal const float RollDuration = .52f;
@@ -39,7 +40,39 @@ public sealed class Airframe
         jetFilter = jets.GetComponent<MeshFilter>();
     }
 
-    public void Select(ShipSpec spec)
+    // 通常色は従来のまま。ナイトは濃紺に蛍光色、フレアは機種別の主色に濃いライン。
+    static readonly Color32[] Night = {
+        new(35,234,255,255), new(255,111,52,255), new(205,254,44,255), new(255,71,158,255),
+        new(213,138,255,255), new(40,255,200,255), new(255,189,44,255), new(255,71,62,255)
+    };
+    static readonly Color32[] Flare = {
+        new(255,137,36,255), new(55,223,240,255), new(255,68,58,255), new(155,118,255,255),
+        new(248,216,48,255), new(255,102,167,255), new(86,227,157,255), new(60,157,255,255)
+    };
+    // 全実績の記念色。金色のパネルに深い宝石色のライン。
+    static readonly Color32[] Crown = {
+        new(139,12,45,255), new(28,48,147,255), new(36,29,48,255), new(152,51,14,255),
+        new(0,103,75,255), new(106,25,130,255), new(12,71,103,255), new(69,34,129,255)
+    };
+
+    internal static (Color panel, Color stripe) Colors(ShipSpec spec,int scheme)
+    {
+        if (scheme==1) return (new Color(.19f,.25f,.36f),Night[(int)spec.hull]);
+        if (scheme==2) return (Flare[(int)spec.hull],new Color(.10f,.12f,.21f));
+        if (scheme==3) return (new Color(1,.79f,.31f),Crown[(int)spec.hull]);
+        return (Color.white,spec.color);
+    }
+
+    internal void Paint(ShipSpec spec,int scheme)
+    {
+        var colors=Colors(spec,scheme);
+        paint.SetVector(PanelTint,colors.panel);
+        paint.SetColor(Tint,colors.stripe);
+        hull.SetPropertyBlock(paint);
+        paint.SetColor(Tint,RaceArt.Fleet[spec.hull].glow);
+    }
+
+    public void Select(ShipSpec spec,int scheme)
     {
         Design design = RaceArt.Fleet[spec.hull];
         WingTip = design.wingTip;
@@ -50,9 +83,7 @@ public sealed class Airframe
             hullFilter.sharedMesh = design.body;
             jetFilter.sharedMesh = design.exhaust;
         }
-        paint.SetColor(Tint, spec.color);
-        hull.SetPropertyBlock(paint);
-        paint.SetColor(Tint, design.glow);
+        Paint(spec,scheme);
         jets.SetPropertyBlock(paint);
     }
 

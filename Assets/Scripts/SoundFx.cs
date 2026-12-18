@@ -162,6 +162,27 @@ public class SoundFx : MonoBehaviour
     }
     static AudioClip Read(string cue) => Resources.Load<AudioClip>("RaceAudio/" + cue);
 
+    void LoadAnnouncer()
+    {
+        var prefix=FlightRewards.Voices[FlightRewards.Voice].prefix;
+        AudioClip Voice(string cue) => Read(prefix+cue) ?? Read(cue);
+        signals = new[] { Voice("Go"), Voice("One"), Voice("Two"), Voice("Three") };
+        secondLap = Voice("SecondLap");
+        finalLap = Voice("FinalLap");
+        finish = Voice("Finish");
+        enemyDown = Voice("EnemyDown");
+    }
+
+    public void SelectAnnouncer(int index)
+    {
+        if (!FlightRewards.ChooseVoice(index)) return;
+        radio.Stop();
+        radio.clip=null;
+        duckUntil=0;
+        LoadAnnouncer();
+        Click(true);
+    }
+
     void Call(AudioClip clip)
     {
         if (VoiceGain <= 0) return;
@@ -200,11 +221,7 @@ public class SoundFx : MonoBehaviour
         select = Read("Select");
         titleHit = Read("TitleHit");
         confirm = Read("Accept");
-        signals = new[] { Read("Go"), Read("One"), Read("Two"), Read("Three") };
-        secondLap = Read("SecondLap");
-        finalLap = Read("FinalLap");
-        finish = Read("Finish");
-        enemyDown = Read("EnemyDown");
+        LoadAnnouncer();
         radio = gameObject.AddComponent<AudioSource>();
         music = gameObject.AddComponent<AudioSource>();
         music.playOnAwake = radio.playOnAwake = false;
