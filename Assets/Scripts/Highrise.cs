@@ -184,6 +184,7 @@ static partial class WorksScenery
         float depth=over?35:kind==Crossing.Gallery?18:24;
         float pier=over?92:Mathf.Max(95,t.Bounds2D(s).x+15);
         Box(0,2,0,298,4,depth,Concrete);
+        t.CrashDeck(origin+Vector3.up*4,rot,298,depth);
         for(int side=-1;side<=1;side+=2)
         {
             Box(side*pier,-level*.5f,0,8,level+1,depth*.84f,Pearl);
@@ -276,7 +277,7 @@ public partial class Track
 {
     // 路面にだけ高度に応じた柔らかい影を描く。8機で材質と配列を共有する。
     Material streetSurface;
-    Transform[] flyers;
+    HoverShip[] flyers;
     Vector4[] streetShadows;
     int flyerCount;
     static readonly int ShadowsId=Shader.PropertyToID("_CityShadows");
@@ -284,12 +285,12 @@ public partial class Track
     public void BindStreet(Material material)
     {
         streetSurface=material;
-        flyers=new Transform[GameBootstrap.ShipCount];
+        flyers=new HoverShip[GameBootstrap.ShipCount];
         streetShadows=new Vector4[flyers.Length];
         flyerCount=0;
     }
 
-    public void RegisterFlyer(Transform ship)
+    public void RegisterFlyer(HoverShip ship)
     {
         if(flyers!=null && flyerCount<flyers.Length) flyers[flyerCount++]=ship;
     }
@@ -298,7 +299,8 @@ public partial class Track
     {
         for(int j=0;j<flyerCount;j++)
         {
-            var p=flyers[j].position;
+            if (flyers[j].Broken) { streetShadows[j]=Vector4.zero; continue; }
+            var p=flyers[j].transform.position;
             float r=4.3f+p.y*.086f;
             streetShadows[j]=new Vector4(p.x+p.y*.24f,p.z-p.y*.36f,1/(r*r),.68f*(1-Mathf.SmoothStep(0,1,p.y/48)));
         }

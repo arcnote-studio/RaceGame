@@ -334,6 +334,7 @@ public partial class Track : MonoBehaviour
         var cp = new Vector3[path.Length];
         for (int i = 0; i < cp.Length; i++)
             cp[i] = new Vector3(path[i].x * HScale, path[i].y * Pace, path[i].z * HScale);
+        floors.Clear();
         BuildSamples(cp);
         tubes.Clear();
         foreach (var t in Route.tunnels)

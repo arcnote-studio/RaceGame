@@ -118,6 +118,11 @@ public class ChaseCamera : MonoBehaviour
         Vector3 chase=center-f*dist+up*(2.78f+.59f*wide);
         Vector3 side=center-f*17+r*8+up*(falling?13:-8);
         var pos=Vector3.Lerp(chase,side,blend);
+        if (ship.Broken)
+        {
+            float t=ship.BreakAge;
+            pos+=(up*Mathf.Sin(77*t)+r*Mathf.Sin(51*t))*(.27f*Mathf.Max(0,1-t/.22f));
+        }
         if (ship.track.InTube(ship.Progress,22))
         {
             ship.track.Frame(ship.Progress-Vector3.Dot(center-pos,f),out var b,out var forward,out _,out _);

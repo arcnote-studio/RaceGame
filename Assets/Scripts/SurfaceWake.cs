@@ -5,17 +5,18 @@ using UnityEngine;
 [DefaultExecutionOrder(126)]
 public sealed class SurfaceWake : MonoBehaviour
 {
-    enum Surface { Sand, Water, Dust, Salt }
+    internal enum Surface { Sand, Water, Dust, Salt, Lava }
     struct Puff
     {
         public Vector3 origin,velocity;
         public Color color;
         public float size,age,life;
-        public bool spray;
+        public bool spray,fire;
     }
     const int Capacity=224;
     readonly Puff[] particles=new Puff[Capacity];
     readonly float[] pending=new float[GameBootstrap.ShipCount];
+    readonly int[] impacts=new int[GameBootstrap.ShipCount];
     readonly List<Vector3> verts=new(4*Capacity);
     readonly List<Vector4> uv=new(4*Capacity);
     readonly List<Color32> colors=new(4*Capacity);
@@ -46,7 +47,7 @@ public sealed class SurfaceWake : MonoBehaviour
         }
     }
 
-    static float SurfaceAt(Track track,Vector3 point,float x,out Surface surface)
+    internal static float SurfaceAt(Track track,Vector3 point,float x,out Surface surface)
     {
         surface=Surface.Water;
         switch(track.CourseId)
@@ -65,13 +66,49 @@ public sealed class SurfaceWake : MonoBehaviour
                 return strip ? -24 : -26;
             case Track.Mirage: surface=Surface.Salt; return -64;
             case Track.CaveId: return -38;
-            case Track.TidalId: return LandscapeBatch.Sea;
-            default: return -64; // CORAL REEF / CARGO PORT
+            case Track.TidalId: case Track.NeonBayId: case Track.JadeRiftId:
+            case Track.Split: case Track.Driver: case Track.Prism: return LandscapeBatch.Sea;
+            case Track.Coral: case Track.Port: case Track.Dam: case Track.Dragon: return -64;
+            case Track.Glacier: surface=Surface.Dust; return -64;
+            case Track.Caldera: surface=Surface.Lava; return CalderaScenery.LakeY;
+            default: return float.NegativeInfinity;
+        }
+    }
+
+    void CrashCloud(HoverShip ship)
+    {
+        if(ship.BreakAge<0 || ship.BreakAge>.2f || (ship.BreakPoint-view.position).sqrMagnitude>425*425) return;
+        bool wet=ship.WetCrash;
+        for(int i=0;i<29;i++)
+        {
+            float a=i*2.39996f;
+            var dir=new Vector3(Mathf.Cos(a),0,Mathf.Sin(a));
+            bool fire=i>=18;
+            bool smoke=i%3==0;
+            var tint=smoke ? new Color(.12f,.075f,.06f,.84f)
+                : wet ? new Color(.78f,.95f,1,.8f)
+                : race.track.CourseId==Track.Dunes ? new Color(.9f,.45f,.15f,.71f)
+                : new Color(.52f,.44f,.37f,.6f);
+            particles[next]=fire ? new Puff {
+                origin=ship.BreakPoint+ship.BreakNormal*(1.2f+Random01()*1.6f),
+                velocity=dir*(6+Random01()*9)+ship.BreakNormal*(6+Random01()*11),
+                life=.38f+.28f*Random01(),size=1.4f+Random01()*.87f,fire=true
+            } : new Puff {
+                origin=ship.BreakPoint+ship.BreakNormal*.6f,
+                velocity=dir*(smoke?4:11+Random01()*9)+ship.BreakNormal*((smoke?22:13)+Random01()*9),
+                life=smoke?.93f:.62f,color=tint,size=1.45f+Random01()*1.5f
+            };
+            next=(next+1)%Capacity;
         }
     }
 
     void Emit(HoverShip ship,int slot,float dt)
     {
+        if(impacts[slot]!=ship.GroundHits)
+        {
+            impacts[slot]=ship.GroundHits;
+            CrashCloud(ship);
+        }
         Vector3 p=ship.transform.position;
         var track=race.track;
         if(!ship.controlEnabled || ship.Recovering || ship.Speed<48 || ship.OnWall ||
@@ -172,7 +209,13 @@ public sealed class SurfaceWake : MonoBehaviour
                 x=Vector3.Cross(y,forward).normalized*size;
             }
             Color tint=puff.color;
+            if(puff.fire)
+            {
+                tint=Color.Lerp(new(1,.76f,.23f,.98f),new(1,.19f,.012f,.96f),k*2);
+                tint=Color.Lerp(tint,new(.17f,.105f,.08f,.73f),2*k-.76f);
+            }
             tint.a*=Mathf.Min(1,z/8)*(1-k)*(1-k);
+            if(puff.fire) tint.a*=1+1.65f*k;
             int a=verts.Count;
             verts.Add(center-x-y); verts.Add(center-x+y); verts.Add(center+x+y); verts.Add(center+x-y);
             float grain=puff.spray?1:0,seed=(i%23)*.043f;

@@ -271,7 +271,7 @@ public partial class HoverShip : MonoBehaviour
         Progress = startProgress;
         X = startX;
         Y = t.CourseId switch { Track.HighriseId=>-4, Track.Dunes=>-16, _=>-40 };
-        if(t.CourseId==Track.HighriseId) t.RegisterFlyer(transform);
+        if(t.CourseId==Track.HighriseId) t.RegisterFlyer(this);
         Energy = maxEnergy;
         model = new Airframe(transform);
         UpdateTransform();

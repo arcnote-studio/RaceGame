@@ -39,7 +39,13 @@ static partial class WorksScenery
             t.Frame(z,out var end,out _,out var re,out var ue);
             var rot=Quaternion.LookRotation(f,u);
             void Strip(float x,float y,float x2,float y2,Color32 c)
-                => b.Face(p+r*x+u*y,p+r*x2+u*y2,end+re*x2+ue*y2,end+re*x+ue*y,c);
+            {
+                var v0=p+r*x+u*y; var v1=p+r*x2+u*y2;
+                var v2=end+re*x2+ue*y2; var v3=end+re*x+ue*y;
+                b.Face(v0,v1,v2,v3,c);
+                if(y==y2 && y<0 && Mathf.Abs(x-x2)>30)
+                    t.CrashQuad(v0,v1,v2,v3,c.Equals(Melt)?SurfaceWake.Surface.Lava:SurfaceWake.Surface.Dust);
+            }
             void Beam(Vector3 from,Vector3 to,float w,float h,Color32 c)
                 => b.Box((from+to)*.5f,Quaternion.LookRotation(to-from,u),new(w,h,(to-from).magnitude+1),c);
             Strip(-83,-128,83,-128,Melt);
@@ -82,6 +88,7 @@ static partial class WorksScenery
                 b.Box(p+u*119,rot,new(265,6,22),Coal);
                 b.Box(p+u*115,rot,new(148,2,6),i%8==0?Blue:Sun);
                 b.Box(p-u*111,rot,new(278,9,16),Coal);
+                t.CrashDeck(p-u*106.5f,rot,278,16);
             }
             if(i%16==15 || i==count-1) b.Flush("Rolling mill");
         }

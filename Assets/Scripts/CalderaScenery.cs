@@ -5,7 +5,8 @@ using static UnityEngine.Mathf;
 // CALDERAだけの地形。同じ火口の位置を山の縁、溶岩、噴煙、飛ぶ岩で共有する。
 sealed class CalderaScenery : MeshBuilder
 {
-    const float LakeY=-64, Tau=2*PI;
+    internal const float LakeY=-64;
+    const float Tau=2*PI;
     readonly System.Random rng=new(43051);
     readonly List<Color> data=new();
     readonly Track track;

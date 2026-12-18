@@ -43,6 +43,7 @@ static class EchoCave
             {
                 int k=(j+1)%Sides;
                 mesh.Face(Limestone,previous[j],ring[j],ring[k],previous[k]);
+                if (j>=Sides/2) track.CrashQuad(previous[j],ring[j],ring[k],previous[k]);
             }
             (ring,previous)=(previous,ring);
             // 最低部の大空洞だけに水平な湖を張る。水面を上り坂に沿わせない。

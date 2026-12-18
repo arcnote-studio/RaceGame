@@ -294,7 +294,7 @@ public class SoundFx : MonoBehaviour
     }
 
     AudioClip shipHitClip, cpClip;
-    int lastTaken, lastCp, lastCharges, lastRepairs, lastLosses;
+    int lastTaken, lastCp, lastCharges, lastRepairs, lastLosses, lastGroundHits;
     bool finishPlayed;
 
     void PlayLock()
@@ -617,6 +617,12 @@ public class SoundFx : MonoBehaviour
             thrust.Stop();
             EmphasizeImpact(true);
             PlayBlast(1f);
+        }
+        if(ship.GroundHits!=lastGroundHits)
+        {
+            lastGroundHits=ship.GroundHits;
+            EmphasizeImpact(true);
+            PlayBlast(.88f);
         }
         if (ship.Recovering) { wasBoosting=false; wasHot=ship.BoostOverheated; return; }
         if (ship.RepairPasses != lastRepairs)

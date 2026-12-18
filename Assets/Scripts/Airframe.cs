@@ -1,7 +1,7 @@
 using UnityEngine;
 
 // 1機につき外装と噴射を各1回で描く。選択中もレース中も同じメッシュを使う。
-public sealed class Airframe
+public sealed partial class Airframe
 {
     public readonly struct Design
     {
@@ -90,6 +90,7 @@ public sealed class Airframe
     public void SetEngines(bool enabled)
     {
         if (!enabled && Rolling) EndRoll();
+        if (enabled && !hull.enabled) hull.enabled=true;
         if (jets.enabled != enabled) jets.enabled = enabled;
     }
 

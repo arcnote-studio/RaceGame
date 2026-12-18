@@ -26,6 +26,15 @@ public partial class HoverShip
     int nextBurst;
     Vector3 lostPosition;
     Quaternion lostRotation;
+    Track.CrashFloor floor;
+    bool hasFloor;
+    float breakAge=-1;
+    internal int GroundHits { get; private set; }
+    internal bool Broken => Recovering && breakAge>=0 && RecoveryElapsed<FallSeconds;
+    internal float BreakAge => Recovering && breakAge>=0 ? RecoveryElapsed-breakAge : -1;
+    internal Vector3 BreakPoint { get; private set; }
+    internal Vector3 BreakNormal => floor.normal;
+    internal bool WetCrash => floor.kind==SurfaceWake.Surface.Water;
 
     void CheckRepair(float from, Vector2 pos)
     {
@@ -55,6 +64,8 @@ public partial class HoverShip
         nextBurst = 0;
         lostPosition = transform.position;
         lostRotation = transform.rotation;
+        breakAge=-1;
+        hasFloor=!track.InTube(Progress,12) && track.FindCrashFloor(lostPosition,X,out floor);
         // 筒の中なら底面、吸着区間ならそこから自然に底面へ達する高さ。
         returnX = Mathf.Sign(X)*track.Divider(Progress);
         returnY = -track.RideWeight(Progress)*(Track.TubeR-rideGap);
@@ -79,9 +90,38 @@ public partial class HoverShip
         UpdateRecovery();
     }
 
+    // 地面のある場所だけ鉛直に落とす。低フレームレートでも最後の落下位置を判定する。
+    void FallToGround(float age)
+    {
+        float t=Mathf.Min(1,age/FallSeconds);
+        var p=lostPosition+Vector3.up*(20*t*(1-t)-85*t*t);
+        var pose=lostRotation*Quaternion.Euler(70*t,28*t,-330*t*t);
+        if(p.y-floor.point.y<7)
+        {
+            var tip=model.Lowest(pose,floor.normal);
+            float gap=floor.Gap(p+tip);
+            if(gap<=0)
+            {
+                p.y-=gap/Mathf.Max(.01f,floor.normal.y);
+                BreakPoint=p+tip;
+                breakAge=age;
+                GroundHits++;
+                model.BreakApart(track.transform,p,pose,floor,age);
+                Effects?.Explode(BreakPoint+floor.normal*3.2f,floor.normal*7,0,1.4f);
+            }
+        }
+        transform.SetPositionAndRotation(p,pose);
+    }
+
     void UpdateRecovery()
     {
         float age = RecoveryElapsed;
+        if (breakAge>=0) model.MovePieces(floor,age,Time.deltaTime);
+        else if (hasFloor)
+        {
+            FallToGround(age);
+            if(age>=FallSeconds) hasFloor=false;
+        }
         if (age >= RecoveryDuration)
         {
             // 落下・降下の4秒を終えたフレームから加速を始める。距離とエネルギーは保持する。
@@ -106,19 +146,20 @@ public partial class HoverShip
         bool tube = track.InTube(Progress,12);
         if (age < FallSeconds)
         {
+            if(breakAge>=0) return;
             float t = age / FallSeconds;
-            // 筒の底面では一度弾かれてから落ちる。天井にいた場合も落下方向は下。
-            float lift = tube ? 22f : 5f;
-            float fall = tube ? Mathf.Max(3f, Vector3.Dot(lostPosition-center,up)+Track.TubeR-4f) : 85;
-            // 低空と高架上では飛行域のすぐ下に舗装や橋桁がある。
-            if (track.CourseId==Track.HighriseId && !tube)
-                fall=Mathf.Min(fall,Vector3.Dot(lostPosition-center,up)+track.Bounds2D(Progress).y+2);
-            Vector3 p = lostPosition + up*(lift*4*t*(1-t) - fall*t*t) + right*(2*t);
-            if (tube) p = center + Vector3.ClampMagnitude(p-center,Track.TubeR-2.6f);
-            transform.SetPositionAndRotation(p, lostRotation * Quaternion.Euler(70*t,28*t,-330*t*t));
+            if(!hasFloor)
+            {
+                // 筒では一度弾かれてから底面まで落ちる。上空・宇宙ではそのまま落下。
+                float lift = tube ? 22f : 5f;
+                float fall = tube ? Mathf.Max(3f, Vector3.Dot(lostPosition-center,up)+Track.TubeR-4f) : 85;
+                Vector3 p = lostPosition + up*(lift*4*t*(1-t) - fall*t*t) + right*(2*t);
+                if (tube) p = center + Vector3.ClampMagnitude(p-center,Track.TubeR-2.6f);
+                transform.SetPositionAndRotation(p, lostRotation * Quaternion.Euler(70*t,28*t,-330*t*t));
+            }
             if (age >= nextBurst*.26f && nextBurst<8)
             {
-                Vector3 flare = p + transform.right*((nextBurst%2==0?1:-1)*1.45f);
+                Vector3 flare = transform.position + transform.right*((nextBurst%2==0?1:-1)*1.45f);
                 Effects?.Explode(flare, up*(-12*t), nextBurst==0 ? 28 : 10, nextBurst==0 ? 1.45f : .84f);
                 nextBurst++;
             }

@@ -146,6 +146,41 @@ public sealed class RaceBursts : MonoBehaviour
     }
 
     // 光の筋は周辺から後ろへ抜ける。照準とその周囲は空けておく。
+    void GroundBurst(HoverShip ship)
+    {
+        float t=ship.BreakAge;
+        if(t<0 || t>.72f) return;
+        var up=ship.BreakNormal;
+        var center=ship.BreakPoint+up*.22f;
+        if((center-view.position).sqrMagnitude>425*425) return;
+        var x=Vector3.Cross(up,Mathf.Abs(up.z)<.9f?Vector3.forward:Vector3.right).normalized;
+        var z=Vector3.Cross(x,up);
+        Color hot=ship.WetCrash ? Ice : new Color(1,.27f,.045f);
+        // 低く走る衝撃波の内側から、金属片よりも速い火花が放射状に飛び出す。
+        float pulse=1-t/.38f;
+        if(pulse>0)
+        {
+            float r=1+9*(1-pulse*pulse);
+            var prev=center+x*r;
+            for(int i=1;i<=32;i++)
+            {
+                float a=i*(Mathf.PI/16);
+                var p=center+(x*Mathf.Cos(a)+z*Mathf.Sin(a))*r;
+                Ray(prev,p,.32f*pulse,hot,.87f*pulse,1);
+                prev=p;
+            }
+        }
+        for(int i=0;i<44;i++)
+        {
+            float a=i*2.39996f;
+            var v=(x*Mathf.Cos(a)+z*Mathf.Sin(a))*(7+i*13%24)+up*(6+i*7%18);
+            var head=center+v*t-up*(23*t*t);
+            if(Vector3.Dot(head-center,up)<0) continue;
+            var tail=(v-up*(46*t))*Mathf.Min(t,.075f);
+            Ray(head-tail,head,.067f+.018f*(i%4),i%3==0?Color.white:hot,1-t/.72f);
+        }
+    }
+
     void Thrust(HoverShip ship)
     {
         float amount=ship.ThrustPulse;
@@ -284,6 +319,8 @@ public sealed class RaceBursts : MonoBehaviour
             Thrust(game.ship);
             Spray(game.track.DistancePastFalls(game.ship.Progress));
         }
+        if(game.phase==GameBootstrap.Phase.Race)
+            foreach(var racer in game.racers) GroundBurst(racer.ship);
         display.enabled=points.Count>0;
         if (!display.enabled) return;
         frame.Clear();

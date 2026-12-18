@@ -46,6 +46,8 @@ static class AbyssGallery
                         int v=panels.verts.Count-1,b=v-Divisions-1;
                         panels.tris.Add(b-1);panels.tris.Add(v-1);panels.tris.Add(v);
                         panels.tris.Add(b-1);panels.tris.Add(v);panels.tris.Add(b);
+                        if(j>Divisions/2)
+                            track.CrashQuad(panels.verts[b-1],panels.verts[v-1],panels.verts[v],panels.verts[b]);
                     }
                     // 斜め上下に4本の縦桁。継ぎ目と航路の照明を区別する。
                     if(j%10!=5) continue;
