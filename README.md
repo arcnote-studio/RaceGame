@@ -263,7 +263,7 @@
 | SPLIT FALLS | Whitewater | 182 | 滝を流れ落ちるフレーズと交互に応えるギター |
 | MASS DRIVER | Railburst | 190 | 低いギターの連打と、加速に合わせて駆け上がるシンセ |
 | PRISM SEA | Refraction | 192 | 光の反射をイメージした高速アルペジオと、四つ打ちのハッピーハードコア |
-| INFINITY TUBE | Axial | 200 | 高速のシンセフレーズとギターのリフが交差するエレクトロニックメタル |
+| INFINITY TUBE | Axial | 196 | 四つ打ちの上を駆け上がるシンセの旋律にギターが応えるハードトランス |
 | DUNE ARCH | Sirocco | 196 | 砂岩の峡谷を抜けるツインギターと、ツーバスで疾走するメロディックパワーメタル |
 
 曲の割り当ては `Track.Courses` の `music`、生成条件と編集位置は `Tools/CourseMusic.json` にあります。制作時にのみ Python、NumPy、SciPy、SoundFile、FFmpeg を使用します。曲はすべて24 kHz・16 bit ステレオで収録し、再生時はUnityの音源だけを使います。
@@ -272,7 +272,7 @@
 - 原音から作り直す場合は、ACE-Step 1.5（ca1e85f）の仮想環境で空の原音フォルダを指定し、`--ace-root "<ACE-Stepのフォルダ>"` を付けます。モデルと重みはローカルに用意します。再生成時は環境によって仕上がりが変わるため、編集位置と音量を再確認してください。
 - 編曲のもとになる譜面と音源合成は `Tools/RaceScore.py` と `Tools/FlightMusic.py` に残しています。`python Tools/RaceAudio.py --race --stages` の書き出し先は `Library/CourseGuides` です。
 
-`python Tools/FlightEffects.py` で操作音、飛行・エンジン音、命中・爆発、射撃、警告などの効果音を再生成できます。48 kHz・16 bit モノラルで、拡散弾、ビーム起動、高威力弾、的と敵機への命中、自機の被弾、空撃ちの7点にはそれぞれKenneyのCC0素材を1点ずつ使用しています。NOVA-Aは『惑星戦線 ― ブラインドフロント』のサブマシンガンの単発音を短い破裂音と作動音に重ね、3種類を順番に鳴らし、WISP-Bは照射開始と持続ループを分けています。赤い加速ゲートは通過音と点火音を同時に鳴らすため、2音を小さめに再生します。[使用素材と変換手順](Tools/AudioSources/README.md)を参照してください。
+`python Tools/FlightEffects.py` で操作音、飛行・エンジン音、命中・爆発、射撃、警告などの効果音を再生成できます。48 kHz・16 bit モノラルで、拡散弾、ビーム起動、高威力弾はKenney、滝の水しぶき、的と敵機への命中、自機の被弾、空撃ちはfremaのCC0素材を1点ずつ使用しています。NOVA-Aは『惑星戦線 ― ブラインドフロント』のサブマシンガンの単発音を短い破裂音と作動音に重ね、3種類を順番に鳴らし、WISP-Bは照射開始と持続ループを分けています。赤い加速ゲートは通過音と点火音を同時に鳴らすため、2音を小さめに再生します。[使用素材と変換手順](Tools/AudioSources/README.md)を参照してください。
 
 英語のアナウンスは3種類の声で各8点、計24点です。ゴール曲「Afterglow」とともに `Assets/Resources/RaceAudio/` に収録しています。[Kokoro-82M](https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX) を使ってローカルで合成しました。標準は af_heart、男性は am_michael、女性・ポップは af_sky と af_bella を62対38で混ぜ、語尾の抑揚を調整しています。再生時はUnityの音源だけを使います。
 

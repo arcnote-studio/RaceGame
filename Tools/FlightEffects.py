@@ -129,8 +129,8 @@ def save(name, x, peak=.8, drive=1.55, loop=False):
 
 
 def use_recording(cue, source, duration_ms, peak, trim_ms=0):
-    """Keep one Kenney recording at its native pitch. Leave room for WebGL AAC."""
-    raw, sr = sf.read(SOURCES / "Kenney" / (source + ".ogg"), always_2d=True)
+    """Keep one source recording at its native pitch. Leave room for WebGL AAC."""
+    raw, sr = sf.read(SOURCES / (source + ".ogg"), always_2d=True)
     start = round(sr * trim_ms / 1000)
     mono = raw[start:].mean(axis=1)
     wave48 = resample_poly(mono, RATE, sr)
@@ -187,8 +187,8 @@ def plate(t, pitch, decay):
 
 
 def impacts():
-    use_recording("Tag", "impactGlass_light_004", 106, 0.78)
-    use_recording("Contact", "impactMetal_light_001", 139, 0.74)
+    use_recording("Tag", "frema/se-shield-block", 192, 0.59)
+    use_recording("Contact", "frema/se-critical-hit", 189, 0.62)
 
     # Destruction: the initial hit is played by the game. Leave room for it.
     t = clock(.635)
@@ -212,7 +212,7 @@ def impacts():
     x += .41*room(core,705,1.3,72)
     save("Blast",later(x,.024),.87,2.43)
 
-    use_recording("HullHit", "impactPlate_heavy_000", 337, 0.85)
+    use_recording("HullHit", "frema/se-explosion", 404, 0.84)
 
     t = clock(.524)
     grit = band(t,1462,720,4850)*(.58+.36*np.tanh(band(t,1463,9,52)))
@@ -276,8 +276,8 @@ def shots():
     x += .23*later(arc+crack,.091)+.11*later(arc,.155)
     save("ShotFOCUS",tail(x,2064,.30,.27),.80,2.19)
 
-    use_recording("ShotWIDE", "laserSmall_003", 302, 0.78)
-    use_recording("BeamStart", "phaserUp6", 274, 0.58, trim_ms=66)
+    use_recording("ShotWIDE", "Kenney/laserSmall_003", 302, 0.78)
+    use_recording("BeamStart", "Kenney/phaserUp6", 274, 0.58, trim_ms=66)
 
     # Hold the original loop for the remainder of the trigger press.
     t = clock(1.5)
@@ -295,7 +295,7 @@ def shots():
     x += .59*later(sample(t,"lowFrequency_explosion_000",1.54)*np.exp(-t/.18),.021)
     x += .31*click(t,1592,.019)+.68*later(sample(t,"clank1",1.08)*np.exp(-t/.13),.128)
     save("ShotFLUX",tail(x,1593,.48,.29),.82,2.17)
-    use_recording("ShotSURGE", "laserLarge_001", 310, 0.75)
+    use_recording("ShotSURGE", "Kenney/laserLarge_001", 310, 0.75)
 
 
 def warnings():
@@ -368,7 +368,7 @@ def interface():
     sign("Lap",[(0,740),(.091,1109),(.167,1480),(.256,2217)],.864,.136,.75)
     sign("Repair",[(0,660),(.045,831),(.091,989),(.139,1319)],.651,.105,.70)
     sign("Ready",[(0,990),(.058,1485),(.108,1980)],.431,.081,.71)
-    use_recording("Dry", "switch_002", 158, 0.82)
+    use_recording("Dry", "frema/se-soft-cancel", 158, 0.58)
 
     # The two halves of the wordmark meet at 460 ms. Keep the music's
     # downbeat clear of long tuned notes; follow it with a wing passing by.
@@ -421,21 +421,7 @@ def flight():
     x += .23*later(band(t,1703,161,1270)*env(t,.022,.091),.083)
     save("Ignition",tail(x,1704,.22,.21),.78,2.75)
 
-    # Impact with the water sheet, then many small bubbles. Vary radius, onset,
-    # lifetime and pitch rise independently instead of looping a hiss.
-    t = clock(.752)
-    rng = np.random.default_rng(1710)
-    x = .54*band(t,1711,75,542)*env(t,.004,.059)+.36*band(t,1712,560,2770)*env(t,.015,.133)
-    x += .26*band(t,1713,2030,8420)*env(t,.041,.152)*(.8+.2*band(t,1714,8,56))
-    bubble_time = clock(.065)
-    for i in range(520):
-        at = int((.012+.641*rng.uniform()**2.25)*RATE)
-        hz = 10**rng.uniform(2.47,3.63)
-        life = rng.uniform(.005,.014)*(670/hz)**.43
-        b = glide(bubble_time,hz,hz*rng.uniform(1.16,1.69),life,.12)
-        amp = rng.uniform(.048,.19)*np.exp(-at/(.47*RATE))
-        x[at:at+len(b)] += amp*b*env(bubble_time,.00046,life)
-    save("Spray",tail(x,1715,.36,.17),.69,2.08)
+    use_recording("Spray", "frema/se-water-splash", 752, 0.82)
 
 
 def audition(path):

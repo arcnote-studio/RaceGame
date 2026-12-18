@@ -333,17 +333,17 @@
     "caption": "Instrumental, 188 BPM, Melodic happy hardcore, high speed rave, futuristic ocean race. Relentless straight four on the floor dance kick, pounding offbeat bass, very fast sparkling gated synth arpeggios, wide euphoric supersaw anthem with a sharp electric guitar power chord backing. Brilliant soaring simple melody with a rapid answer. Futuristic high speed racing game soundtrack. Strict straight 4/4 beat, simple minor triads and fifths. Full energy from the first beat through the end, hard hitting, clear stereo production."
   },
   "Axial": {
-    "key": "B minor",
-    "seed": 964328,
+    "key": "F# minor",
+    "seed": 971028,
     "strength": 0,
-    "render_bpm": 204,
-    "bpm": 200,
+    "render_bpm": 196,
+    "bpm": 196,
     "bars": 24,
-    "start": 28.79,
-    "seconds": 28.8,
-    "blend_ms": 60,
+    "start": 22.768,
+    "seconds": 29.387755,
+    "blend_ms": 68,
     "lufs": -13.4,
-    "caption": "Instrumental, 204 BPM, high-speed futuristic racing soundtrack. Hyper-speed race through a twisting electric tunnel. Melodic electronic speed metal, laser-precise machine tight galloping rhythm guitar and furiously fast double kick drums, a brilliant cascading trance synthesizer melody racing against a simple repeating distorted guitar hook. Cinematic final chase energy. Relentless straight 4/4, power chords, strong attack, tight drum hits and full energy from the first beat, bright clear stereo mix."
+    "caption": "Instrumental 196 BPM futuristic racing game soundtrack. Euphoric hard trance with a bold soaring synthesizer anthem for a race inside a luminous rotating tunnel. Instant catchy repeating eight note supersaw melody with an ascending answer, pulsing octave bass, relentless straight four on the floor kick on every beat, rapid sparkling stereo arpeggios and a bright distorted electric guitar counterline. Energetic, radiant, weightless and exciting. Strict straight 4/4, simple triads and power fifths. Big melody from the first beat, uninterrupted drive, wide pristine mix."
   },
   "Sirocco": {
     "key": "A minor",

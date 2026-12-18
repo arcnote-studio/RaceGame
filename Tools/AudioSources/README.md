@@ -54,20 +54,23 @@ NOVA-A は『惑星戦線 ― ブラインドフロント』で採用した Adob
 - S17 は4回に分けた噴射、S19 は放電と低い衝撃です。
 - S35 は同じ高さの警告音2回と蒸気、S36 は回転が落ちる発電機と停止時の作動音で区別します。
 
-## 2026年12月18日　配布素材を単独で使う7点
+## 配布素材を単独で使う8点
 
-配布元は [Kenney](https://kenney.nl/) です。各配布ページとZIPに同梱された License.txt で [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/deed.ja) を確認しました。商用ゲームに利用でき、クレジットは任意です。ZIP内の Audio フォルダから採用したOggをそのまま `Tools/AudioSources/Kenney` に保存しています。表のハッシュは原音のSHA-256の先頭16桁です。
+S20・S21・S24は[Kenney](https://kenney.nl/)の配布素材です。各配布ページとZIPに同梱された License.txt で [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/deed.ja) を確認しました。商用ゲームに利用でき、クレジットは任意です。ZIP内の Audio フォルダから採用したOggをそのまま `Tools/AudioSources/Kenney` に保存しています。表のハッシュは原音のSHA-256の先頭16桁です。
+
+2026年12月19日、S08・S25・S27・S28・S32に[fremaのCC0素材](https://frema.itlibra.com/en/license)を採用しました。各素材ページから取得したOggの原音を `Tools/AudioSources/frema` に保存しました。S25は短い防御音、S27は強い一撃の音、S28は低音と余韻のある爆発、S32は短いキャンセル音で区別します。
 
 | 番号 | 用途 | 配布ページ | ファイル名 | ハッシュ | 収録先 |
 | --- | --- | --- | --- | --- | --- |
+| S08 | 滝の水しぶき | [frema](https://frema.itlibra.com/en/asset/se-water-splash) | se-water-splash.ogg | 77a62440f4842590 | Spray.wav |
 | S20 | 拡散弾 | [Sci-fi Sounds](https://kenney.nl/assets/sci-fi-sounds) | laserSmall_003.ogg | cfa4391ca280933f | ShotWIDE.wav |
 | S21 | ビーム起動 | [Digital Audio](https://kenney.nl/assets/digital-audio) | phaserUp6.ogg | 39616fbeb3cf2828 | BeamStart.wav |
 | S24 | 高威力弾 | [Sci-fi Sounds](https://kenney.nl/assets/sci-fi-sounds) | laserLarge_001.ogg | e678aca631495b7d | ShotSURGE.wav |
-| S25 | 的に命中 | [Impact Sounds](https://kenney.nl/assets/impact-sounds) | impactGlass_light_004.ogg | f535b7cb7835400d | Tag.wav |
-| S27 | 敵機に命中 | [Impact Sounds](https://kenney.nl/assets/impact-sounds) | impactMetal_light_001.ogg | fba69c467ddd85da | Contact.wav |
-| S28 | 自機の被弾 | [Impact Sounds](https://kenney.nl/assets/impact-sounds) | impactPlate_heavy_000.ogg | 112d4f93ddcc370b | HullHit.wav |
-| S32 | 空撃ち | [Interface Sounds](https://kenney.nl/assets/interface-sounds) | switch_002.ogg | 6fc395be2ad1f99c | Dry.wav |
+| S25 | 的に命中 | [frema](https://frema.itlibra.com/en/asset/se-shield-block) | se-shield-block.ogg | bb5caed20e662d8c | Tag.wav |
+| S27 | 敵機に命中 | [frema](https://frema.itlibra.com/en/asset/se-critical-hit) | se-critical-hit.ogg | 7e45e9b032ed788a | Contact.wav |
+| S28 | 自機の被弾 | [frema](https://frema.itlibra.com/en/asset/se-explosion) | se-explosion.ogg | 7f6bdf49c4d74e5f | HullHit.wav |
+| S32 | 空撃ち | [frema](https://frema.itlibra.com/en/asset/se-soft-cancel) | se-soft-cancel.ogg | 3af00e56cb4288a2 | Dry.wav |
 
 各音は `Tools/FlightEffects.py` の `use_recording` でモノラル化し、48 kHz・16 bitで保存します。音程と再生速度を保ったままそれぞれの使用尺と音量に合わせ、末尾の10 msをフェードします。S21のみ先頭の空白を66 ms取り除いています。音の合成、別素材との重ね合わせ、残響の追加は行っていません。S22の照射ループは従来のままです。
 
-WebGL版で先頭約12 msの音が弱くなるため、この7点は音源の前に14 msの無音を設けています。S14〜16・S35・S36は従来どおり `save_attack` で立ち上がりを14 ms後に移しています。
+WebGL版で先頭約12 msの音が弱くなるため、この8点は音源の前に14 msの無音を設けています。S14〜16・S35・S36は従来どおり `save_attack` で立ち上がりを14 ms後に移しています。
