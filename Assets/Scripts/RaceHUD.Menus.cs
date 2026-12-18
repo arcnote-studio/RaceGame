@@ -187,7 +187,7 @@ public partial class RaceHUD
                 game.Restart();
             else
             {
-                if (!game.Paused && (game.phase == GameBootstrap.Phase.Countdown || game.phase == GameBootstrap.Phase.Race))
+                if (!game.Paused && game.CanPause)
                     TogglePause();
                 AskToLeave();
             }
@@ -227,6 +227,7 @@ public partial class RaceHUD
         if (game.phase != GameBootstrap.Phase.Select)
         {
             if (back || pause || Hit(PauseRect)) TogglePause();
+            else if (game.phase==GameBootstrap.Phase.Grid && (enter || space)) game.SkipGrid();
             return;
         }
         if (page==Page.Hangar && choosingPaint)

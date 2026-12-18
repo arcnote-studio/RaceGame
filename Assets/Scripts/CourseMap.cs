@@ -172,7 +172,6 @@ public partial class RaceHUD
 
     void DrawMap(HoverShip ship)
     {
-        courseMap??=new CourseMap(game.track);
         Rect map=MapRect;
         float u=Unit;
         Fill(map,new Color(.017f,.052f,.127f,.72f));

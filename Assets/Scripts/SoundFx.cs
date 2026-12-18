@@ -180,7 +180,20 @@ public class SoundFx : MonoBehaviour
         radio.clip=null;
         duckUntil=0;
         LoadAnnouncer();
+        if (game.CanPause) PrepareStart();
         Click(true);
+    }
+
+    // 最初の発音でデコードを始めると、特に「3」だけが表示より遅れやすい。
+    internal void PrepareStart()
+    {
+        static void Prepare(AudioClip clip)
+        {
+            if (clip!=null && clip.loadState==AudioDataLoadState.Unloaded) clip.LoadAudioData();
+        }
+        foreach (var call in signals) Prepare(call);
+        Prepare(beepLow);
+        Prepare(beepHigh);
     }
 
     void Call(AudioClip clip)

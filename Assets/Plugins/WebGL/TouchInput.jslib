@@ -53,6 +53,11 @@ mergeInto(LibraryManager.library, {
     return status;
   },
 
+  // 重い描画の直後にまとめて届くタップも、イベントの発生時刻で判定する。
+  RG_GridTapGuard: function (ms) {
+    window.__rgTouch.gridGuard = performance.now() + ms;
+  },
+
   RG_InitTouch: function () {
     if (window.__rgTouch) return;
     var st = { touches: {}, byIdent: {}, serial: 0, enter: false };
@@ -103,7 +108,12 @@ mergeInto(LibraryManager.library, {
       t.x = p.x; t.y = p.y;
       t.dead = true;
     }
-    function start(ident, cx, cy, base) {
+    function start(ident, cx, cy, base, time) {
+      if (st.gridGuard) {
+        var down = time > 1e12 ? time - performance.timeOrigin : time;
+        if ((down || performance.now()) < st.gridGuard) return;
+        st.gridGuard = 0;
+      }
       if (view) view.measure(); // resize 通知よりも先に届いた最初のタップ
       if (!layout()) return;
       release(ident, cx, cy, true); // 古い指を確定せずに破棄
@@ -123,7 +133,7 @@ mergeInto(LibraryManager.library, {
     }
     var opt = { passive: true, capture: true };
     canvas.addEventListener('touchstart', function (e) {
-      for (var i = 0; i < e.changedTouches.length; i++) { var t = e.changedTouches[i]; start('t' + t.identifier, xOf(t), yOf(t), 0); }
+      for (var i = 0; i < e.changedTouches.length; i++) { var t = e.changedTouches[i]; start('t' + t.identifier, xOf(t), yOf(t), 0, e.timeStamp); }
     }, opt);
     canvas.addEventListener('touchmove', function (e) {
       for (var i = 0; i < e.changedTouches.length; i++) { var t = e.changedTouches[i]; move('t' + t.identifier, xOf(t), yOf(t)); }
@@ -145,7 +155,7 @@ mergeInto(LibraryManager.library, {
       return e.pointerType !== 'touch' && !(e.sourceCapabilities && e.sourceCapabilities.firesTouchEvents);
     }
     canvas.addEventListener(pointer ? 'pointerdown' : 'mousedown', function (e) {
-      if (e.button === 0 && mouse(e)) start('m', xOf(e), yOf(e), 1000000);
+      if (e.button === 0 && mouse(e)) start('m', xOf(e), yOf(e), 1000000, e.timeStamp);
     }, opt);
     window.addEventListener(pointer ? 'pointermove' : 'mousemove', function (e) {
       if (mouse(e)) move('m', xOf(e), yOf(e));

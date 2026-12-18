@@ -49,6 +49,36 @@ public class ChaseCamera : MonoBehaviour
         cam.transform.SetPositionAndRotation(center+view*previewEye,view);
     }
 
+    // 斜め上から隊列を見渡し、自機の真後ろへ降りる。最後は通常の追走カメラと同じ姿勢。
+    void GridView(Vector3 center,Vector3 forward,Vector3 right,Vector3 up,Vector3 chase,Quaternion pose,float fov)
+    {
+        const float wideFov=48f;
+        var wide=Quaternion.LookRotation(forward+right*.12f-up*.68f,up);
+        var local=Quaternion.Inverse(wide);
+        // 画面比と各機の奥行きを考慮し、翼端と噴射口に余白を残す。
+        float v=Mathf.Tan(wideFov*.5f*Mathf.Deg2Rad);
+        float h=v*cam.aspect*.85f;
+        v*=.74f;
+        float left=float.PositiveInfinity, bottom=left, top=float.NegativeInfinity, rightEdge=top;
+        foreach (var pilot in game.racers)
+        {
+            var p=local*(pilot.ship.transform.position-center);
+            left=Mathf.Min(left,p.x+h*p.z);
+            rightEdge=Mathf.Max(rightEdge,p.x-h*p.z);
+            bottom=Mathf.Min(bottom,p.y+v*p.z);
+            top=Mathf.Max(top,p.y-v*p.z);
+        }
+        float distance=Mathf.Max((rightEdge-left+10)/(2*h),(top-bottom+10)/(2*v));
+        var start=new Vector3((rightEdge+left)*.5f,(top+bottom)*.5f,-Mathf.Max(28,distance));
+        var end=Quaternion.Inverse(pose)*(chase-center);
+        float t=Mathf.SmoothStep(0,1,game.GridElapsed/GameBootstrap.GridDuration);
+        var rotation=Quaternion.Slerp(wide,pose,t);
+        // 遠景で移動量を稼ぎ、近景では機体が急に大きくならないよう減速する。
+        var offset=Vector3.Lerp(start,end,t*(2-t));
+        transform.SetPositionAndRotation(center+rotation*offset,rotation);
+        cam.fieldOfView=Mathf.Lerp(wideFov,fov,t);
+    }
+
     // ゴールを切った瞬間の追走位置から始め、自機の横を抜けて前方から振り返る。
     // 加速やカーブでも焦点を自機に固定し、次の筒では内壁の内側に寄せる。
     void Flyby(Vector3 center, Vector3 up, Vector3 forward)
@@ -173,8 +203,15 @@ public class ChaseCamera : MonoBehaviour
             var along=Vector3.Project(span,forward);
             pos=b+along+Vector3.ClampMagnitude(span-along,Track.TubeR-.56f);
         }
-        transform.SetPositionAndRotation(pos,Quaternion.LookRotation(look-pos,up));
-        cam.fieldOfView=60+sn*7+boostAmt*10+surge*9.5f;
+        var pose=Quaternion.LookRotation(look-pos,up);
+        float fov=60+sn*7+boostAmt*10+surge*9.5f;
+        if (game.phase==GameBootstrap.Phase.Grid)
+            GridView(center,f,r,up,pos,pose,fov);
+        else
+        {
+            transform.SetPositionAndRotation(pos,pose);
+            cam.fieldOfView=fov;
+        }
         guide ??= new FlightGuide(track);
         guide.Draw(ship.Progress,true);
     }

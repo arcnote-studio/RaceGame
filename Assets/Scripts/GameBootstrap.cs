@@ -2,13 +2,13 @@ using System.Collections.Generic;
 using UnityEngine;
 
 // ゲーム全体の準備と、レースの進行を受け持つ。
-// 流れ: 難易度 → モード・コース選択 → 機体選択 → カウントダウン → 3周のレース → ゴール演出 → リザルト。
+// 流れ: 難易度 → モード・コース選択 → 機体選択 → スタート隊列 → カウントダウン → 3周のレース → ゴール演出 → リザルト。
 // シーンにはこのスクリプトとカメラ・ライトだけを置き、コースや機体は起動時にプログラムで作る。
 // HUD の入力 (-100) を読んでから全機の移動より前に一斉にスタートする。
 [DefaultExecutionOrder(-80)]
 public class GameBootstrap : MonoBehaviour
 {
-    public enum Phase { Select, Countdown, Race, Finish, Results }
+    public enum Phase { Select, Countdown, Race, Finish, Results, Grid }
 
     public Track track;
     public HoverShip ship;          // プレイヤーの機体
@@ -47,7 +47,11 @@ public class GameBootstrap : MonoBehaviour
         phase == Phase.Race && countdown > -.52f ? 0 : -1;
     public const float RocketEarly = .15f, RocketLate = .22f;
     bool readyToLaunch, rocketUsed;
-    int startFrame;
+    public const float GridDuration = 2.5f, GridTapGuard = .1f;
+    double gridStart = -1;
+    bool skipGrid;
+    public float GridElapsed => gridStart<0 ? 0 : (float)(Time.timeAsDouble-gridStart);
+    public bool CanPause => phase is Phase.Grid or Phase.Countdown or Phase.Race;
     float raceClock; // 自機のゴール後も後続の計測を続ける
     public bool Practice => Plan!=null && Plan.Practice;
     public int LapCount => Practice ? 1 : Laps;
@@ -184,7 +188,7 @@ public class GameBootstrap : MonoBehaviour
 
     public void SetPaused(bool pause)
     {
-        if (pause && phase != Phase.Countdown && phase != Phase.Race) return;
+        if (pause && !CanPause) return;
         Paused = pause;
         Time.timeScale = pause ? 0 : 1;
         if (pause) Sound?.Silence();
@@ -262,13 +266,19 @@ public class GameBootstrap : MonoBehaviour
         PlayerPrefs.SetInt("ship", selected);
         PlayerPrefs.Save();
         ApplySpecs();
-        phase = Phase.Countdown;
+        phase = Phase.Grid;
+        Sound.PrepareStart();
 #if UNITY_ANDROID && !UNITY_EDITOR && SGR_ANDROID_ADS
         if (!TestRun) AndroidRaceAds.Preload();
 #endif
         countdown = 3f;
-        startFrame = Time.frameCount;
         readyToLaunch = rocketUsed = false;
+    }
+
+    // 押し始めたフレームだけ受け付ける。残りの指も処理し終えてからカウントへ移る。
+    internal void SkipGrid()
+    {
+        if (phase==Phase.Grid && !Paused && GridElapsed>=GridTapGuard) skipGrid=true;
     }
 
     void OnApplicationFocus(bool focused)
@@ -285,7 +295,7 @@ public class GameBootstrap : MonoBehaviour
     {
         readyToLaunch = false;
         if (ChangingScene || Sound == null) return;
-        if (!Paused && (phase == Phase.Countdown || phase == Phase.Race))
+        if (!Paused && CanPause)
         {
             Interrupted = true;
             SetPaused(true);
@@ -334,7 +344,22 @@ public class GameBootstrap : MonoBehaviour
 #endif
             return;
         }
-        if (phase == Phase.Countdown && Time.frameCount == startFrame) return;
+        if (phase == Phase.Grid)
+        {
+            // コースの組み立てにかかった時間は含めない。ポーズ中はゲーム時計も止まる。
+            if (gridStart<0)
+            {
+                gridStart=Time.timeAsDouble;
+                GetComponent<RaceHUD>().PrepareGrid();
+            }
+            if (skipGrid || GridElapsed>=GridDuration)
+            {
+                phase=Phase.Countdown;
+                countdown=3f;
+            }
+            // 「3」を出すフレームでは、直前のカメラ移動に使った時間を引かない。
+            return;
+        }
         if (phase == Phase.Countdown || (phase == Phase.Race && countdown >= -RocketLate))
         {
             bool waiting = phase == Phase.Countdown;

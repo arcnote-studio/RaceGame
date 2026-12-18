@@ -47,12 +47,22 @@ public partial class RaceHUD : MonoBehaviour
     [System.Runtime.InteropServices.DllImport("__Internal")] static extern void RG_InitTouch();
     [System.Runtime.InteropServices.DllImport("__Internal")] static extern int RG_GetTouches(float[] buf, int max, int width, int height);
     [System.Runtime.InteropServices.DllImport("__Internal")] static extern int RG_TakeEnter();
+    [System.Runtime.InteropServices.DllImport("__Internal")] static extern void RG_GridTapGuard(float ms);
 #else
     int inputWidth, inputHeight;
 #endif
     const int MaxTouches = 10;
     const int TouchStride = 6; // TouchInput.jslib と共通
     readonly float[] touchBuf = new float[MaxTouches * TouchStride + 2]; // 末尾は左右と下端の安全余白
+
+    internal void PrepareGrid()
+    {
+#if UNITY_WEBGL && !UNITY_EDITOR
+        RG_GridTapGuard(GameBootstrap.GridTapGuard*1000f);
+#endif
+        // 最初のシグナルを描くときにコースの標本化とテクスチャ生成を残さない。
+        courseMap=new CourseMap(game.track);
+    }
 
     void Awake()
     {
@@ -202,6 +212,11 @@ public partial class RaceHUD : MonoBehaviour
 
     void HandlePointer(int id, Vector2 p, bool began, bool ended, ref bool stickSeen)
     {
+        if (game.phase==GameBootstrap.Phase.Grid && !game.Paused)
+        {
+            if (began) game.SkipGrid();
+            return;
+        }
         if (game.phase == GameBootstrap.Phase.Select || game.phase == GameBootstrap.Phase.Finish ||
             game.phase == GameBootstrap.Phase.Results || game.Paused || id == menuPointer ||
             (began && PauseRect.Contains(new Vector2(p.x, Screen.height-p.y))))
@@ -397,6 +412,7 @@ public partial class RaceHUD : MonoBehaviour
         else if(game.phase==GameBootstrap.Phase.Select) DrawSelect();
         else if(game.phase==GameBootstrap.Phase.Finish) DrawFinish();
         else if(game.phase==GameBootstrap.Phase.Results) DrawResults();
+        else if(game.phase==GameBootstrap.Phase.Grid) return;
         else { DrawRace(); Button(PauseRect,"一時停止",false,.029f); }
         if(Screen.height>Screen.width && page!=Page.Title && page!=Page.Options && page!=Page.Guide)
         {

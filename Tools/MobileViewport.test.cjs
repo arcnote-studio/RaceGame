@@ -14,6 +14,7 @@ const api = {}, memory = new Float32Array(62), config = {};
 let tick, edges = {};
 const scope = vm.createContext({
     window, document, screen, canvas, config, HEAPF32:memory,
+    performance: { now:()=>1000, timeOrigin:1700000000000 },
     requestAnimationFrame: fn => { tick=fn; return 1; },
     setTimeout: ()=>1, clearTimeout: ()=>{},
     getComputedStyle: ()=>({getPropertyValue: name => edges[name]}),
@@ -24,8 +25,9 @@ function resize(width,height,pageLeft=0,pageTop=0) {
     vv.dispatchEvent(new Event("resize"));
     if (tick) tick();
 }
-function finger(type,x,y,id=1) {
+function finger(type,x,y,id=1,time) {
     const e = new Event(type);
+    if(time!==undefined) Object.defineProperty(e,"timeStamp",{value:time});
     e.changedTouches=[{identifier:id, pageX:x, pageY:y}];
     (type==="touchstart"?canvas:window).dispatchEvent(e);
 }
@@ -92,4 +94,22 @@ resize(831,271,6,35);
 finger("touchend",300,130);
 assert.equal(read(),-1);
 assert.equal(read(),0);
-console.log("PASS mobile viewport, offset, resize, touch cancellation, rotated taps, insets");
+// 先に押していた指は、受付開始後に動かしたり離したりしてもスキップに変わらない。
+api.RG_GridTapGuard(100);
+finger("touchstart",320,120,1,1099);
+assert.equal(read(),0);
+finger("touchmove",400,130,1,1260);
+finger("touchend",400,130,1,1270);
+assert.equal(read(),0);
+// 同フレームで押して離した場合も、100msちょうどなら1回だけ渡す。
+finger("touchstart",320,120,2,1100);
+finger("touchend",320,120,2,1101);
+assert.equal(read(),1);
+assert.equal(memory[5],3);
+assert.equal(read(),0);
+api.RG_GridTapGuard(100);
+finger("touchstart",320,120,3,1700000001099);
+finger("touchstart",450,125,4,1700000001130);
+assert.equal(read(),1);
+assert.equal(memory[5],1);
+console.log("PASS mobile viewport, offset, resize, touch cancellation, rotated taps, insets, grid tap guard");
