@@ -676,6 +676,8 @@ public partial class Track : MonoBehaviour
         gate.Attach(finish ? "Finish" : "Scoring gate",transform);
     }
 
+    static Shader warmedTube;
+
     void TubeShell(float begin,float end,float origin)
     {
         const int segments=48;
@@ -698,7 +700,17 @@ public partial class Track : MonoBehaviour
                 b.tris.Add(prev-1); b.tris.Add(v); b.tris.Add(prev);
             }
         }
-        AeroMesh.Put(transform,RaceArt.Own(b.ToMesh("Magnetic tube")),RaceArt.Tube);
+        var mesh=RaceArt.Own(b.ToMesh("Magnetic tube"));
+        // 早めにスキップすると「3」のフレームで初めて筒が視野に入る。
+        // このシェーダーだけ、実際の頂点レイアウトでコースの準備中にコンパイルする。
+        var shader=RaceArt.Tube.shader;
+        if (warmedTube!=shader && SystemInfo.graphicsDeviceType!=UnityEngine.Rendering.GraphicsDeviceType.Null)
+        {
+            UnityEngine.Experimental.Rendering.ShaderWarmup.WarmupShader(shader,
+                new UnityEngine.Experimental.Rendering.ShaderWarmupSetup { vdecl=mesh.GetVertexAttributes() });
+            warmedTube=shader;
+        }
+        AeroMesh.Put(transform,mesh,RaceArt.Tube);
     }
 
     void Portal(float s,int direction)
