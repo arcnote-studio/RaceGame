@@ -319,6 +319,8 @@ public partial class MainCannon : MonoBehaviour
     public Vector3 LockVel { get; private set; }
     public HoverShip LockShip => lockedRacer?.ship;
     public int LockPoints => lockedBeacon?.points??0;
+    internal bool AimingAtTarget => !owner.isPlayer && lockedBeacon is {alive:true};
+    internal AirTarget ApproachTarget { get; private set; }
     public float LockAge => Time.time - lockStart;
     public event System.Action RivalLocked;
 
@@ -396,7 +398,7 @@ public partial class MainCannon : MonoBehaviour
     {
         bufferedShot=HasLock=false;
         lockedRacer=pinged=null;
-        lockedBeacon=null;
+        lockedBeacon=ApproachTarget=null;
         delay=lightLeft=0;
         BeamActive=false;
         foreach (var wave in waves) wave.active=false;
@@ -478,6 +480,11 @@ public partial class MainCannon : MonoBehaviour
         float minDot=Mathf.Cos(weapon.assistCone*Mathf.Deg2Rad);
         var oldRacer=lockedRacer;
         var oldBeacon=lockedBeacon;
+        var oldTarget=ApproachTarget;
+        ApproachTarget=null;
+        bool cpu=!owner.isPlayer && owner.ai!=null;
+        float lookDot=cpu && !weapon.Missile ? owner.ai.TargetLookDot : float.PositiveInfinity;
+        float bestApproach=float.MaxValue;
         float best=float.MaxValue;
         lockedRacer=null;
         lockedBeacon=null;
@@ -487,8 +494,20 @@ public partial class MainCannon : MonoBehaviour
             float dist=d.magnitude;
             if (dist>assistRange || dist<8) return;
             float dot=Vector3.Dot(d/dist,dir);
+            // CPUは価値の高い的、削りかけの的を優先。探索と発射時のロック判定は分ける。
+            float priority=0;
+            if (cpu && beacon!=null && (dot>=minDot || dot>lookDot))
+            {
+                float bonus=(beacon.gem?10:7)+8*(beacon.points/TargetField.Points-1)+16*(1-beacon.hp/beacon.maxHp);
+                priority=bonus+(beacon==oldBeacon?7:0);
+                if (dot>lookDot && dist>75 && dist<540)
+                {
+                    float cost=(1-dot)*800+dist*.06f-bonus-(beacon==oldTarget?15:0);
+                    if (cost<bestApproach) { bestApproach=cost; ApproachTarget=beacon; }
+                }
+            }
             if (dot<minDot) return;
-            float score=(1-dot)*2000+dist*.05f;
+            float score=(1-dot)*2000+dist*.05f-priority;
             // 隣り合う相手機間で枠や音が瞬時に往復しないよう、今の相手を少し優先する。
             if (weapon.Missile && other==oldRacer && beacon==oldBeacon) score-=6;
             if (score>=best) return;
@@ -543,8 +562,10 @@ public partial class MainCannon : MonoBehaviour
             dir=(LockPos+(LockVel-ship.Velocity)*lead-muzzle).normalized;
         }
         var t=ship.transform;
-        if (aimError>0)
-            dir=Quaternion.AngleAxis(Random.Range(-aimError,aimError),t.up)*Quaternion.AngleAxis(Random.Range(-aimError,aimError),t.right)*dir;
+        float spread=aimError;
+        if (AimingAtTarget) spread*=weapon==WeaponSpec.Rapid || weapon==WeaponSpec.Spread ? .32f : .72f;
+        if (spread>0)
+            dir=Quaternion.AngleAxis(Random.Range(-spread,spread),t.up)*Quaternion.AngleAxis(Random.Range(-spread,spread),t.right)*dir;
         if (instant)
         {
             lightLeft=RailFlash;

@@ -75,12 +75,14 @@ public class AIPilot : MonoBehaviour
 
     float laneX, laneY, laneTimer;
     internal int place;
+    internal float TargetLookDot { get; private set; } = 1;
     float boostTimer, boostCooldown;
     float burst, fireWait = 1f;
     float reactAt, brakeUntil, nextDefense;
 
     internal void Launch(CpuSettings cpu)
     {
+        TargetLookDot=cpu.targetLookDot;
         if(cpu.rocketPercent>0 && Random.Range(0,100)<cpu.rocketPercent) ship.StartRocket();
         boostCooldown=cpu.boostRest*Random.Range(.23f,.37f);
     }
@@ -271,6 +273,28 @@ public class AIPilot : MonoBehaviour
         return true;
     }
 
+    // 補正範囲の外にある的も、スティック操作で機首を向けて射線に入れる。
+    void LineUpTarget(Vector2 bounds)
+    {
+        if (gun==null || gun.ApproachTarget is not {alive:true} target || gun.Overheated ||
+            gun.GunEnergy<=25 || ship.OnWall || ship.TubeAmount>0) return;
+        if (aimIndex>=0 && (Chase>=.5f || aimPlane-ship.Progress<ship.Speed*.75f)) return;
+        if (ship.track.NearFeature(ship.Progress,525,0,out _,out _) ||
+            ship.track.NextMeteor(ship.Progress,465,out _)!=null) return;
+        float edge=Track.BoundsRatio(new Vector2(ship.X,ship.Y),bounds,ship.track.BoundsPower(ship.Progress));
+        float weight=Mathf.Clamp01((.81f-edge)*6);
+        if (weight<=0 || Mathf.Abs(ship.Yaw)>.42f || Mathf.Abs(ship.Pitch)>.32f) return;
+
+        var axis=ship.MoveDir;
+        var right=Vector3.Cross(ship.ShipUp,axis).normalized;
+        var to=(target.Position-ship.transform.position).normalized;
+        float gain=6*response;
+        float turn=Vector3.Dot(to,right)*gain/ship.turnRate;
+        float lift=Vector3.Dot(to,Vector3.Cross(axis,right))*gain/ship.pitchRate;
+        ship.input.steer=Mathf.Lerp(ship.input.steer,Mathf.Clamp(turn,-1,1),weight);
+        ship.input.lift=Mathf.Lerp(ship.input.lift,Mathf.Clamp(lift,-1,1),weight);
+    }
+
     void Update()
     {
         if (Time.timeScale == 0 || ship == null || !ship.controlEnabled || ship.Recovering) return;
@@ -293,7 +317,8 @@ public class AIPilot : MonoBehaviour
 
         bool approachWall=ApproachGate(ref tx,ref ty,out float gateAngle);
         track.PilotFeature(ship,ref tx,ref ty,ref approachSide,Chase>=.5f);
-        if(track.ForkAt(ship.Progress,out var fork,540))
+        bool forking=track.ForkAt(ship.Progress,out var fork,540);
+        if(forking)
         {
             // SPLIT FALLS の迂回側には密集した的・高得点の結晶がある。
             bool armed=gun!=null && !gun.Overheated && gun.GunEnergy>55;
@@ -338,6 +363,7 @@ public class AIPilot : MonoBehaviour
         float correction = 4f * response;
         ship.input.steer = Mathf.Clamp((wantYaw - ship.Yaw) * correction - ship.CurveYawRate / ship.turnRate, -1f, 1f);
         ship.input.lift = Mathf.Clamp((wantPitch - ship.Pitch) * correction - ship.CurvePitchRate / ship.pitchRate, -1f, 1f);
+        if(hazard==null && !forking) LineUpTarget(bd);
         if (ship.OnWall)
         {
             // 筒の中では追い越しのため進路を周方向に分散する。
@@ -360,11 +386,17 @@ public class AIPilot : MonoBehaviour
         fireWait -= dt;
         burst -= dt;
         bool canShoot = gun != null && gun.HasLock && !gun.Overheated && gun.GunEnergy > 25f;
+        // EASYは射撃の合間に休む。NORMAL以上はその間にも的を見つけたら狙い直す。
+        if (canShoot && gun.AimingAtTarget && game.Plan.difficulty!=RaceDifficulty.Easy)
+        {
+            ship.input.fire=burst>0 || gun.LockAge>=game.Plan.Cpu.targetReaction;
+            return;
+        }
         if (canShoot && burst <= 0f && fireWait <= 0f)
         {
             burst = Random.Range(0.4f, 1.1f);
             fireWait = burst + Random.Range(0.8f, 2.5f) / aggression;
         }
-        ship.input.fire = canShoot && burst > 0f;
+        ship.input.fire = canShoot && burst>0 && (!gun.AimingAtTarget || gun.LockAge>=game.Plan.Cpu.targetReaction);
     }
 }
