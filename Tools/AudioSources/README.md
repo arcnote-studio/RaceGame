@@ -42,18 +42,30 @@ bart の録音を使用しています。各配布ページで [CC0 1.0](https:/
 - S27（敵機・Contact.wav）は同時に鳴る2音に、34 ms後に工具がぶつかる音、93 ms後に鋳鉄の跳ね返りを添えた344 msの音です。
 - `FlightEffects.py` の `metal_impact` は原音の速度を維持し、先頭14 msをWebGL用の無音、末尾25 msをフェードにします。音量と時刻は `impacts` で指定します。
 
-## 単独の素材を使用する9点
+## 2026年12月20日　NOVA-A 機関銃の連射
 
-S14〜S16は『惑星戦線 ― ブラインドフロント』のガトリング3種です。既存の `Assets/Resources/Effects` からWAVをそのまま `BlindFront` に収録しました。これらには外部パッケージのライセンスは適用されません。
+S14〜S16は次の2点を使用します。いずれも配布ページで [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/deed.ja) を確認しました。原音をそのまま保存し、ハッシュはSHA-256の先頭16桁です。
 
-ほかの6点は配布ページで [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/deed.ja) を確認した素材です。KenneyのSci-fi Soundsは同梱のLicense.txtでも確認しました。原音を配布元別のフォルダに保存しています。ハッシュは原音のSHA-256の先頭16桁です。
+| 出典 | 原音 | ハッシュ | 保存名 |
+| --- | --- | --- | --- |
+| [lensflare8642 / M16 gun 3 round burst](https://freesound.org/people/lensflare8642/sounds/145206/) | [SFX Freeで配布のMP3](https://sfxfree.com/sound/fs-145206-rifle-burst-and-single-shot) | b2b4dc45cd832bb9 | Freesound/M16_145206.mp3 |
+| [kurt / Gunshots](https://opengameart.org/content/gunshots) | 22 Magnum.wav | 132a491a1e52c300 | OpenGameArt/22 Magnum.wav |
+
+| 番号 | M16の開始位置 | 22 Magnumの開始位置 | 収録先 |
+| --- | ---: | ---: | --- |
+| S14 | 181 ms | 234 ms | ShotRAPID.wav |
+| S15 | 1409 ms | 935 ms | RapidB.wav |
+| S16 | 5097 ms | 1657 ms | RapidC.wav |
+
+`Tools/FlightEffects.py` の `rapid_fire` で原音を48 kHzモノラルに変換し、上表の各位置から46 msを使用。低い打音と鋭い立ち上がりの比率を変えて重ねます。3発の頭を強くし、末尾を減衰させて次の発射との重なりを抑えています。WebGLの冒頭保護用14 msを加え、各60 ms。ゲームでは50 ms間隔で3音を順に再生します。
+
+## 単独の素材を使用する6点
+
+次の6点は配布ページで [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/deed.ja) を確認した素材です。KenneyのSci-fi Soundsは同梱のLicense.txtでも確認しました。原音を配布元別のフォルダに保存しています。ハッシュは原音のSHA-256の先頭16桁です。
 
 | 番号 | 用途 | 出典 | ファイル名 | ハッシュ | 先頭カット | 収録時間 | 収録先 |
 | --- | --- | --- | --- | --- | ---: | ---: | --- |
 | S08 | 滝の水しぶき | [rubberduck / 40 Water, Splash & Slime SFX](https://opengameart.org/content/40-cc0-water-splash-slime-sfx) | splash_08.ogg | fd4c9c8fbfe4ac73 | 17 ms | 680 ms | Spray.wav |
-| S14 | 機関銃 ① | 惑星戦線 | Gatling.wav | 98050b0aac6e58f4 | 22 ms | 87 ms | ShotRAPID.wav |
-| S15 | 機関銃 ② | 惑星戦線 | GatlingB.wav | 0167061b6aafc79f | 22 ms | 87 ms | RapidB.wav |
-| S16 | 機関銃 ③ | 惑星戦線 | GatlingC.wav | 6fb91df0da590d82 | 22 ms | 87 ms | RapidC.wav |
 | S20 | 拡散弾 | [Kenney / sci-fi-sounds](https://kenney.nl/assets/sci-fi-sounds) | laserSmall_003.ogg | cfa4391ca280933f | 0 ms | 302 ms | ShotWIDE.wav |
 | S21 | ビーム起動 | [Kenney / sci-fi-sounds](https://kenney.nl/assets/sci-fi-sounds) | laserRetro_002.ogg | df6112dc4eba5444 | 0 ms | 269 ms | BeamStart.wav |
 | S24 | 高威力弾 | [Kenney / sci-fi-sounds](https://kenney.nl/assets/sci-fi-sounds) | laserLarge_001.ogg | e678aca631495b7d | 0 ms | 310 ms | ShotSURGE.wav |
@@ -62,6 +74,6 @@ S14〜S16は『惑星戦線 ― ブラインドフロント』のガトリング
 
 `Tools/FlightEffects.py` の `use_recording` で1点ずつモノラル化し、音程と再生速度を保って48 kHz・16 bitに変換します。WebGL版で冒頭の約12 msが弱くなるため、収録時間には先頭の無音14 msを含めています。使用箇所の音量を調整し、末尾10 msをフェードします。別の音を合成したり重ねたりする処理はありません。
 
-- S14〜16は50 ms間隔で順に鳴らします。S21の起動音に続くS22の照射ループは変更していません。
+- S21の起動音に続くS22の照射ループは変更していません。
 - S28は金属が落ちて何度もぶつかる音です。rubberduckの `sfx_breaking_and_falling.zip` に収録されています。
 - S32はSpringySpringoのエアソフトガン録音のうち、機構が動いて戻る箇所を使います。
