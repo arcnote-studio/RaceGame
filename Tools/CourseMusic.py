@@ -1,4 +1,4 @@
-"""Original race scores produced using the local ACE-Step 1.5 Turbo (ca1e85f).
+"""Original race scores from ACE-Step 1.5 Turbo (ca1e85f) and the PRISM SEA score.
 Only studio production uses this script. No generation code or models ship with the game.
 """
 import argparse
@@ -154,10 +154,18 @@ def main():
         songs = {name: songs[name] for name in args.track}
     source = args.source.resolve()
     output = args.output.resolve()
+    prism = songs.get("Refraction")
+    if prism and prism.get("composer") == "PrismMusic":
+        from PrismMusic import render as render_prism
+        recording = source / f"Refraction{prism['seed']}.wav"
+        if not recording.exists():
+            source.mkdir(parents=True, exist_ok=True)
+            render_prism(recording)
     if args.ace_root:
         tracks = [(name, s["key"], s["seed"], s["strength"], s["caption"])
-                  for name, s in songs.items()]
-        generate(tracks, args.ace_root.resolve(), source)
+                  for name, s in songs.items() if not s.get("composer")]
+        if tracks:
+            generate(tracks, args.ace_root.resolve(), source)
     files = {name: source / f"{name}{song['seed']}.wav" for name, song in songs.items()}
     for name, path in files.items():
         if not path.is_file():

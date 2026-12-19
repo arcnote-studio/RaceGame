@@ -320,17 +320,18 @@
     "caption": "Instrumental, 192 BPM, high speed futuristic arcade racing game soundtrack, electric guitar and synthesizer. Magnetic acceleration launch, futuristic industrial metal and hardcore techno. Heavy low guitar riffs in fast sixteenth notes, laser-like ascending synth runs, pounding electronic kick drum, sharp metallic snare, urgent powerful forward momentum. Full band throughout, immediate hook, clear wide mix."
   },
   "Refraction": {
-    "key": "B minor",
-    "seed": 948327,
+    "key": "E minor",
+    "seed": 982327,
     "strength": 0,
-    "render_bpm": 188,
-    "bpm": 192,
+    "render_bpm": 180,
+    "bpm": 180,
     "bars": 32,
-    "start": 24.871,
-    "seconds": 40.0,
+    "start": 1.3333333333333333,
+    "seconds": 42.666666666666664,
     "blend_ms": 68,
     "lufs": -13.4,
-    "caption": "Instrumental, 188 BPM, Melodic happy hardcore, high speed rave, futuristic ocean race. Relentless straight four on the floor dance kick, pounding offbeat bass, very fast sparkling gated synth arpeggios, wide euphoric supersaw anthem with a sharp electric guitar power chord backing. Brilliant soaring simple melody with a rapid answer. Futuristic high speed racing game soundtrack. Strict straight 4/4 beat, simple minor triads and fifths. Full energy from the first beat through the end, hard hitting, clear stereo production."
+    "caption": "A glass bell theme, stereo chime runs and cavern echoes over a four-on-the-floor racing beat.",
+    "composer": "PrismMusic"
   },
   "Axial": {
     "key": "F# minor",
