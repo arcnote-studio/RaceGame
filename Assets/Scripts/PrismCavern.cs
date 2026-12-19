@@ -6,21 +6,22 @@ using UnityEngine;
 public sealed class PrismCavern : MonoBehaviour
 {
     internal const float StartAt=.582f, EndAt=.759f;
-    const float HalfWidth=84, HalfHeight=93;
     const int Sides=32;
     GameBootstrap game;
     Transform eye;
     Camera chase;
     MeshRenderer image;
     float imageRadius;
-    Material mirror;
-    readonly List<(float at,Vector3 center,Vector3 across,Vector3 up,Vector3 focus)> facets=new();
+    Material mirror, surface;
+    readonly List<(float at,Vector3 center,Vector3 across,Vector3 up,Vector3 focus,bool bend)> facets=new();
     readonly System.Random random=new(91731);
     float Range(float a,float b) => Mathf.Lerp(a,b,(float)random.NextDouble());
     static readonly int Plane=Shader.PropertyToID("_MirrorPlane");
     static readonly int Strength=Shader.PropertyToID("_Strength");
     static readonly int Shade=Shader.PropertyToID("_CavernShade");
-    float shade, activeFacet, appearedAt;
+    static readonly int Focus=Shader.PropertyToID("_CrystalFocus");
+    static readonly int Sweep=Shader.PropertyToID("_CrystalSweep");
+    float shade, activeFacet, previousAt, opacity;
 
     internal static float Depth(HoverShip ship)
     {
@@ -35,7 +36,7 @@ public sealed class PrismCavern : MonoBehaviour
         chase=cam;
         eye=cam.transform;
         var track=game.track;
-        var surface=RaceArt.Own(new Material(Resources.Load<Shader>("CrystalGrotto")));
+        surface=RaceArt.Own(new Material(Resources.Load<Shader>("CrystalGrotto")));
         surface.SetTexture("_Stone",Resources.Load<Texture2D>("JadeGneiss"));
         var mesh=new AeroMesh();
         Vector3[] last=new Vector3[Sides], ring=new Vector3[Sides];
@@ -97,9 +98,12 @@ public sealed class PrismCavern : MonoBehaviour
             if(i%5==2 && i>5 && i<steps-2)
             {
                 int side=i%10==2 ? 1:-1;
+                // 左カーブ外側の2面と、出口手前の右カーブ外側の1面。直進視野に入る高さに広い面を取る。
+                bool bend=i is 32 or 42 or 87;
                 var normal=(-r*side*.89f-f*.456f-up*.08f).normalized;
                 var vertical=Vector3.ProjectOnPlane(up,normal).normalized;
-                Glass(mesh,s,p+r*(side*198)+up*Range(14,29),normal,Quaternion.AngleAxis(Range(-4,4),normal)*vertical);
+                var center=p+r*(side*(bend ? 202:198))+up*(Range(14,29)+(bend ? 19:0));
+                Glass(mesh,s,center,normal,Quaternion.AngleAxis(Range(-4,4),normal)*vertical,bend);
             }
             if(i%14!=13 && i!=steps) continue;
             AeroMesh.Put(track.transform,mesh.Bake("Prism gallery"),surface);
@@ -176,14 +180,15 @@ public sealed class PrismCavern : MonoBehaviour
         }
     }
 
-    void Glass(AeroMesh m,float at,Vector3 center,Vector3 normal,Vector3 up)
+    void Glass(AeroMesh m,float at,Vector3 center,Vector3 normal,Vector3 up,bool bend)
     {
         var r=Vector3.Cross(up,normal);
-        facets.Add((at,center,r,up,game.track.Point(at-238,0,0)));
+        facets.Add((at,center,r,up,game.track.Point(at-(bend ? 450:238),0,0),bend));
         // 岩肌に埋まった大結晶の、広い面だけが鏡になる。
         var cut=new Vector2[]{new(-1,-.98f),new(-.13f,-1.62f),new(1,-1.06f),
             new(.96f,1.01f),new(Range(-.5f,.5f),1.53f),new(-1,1.12f)};
-        Vector3 Corner(Vector2 v)=>center+r*(HalfWidth*v.x)+up*(HalfHeight*v.y);
+        float width=bend ? 100:84, height=bend ? 113:93;
+        Vector3 Corner(Vector2 v)=>center+r*(width*v.x)+up*(height*v.y);
         for(int i=0;i<cut.Length;i++)
         {
             var a=Corner(cut[i]);var b=Corner(cut[(i+1)%cut.Length]);
@@ -211,8 +216,8 @@ public sealed class PrismCavern : MonoBehaviour
         }
         if(ship.Recovering || darkness<=0)
         {
-            activeFacet=0;
-            image.enabled=false;
+            activeFacet=previousAt=opacity=0;
+            HideImage();
             return;
         }
         var hull=ship.transform;
@@ -225,15 +230,16 @@ public sealed class PrismCavern : MonoBehaviour
         float halfView=Mathf.Tan(chase.fieldOfView*Mathf.Deg2Rad*.5f);
         float halfWidth=halfView*chase.aspect;
         float at=ship.track.Wrap(ship.Progress);
-        float light=0, selected=0;
-        Vector3 center=default;
+        float best=0;
+        (float at,Vector3 point,bool wide,float light) selected=default, current=default;
         foreach(var face in facets)
         {
             float ahead=face.at-at;
-            if(ahead<98 || ahead>416) continue;
+            float reach=face.bend ? 635:416;
+            if(ahead<98 || ahead>reach) continue;
             var offset=origin-face.focus;
-            float x=Mathf.Clamp(Vector3.Dot(offset,face.across)*.19f,-26,26);
-            float y=Mathf.Clamp(Vector3.Dot(offset,face.up)*.76f+25,-54,61);
+            float x=Mathf.Clamp(Vector3.Dot(offset,face.across)*(face.bend ? .10f:.19f),-22,22);
+            float y=Mathf.Clamp(Vector3.Dot(offset,face.up)*.76f+(face.bend ? 42:25),-54,61);
             var hit=face.center+x*face.across+y*face.up;
             var ray=hit-cameraPos;
             float z=Vector3.Dot(look,ray);
@@ -242,35 +248,74 @@ public sealed class PrismCavern : MonoBehaviour
             float sx=Mathf.Abs(Vector3.Dot(right,ray))/(z*halfWidth);
             float sy=Vector3.Dot(top,ray)/(z*halfView);
             float margin=Mathf.Min(.84f-sx,.68f-Mathf.Abs(sy-.04f));
-            margin=Mathf.Min(margin,Mathf.Max(sx-.12f,sy-.22f));
+            margin=Mathf.Min(margin,Mathf.Max(sx-.12f,sy-(face.bend ? .18f:.22f)));
             float fade=Mathf.SmoothStep(0,1,margin/.16f);
-            fade*=Mathf.SmoothStep(0,1,Mathf.Min(ahead-98,416-ahead)/87);
+            fade*=Mathf.SmoothStep(0,1,Mathf.Min(ahead-98,reach-ahead)/87);
             fade*=Mathf.SmoothStep(0,1,Vector3.Dot(nose,hit-origin)/(.39f*z));
-            // 先の結晶が見えても今の面の縁まで映し切る。
-            bool held=face.at==activeFacet && fade>.09f;
-            if(!held && fade<=light) continue;
-            light=fade; center=hit; selected=face.at;
-            if(held) break;
+            // 前方の大結晶を優先。次の面へ頻繁に飛び移らないよう、映している間は加点。
+            if(fade<=0) continue;
+            float score=fade*(face.bend && ahead>315 ? 2.1f:1);
+            if(face.at==activeFacet)
+            {
+                current=(face.at,hit,face.bend,fade);
+                if(fade>.09f) score+=.85f;
+            }
+            if(score<=best) continue;
+            best=score;
+            selected=(face.at,hit,face.bend,fade);
         }
-        if(selected!=activeFacet)
+        // 別の面へ移る直前に古い像を消す。1機分の描画だけで切り替える。
+        float step=Mathf.Clamp01(Mathf.Abs(at-previousAt)/21);
+        previousAt=at;
+        if(selected.at!=activeFacet && current.light>0 && opacity>step)
         {
-            activeFacet=selected;
-            appearedAt=at;
+            selected=current;
+            opacity=Mathf.Min(current.light,opacity-step);
         }
-        light*=Mathf.SmoothStep(0,1,(at-appearedAt)/25);
-        image.enabled=light>.035f;
-        if(!image.enabled) return;
-        // 目と機体へ向かう2本の光線の二等分線が、映った点での法線。
+        else
+        {
+            if(selected.at!=activeFacet) opacity=0;
+            activeFacet=selected.at;
+            opacity=Mathf.Min(selected.light,opacity+step);
+        }
+        if(opacity<=.035f)
+        {
+            HideImage();
+            return;
+        }
+        image.enabled=true;
+        var center=selected.point;
+        // 結晶の端ほど横に回り込んだ角度を映す。正面から側面まで連続的に変え、背面には回さない。
         var toEye=cameraPos-center;
-        var planeNormal=((origin-center).normalized+toEye.normalized).normalized;
+        float depth=-Vector3.Dot(look,toEye);
+        float side=-Vector3.Dot(right,toEye)/depth;
+        float profile=Mathf.SmoothStep(0,1,(Mathf.Abs(side)-.22f)/.55f);
+        var lateral=Vector3.ProjectOnPlane(right*Mathf.Sign(side)+top*.30f,nose).normalized;
+        var view=Vector3.Lerp((center-origin).normalized,lateral+nose*.16f,profile).normalized;
+        var planeNormal=(toEye.normalized-view).normalized;
         float distanceToPlane=Vector3.Dot(planeNormal,toEye);
-        float magnification=Mathf.Clamp(-Vector3.Dot(look,toEye)*.045f,6.6f,14f);
+        float magnification=Mathf.Clamp(depth*.049f,6.6f,selected.wide ? 21:14);
         // 像全体を結晶の手前に収める。視点からの距離と寸法を同じ比率で
         // 縮めると画面の位置と大きさは変わらず、奥の噴射口は機体に隠れる。
         float scale=distanceToPlane/(distanceToPlane+imageRadius*magnification);
         image.transform.SetPositionAndRotation(Vector3.LerpUnclamped(cameraPos,center,scale),hull.rotation);
         image.transform.localScale=Vector3.one*(magnification*scale);
-        mirror.SetVector(Plane,planeNormal);
-        mirror.SetFloat(Strength,light);
+        mirror.SetVector(Plane,new Vector4(planeNormal.x,planeNormal.y,planeNormal.z,1/scale));
+        mirror.SetFloat(Strength,opacity);
+        // 同じ斜めの光を結晶面から機体の像へ連続させる。
+        var focus=new Vector4(center.x,center.y,center.z,opacity);
+        var axis=(top-right*.62f)/magnification;
+        float phase=(selected.at-at-(selected.wide ? 450:260))*.019f;
+        var sweep=new Vector4(axis.x,axis.y,axis.z,phase);
+        surface.SetVector(Focus,focus);
+        surface.SetVector(Sweep,sweep);
+        mirror.SetVector(Sweep,sweep);
+    }
+
+    void HideImage()
+    {
+        if(!image.enabled) return;
+        image.enabled=false;
+        surface.SetVector(Focus,Vector4.zero);
     }
 }

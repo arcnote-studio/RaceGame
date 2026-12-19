@@ -20,12 +20,13 @@ Shader "RaceGame/CrystalImage"
             #pragma vertex vert
             #pragma fragment frag
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+            #include "CrystalSheen.hlsl"
             CBUFFER_START(UnityPerMaterial)
-                float4 _MirrorPlane;
+                float4 _MirrorPlane, _CrystalSweep;
                 half4 _Paint,_Panel;
                 float _Strength;
             CBUFFER_END
-            struct V { float4 p:SV_POSITION; half3 c:COLOR; };
+            struct V { float4 p:SV_POSITION; half3 c:COLOR; float3 offset:TEXCOORD0; };
             V vert(float4 vertex:POSITION,float3 normal:NORMAL,half4 col:COLOR)
             {
                 V o;
@@ -33,15 +34,17 @@ Shader "RaceGame/CrystalImage"
                 float3 center=TransformObjectToWorld(float3(0,0,0));
                 float3 v=reflect(TransformObjectToWorldDir(vertex.xyz,false),face);
                 o.p=TransformWorldToHClip(center+v);
+                o.offset=v*_MirrorPlane.w;
                 half3 n=reflect(TransformObjectToWorldNormal(normal),face);
                 half3 paint=col.rgb*col.rgb*(col.a<.1 ? _Paint.rgb : col.a<.33 ? _Panel.rgb : half3(1,1,1));
                 half brightness=.23+.82*abs(dot(n,half3(.32,.88,.35)));
-                half gleam=saturate(1-abs(dot(vertex.xyz,float3(.17,.06,.05))+_Strength*.48-.5)*4);
-                o.c=half3(.025,.083,.17)+paint*half3(.62,.89,1)*brightness
-                    +half3(.09,.23,.36)*gleam*gleam;
+                o.c=half3(.026,.087,.19)+paint*half3(.53,.85,1)*brightness;
                 return o;
             }
-            half4 frag(V i):SV_Target { return half4(i.c,_Strength); }
+            half4 frag(V i):SV_Target
+            {
+                return half4(i.c+CrystalSheen(i.offset,_CrystalSweep,1),_Strength*.91);
+            }
             ENDHLSL
         }
     }

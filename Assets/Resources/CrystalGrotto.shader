@@ -11,6 +11,10 @@ Shader "RaceGame/CrystalGrotto"
             #pragma vertex vert
             #pragma fragment frag
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+            #include "CrystalSheen.hlsl"
+            CBUFFER_START(UnityPerMaterial)
+                float4 _CrystalFocus, _CrystalSweep;
+            CBUFFER_END
             TEXTURE2D(_Stone); SAMPLER(sampler_Stone);
             struct V { float4 p:SV_POSITION; float3 w:TEXCOORD0; half3 n:TEXCOORD1; half4 col:COLOR; };
             V vert(float4 v:POSITION,float3 n:NORMAL,half4 c:COLOR)
@@ -70,6 +74,7 @@ Shader "RaceGame/CrystalGrotto"
                         float facet=dot(i.w,float3(.023,.028,.011))+refl.x*5;
                         half shard=abs(frac(facet*.19)-.5);
                         rgb=rgb*.25+blue*(.01+.057*shard)+tint*pow(saturate(1-shard),25)*.21;
+                        rgb+=CrystalSheen(i.w-_CrystalFocus.xyz,_CrystalSweep,_CrystalFocus.w);
                     }
                     if(i.col.a>.94) rgb=half3(.26,.58,1)*(.12+streak+flash);
                     // 反射の鋭い点は視線の移動に追従させる。
