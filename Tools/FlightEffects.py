@@ -186,9 +186,38 @@ def plate(t, pitch, decay):
                for r,g in ((1,.68),(1.51,.43),(2.32,.32),(3.82,.25),(5.43,.12)))
 
 
+def metal_impact(cue, duration_ms, peak, strikes):
+    """Mix recorded hits at natural pitch. Retain the 14 ms WebGL attack guard."""
+    samples = np.zeros(round(duration_ms * RATE / 1000))
+    for source, trim_ms, delay_ms, gain in strikes:
+        raw, sr = sf.read(SOURCES / ("OpenGameArt/" + source), always_2d=True)
+        start = round((14 + delay_ms) * RATE / 1000)
+        trim = round(trim_ms * sr / 1000)
+        mono = resample_poly(raw[trim:].mean(axis=1), RATE, sr)
+        layer = mono[:len(samples) - start]
+        if len(layer) != len(samples) - start:
+            raise ValueError(f"Recording too short for {cue}: {source}")
+        samples[start:] += layer * (gain / np.max(np.abs(layer)))
+    fade = round(.025 * RATE)
+    samples[-fade:] *= np.linspace(1, 0, fade)
+    samples *= peak / np.max(np.abs(samples))
+    sf.write(OUT / (cue + ".wav"), samples, RATE, subtype="PCM_16")
+    print(f"{cue:14} {duration_ms:4d} ms   {len(strikes)} metal strikes")
+
+
 def impacts():
-    use_recording("Tag", "OpenGameArt/metal_hit_01.ogg", 134, 0.72, trim_ms=16)
-    use_recording("Contact", "OpenGameArt/metal_interaction2.wav", 283, 0.82, trim_ms=17)
+    # Recording, start in recording (ms), delay from impact (ms), relative peak.
+    metal_impact("Tag", 229, .79, [
+        ("clang03.wav", 0, 0, .74),
+        ("iron11.wav", 0, 0, 1.0),
+        ("iron15.wav", 0, 68, .64),
+    ])
+    metal_impact("Contact", 344, .86, [
+        ("clang04.wav", 58, 0, .82),
+        ("iron15.wav", 0, 0, .95),
+        ("workshop - metal clatter.wav", 383, 34, .65),
+        ("iron08.wav", 12, 93, .82),
+    ])
 
     # Destruction: the initial hit is played by the game. Leave room for it.
     t = clock(.635)
