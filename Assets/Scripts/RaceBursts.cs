@@ -106,7 +106,9 @@ public sealed class RaceBursts : MonoBehaviour
         float z=Vector3.Dot(point-view.position,view.forward);
         if (z<2 || z>(source.isPlayer ? 920 : 330)) return;
         var w=source.gun.weapon;
-        float scale=Mathf.Min(z*.021f,Mathf.Min(.22f+z*.012f,7.3f));
+        // 自分の命中は照準の外まで届く長さに。被弾時はカメラのすぐ前なので抑える。
+        float scale=source.isPlayer ? Mathf.Min(z*.026f,Mathf.Min(.3f+z*.017f,10.6f))
+                                    : Mathf.Min(z*.021f,.22f+z*.012f);
         if (!source.isPlayer && !local) scale*=.64f;
         if (w==WeaponSpec.Surge) scale*=1.23f;
         sprayAngle=Mathf.Repeat(sprayAngle+1.831f,Mathf.PI*2);
@@ -164,15 +166,16 @@ public sealed class RaceBursts : MonoBehaviour
             float a=s.angle+i*2.39996f+.42f*seed;
             var dir=right*Mathf.Cos(a)+up*Mathf.Sin(a);
             float travel=(s.beam ? 7.6f : 9)*(.48f+seed*.62f);
+            if (!s.local) travel+=1.2f+seed*1.6f;
             var tip=center+(dir*(.6f+travel*t*(2-t))-up*(t*t*2.2f))*unit;
-            var tail=(dir*(1.44f+seed*2.2f)*(1-.65f*t)-up*(.58f*t))*unit;
+            var tail=(dir*(1.44f+seed*(s.local ? 2.2f : 3.1f))*(1-.65f*t)-up*(.58f*t))*unit;
             var hot=s.beam && i%3==0 ? Ice : ember;
             Ray(tip-tail,tip,unit*(.26f+.15f*seed),hot,fade,.12f);
             if (s.beam || i%3!=0) continue;
             // 破片が回転するたび、暗い裏面と熱を帯びた断面を見せる。
             float spin=a+t*(6+8*seed);
             var axis=(right*Mathf.Cos(spin)+up*Mathf.Sin(spin))*unit*(.52f+.36f*seed);
-            var chip=center+(dir*travel*(t*.65f+.12f)-up*(3.1f*t*t))*unit;
+            var chip=center+(dir*travel*(t*.65f+(s.local ? .12f : .22f))-up*(3.1f*t*t))*unit;
             float glint=Mathf.Abs(Mathf.Sin(spin*1.4f));
             var metal=Color.Lerp(new Color(.055f,.073f,.115f),new Color(.61f,.79f,.92f),glint*glint);
             Ray(chip-axis,chip+axis,unit*(.2f+.24f*glint),metal,fade,1,true);
