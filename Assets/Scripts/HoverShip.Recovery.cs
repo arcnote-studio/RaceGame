@@ -53,6 +53,8 @@ public partial class HoverShip
         }
         RepairPasses++;
         RepairFlash = 1.15f;
+        ClearWounds();
+        HitFlash=0;
     }
 
     void BeginRecovery()
@@ -86,6 +88,7 @@ public partial class HoverShip
         gateEnd = apexUntil = -1f;
         exitDuration = 0;
         HitFlash = Impact = RepairFlash = 0;
+        ClearWounds();
         model.SetEngines(false);
         UpdateRecovery();
     }

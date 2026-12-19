@@ -20,6 +20,9 @@ public sealed partial class Airframe
     readonly MeshRenderer hull, jets;
     readonly MeshFilter hullFilter, jetFilter;
     readonly MaterialPropertyBlock paint = new MaterialPropertyBlock();
+    readonly MaterialPropertyBlock shellPaint = new MaterialPropertyBlock();
+    static readonly int Heat = Shader.PropertyToID("_ImpactHeat");
+    float heat;
     static readonly int Tint = Shader.PropertyToID("_Tint");
     static readonly int PanelTint = Shader.PropertyToID("_PanelTint");
     static readonly int Length = Shader.PropertyToID("_Length");
@@ -66,10 +69,19 @@ public sealed partial class Airframe
     internal void Paint(ShipSpec spec,int scheme)
     {
         var colors=Colors(spec,scheme);
-        paint.SetVector(PanelTint,colors.panel);
-        paint.SetColor(Tint,colors.stripe);
-        hull.SetPropertyBlock(paint);
+        shellPaint.SetVector(PanelTint,colors.panel);
+        shellPaint.SetColor(Tint,colors.stripe);
+        hull.SetPropertyBlock(shellPaint);
         paint.SetColor(Tint,RaceArt.Fleet[spec.hull].glow);
+    }
+
+    // 塗装と噴射光の設定を残し、被弾した機体の外装だけを発光させる。
+    internal void SetHeat(float amount)
+    {
+        if (heat==amount) return;
+        heat=amount;
+        shellPaint.SetFloat(Heat,heat);
+        hull.SetPropertyBlock(shellPaint);
     }
 
     public void Select(ShipSpec spec,int scheme)

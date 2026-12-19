@@ -7,6 +7,7 @@ public sealed class RaceBursts : MonoBehaviour
 {
     GameBootstrap game;
     Transform view;
+    Camera lens;
     Mesh frame;
     MeshRenderer display;
     MeshRenderer curtain;
@@ -35,6 +36,7 @@ public sealed class RaceBursts : MonoBehaviour
     public void Init(GameBootstrap owner,Camera cam)
     {
         game=owner;
+        lens=cam;
         view=cam.transform;
         frame=RaceArt.Own(new Mesh { name="Race sparks" });
         frame.MarkDynamic();
@@ -106,10 +108,11 @@ public sealed class RaceBursts : MonoBehaviour
         float z=Vector3.Dot(point-view.position,view.forward);
         if (z<2 || z>(source.isPlayer ? 920 : 330)) return;
         var w=source.gun.weapon;
-        // 自分の命中は照準の外まで届く長さに。被弾時はカメラのすぐ前なので抑える。
+        // 着弾は照準の外まで。自機の被弾では後方へ流れる大きめの火花を追加する。
         float scale=source.isPlayer ? Mathf.Min(z*.026f,Mathf.Min(.3f+z*.017f,10.6f))
                                     : Mathf.Min(z*.021f,.22f+z*.012f);
-        if (!source.isPlayer && !local) scale*=.64f;
+        if (local) scale*=1.46f;
+        else scale*=source.isPlayer ? 1.10f : .64f;
         if (w==WeaponSpec.Surge) scale*=1.23f;
         sprayAngle=Mathf.Repeat(sprayAngle+1.831f,Mathf.PI*2);
         sprays[nextSpray]=new SparkBurst {
@@ -146,7 +149,7 @@ public sealed class RaceBursts : MonoBehaviour
         var center=s.point+s.velocity*(age*(1-.46f*age))-Vector3.up*(11*age*age);
         float z=Vector3.Dot(center-view.position,view.forward);
         if (z<2) return;
-        float unit=Mathf.Min(s.scale,z*.024f);
+        float unit=Mathf.Min(s.scale,z*(s.local ? .034f : .026f));
         var right=view.right;
         var up=view.up;
         float flash=1-age/(s.beam ? .064f : .047f);
@@ -157,7 +160,7 @@ public sealed class RaceBursts : MonoBehaviour
             Ray(center-right*r,center+right*r,unit*.42f,glow,flash,.78f);
             Ray(center-up*r*.52f,center+up*r*.52f,unit*.32f,Color.white,flash,.76f);
         }
-        float fade=(1-t*t)*(s.local ? .77f : 1);
+        float fade=1-t*t;
         var ember=Color.Lerp(new Color(1,.68f,.09f),new Color(1,.11f,.008f),t);
         int count=s.pellet ? 4 : s.beam ? 6 : 9;
         for(int i=0;i<count;i++)
@@ -180,6 +183,45 @@ public sealed class RaceBursts : MonoBehaviour
             var metal=Color.Lerp(new Color(.055f,.073f,.115f),new Color(.61f,.79f,.92f),glint*glint);
             Ray(chip-axis,chip+axis,unit*(.2f+.24f*glint),metal,fade,1,true);
             Ray(chip,chip+axis,unit*.12f,hot,fade*(1-t),.6f);
+        }
+    }
+
+    void CockpitHit(HoverShip ship)
+    {
+        float heat=ship.WeaponFlash;
+        if (heat<=0) return;
+        // 画面中央は描画しない。火花と同じメッシュに、HUDより奥の周辺光を足す。
+        int first=points.Count;
+        for (int i=0;i<4;i++)
+        {
+            float x=i==0 || i==3 ? -1 : 1, y=i<2 ? -1 : 1;
+            for (int k=0;k<2;k++)
+            {
+                float u=x*(k==0 ? 1.01f : .64f), v=y*(k==0 ? 1.01f : .64f);
+                points.Add(lens.ViewportToWorldPoint(new Vector3(.5f+.5f*u,.5f+.5f*v,1.2f)));
+                coords.Add(new Vector2(u,v+3));
+                colors.Add(new Color(1,1,1,heat));
+            }
+            int a=first+2*i,b=first+2*((i+1)%4);
+            triangles.Add(a); triangles.Add(a+1); triangles.Add(b);
+            triangles.Add(b); triangles.Add(a+1); triangles.Add(b+1);
+        }
+
+        // ミサイル、レール砲を含む全武器共通。初弾で装甲から剥がれた火花が後方へ流れる。
+        float t=ship.VolleyAge/.27f;
+        if (t>=1) return;
+        var root=ship.transform.position-ship.MoveDir*1.5f;
+        var right=ship.transform.right;
+        for(int i=0;i<24;i++)
+        {
+            float seed=Mathf.Repeat(.618034f*i,1);
+            float side=i%2==0 ? -1 : 1;
+            float lift=Mathf.Sin(i*5.31f);
+            var start=root+right*(side*(.42f+seed*1.24f))+ship.ShipUp*(lift*.26f);
+            var velocity=right*(side*(1.3f+2.4f*seed))+ship.ShipUp*(lift*1.48f-.24f)-view.forward*(2+seed);
+            var tip=start+velocity*t;
+            Ray(tip-velocity*Mathf.Min(.24f,t+.04f),tip,.026f+.045f*seed,
+                i%5==0 ? Color.white : new Color(1,.23f,.018f),heat*(1-t*t));
         }
     }
 
@@ -400,6 +442,7 @@ public sealed class RaceBursts : MonoBehaviour
         {
             foreach(var spray in sprays) Scatter(spray);
             foreach(var racer in game.racers) GroundBurst(racer.ship);
+            if (!game.ship.Recovering) CockpitHit(game.ship);
         }
         display.enabled=points.Count>0;
         if (!display.enabled) return;

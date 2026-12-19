@@ -23,6 +23,19 @@ Shader "RaceGame/Spark"
             }
             half4 frag(V i):SV_Target
             {
+                // 被弾時の周辺光。四隅を濃く、内側に向かって滑らかに透明にする。
+                if (i.uv.y>1.5h)
+                {
+                    half2 p=abs(i.uv-half2(0,3));
+                    half2 side=smoothstep(.65h,1.0h,p);
+                    half border=max(p.x,p.y);
+                    half core=smoothstep(.938h,1.0h,border);
+                    half corners=smoothstep(.49h,1.0h,p.x*p.y);
+                    half opacity=i.color.a*(.39h*dot(side,side)+.32h*core+.12h*corners);
+                    half3 red=lerp(half3(.68,.005,.018),half3(1,.08,.008),core);
+                    opacity=min(.90h,opacity);
+                    return half4(red*opacity,opacity);
+                }
                 half d=abs(i.uv.x);
                 half core=1-smoothstep(.04h,.28h,d);
                 half halo=1-smoothstep(.17h,1.0h,d);

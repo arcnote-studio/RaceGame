@@ -683,21 +683,37 @@ public partial class RaceHUD : MonoBehaviour
     }
 
     static readonly Color RepairMint=new(.39f,1,.66f);
+    // 小数のダメージでも、満タン表示と次のリングで獲得できる内容を一致させる。
+    static int DisplayHP(float value,float max)
+        => value<max ? Mathf.Min(Mathf.CeilToInt(value),(int)max-1) : Mathf.CeilToInt(value);
+
     void DrawHull(HoverShip ship,Camera cam)
     {
         float u=Unit;
         float fraction=ship.Hull/ship.MaxHull;
         bool low=ship.LowHull;
-        // 小数のダメージでも、満タン表示と次のリングで獲得できる内容を一致させる。
-        int hp=Mathf.CeilToInt(ship.Hull);
-        if(fraction<1) hp=Mathf.Min(hp,(int)ship.MaxHull-1);
+        int hp=DisplayHP(ship.Hull,ship.MaxHull);
         Color color=low ? new Color(1,.38f,.23f) : ship.RepairFlash>0 ? RepairMint : Frost;
+        float heat=ship.WeaponFlash, loss=ship.LossDisplay;
         Rect panel=new Rect(SidePad+.054f*u,.144f*u,.431f*u,.055f*u);
-        Fill(panel,Navy);
+        Fill(panel,Color.Lerp(Navy,new Color(.56f,.026f,.044f,.94f),heat));
+        color=Color.Lerp(color,Color.white,heat);
         Label(new Rect(panel.x+.011f*u,panel.y,.21f*u,panel.height),
             "HP  "+hp+"/"+ship.MaxHull.ToString("0"),.028f,TextAnchor.MiddleLeft,color);
         Rect line=new Rect(SidePad+.307f*u,panel.y+.017f*u,.162f*u,.020f*u);
         Fill(line,new Color(.43f,.58f,.76f,.55f));
+        if (loss>0 && ship.HullBeforeVolley>ship.Hull)
+        {
+            // 連続被弾をまとめ、残りHPの隣とゲージの減った区間だけに表示。
+            int taken=DisplayHP(ship.HullBeforeVolley,ship.MaxHull)-hp;
+            if (taken>0)
+                Label(new Rect(line.x-.092f*u,panel.y,.082f*u,panel.height),
+                    "-"+taken,.030f,TextAnchor.MiddleRight,new Color(1,.75f,.29f,loss),true,true);
+            var lost=line;
+            lost.xMin=line.x+line.width*fraction;
+            lost.xMax=line.x+line.width*ship.HullBeforeVolley/ship.MaxHull;
+            Fill(lost,new Color(1,.34f,.055f,loss));
+        }
         line.width*=fraction;
         Fill(line,color);
         if (ship.RepairFlash>0)
@@ -841,8 +857,8 @@ public partial class RaceHUD : MonoBehaviour
         float life=(gun.MarkerUntil-Time.time)/(broken?.34f:.21f);
         float alpha=Mathf.SmoothStep(0,1,life*2);
         float gap=u*(.024f+.022f*Mathf.Pow(life,4));
-        float length=u*(broken?.038f:.025f);
-        float stroke=Mathf.Max(2f,u*(broken?.008f:.006f));
+        float length=u*(broken?.038f:gun.Marker.OnShip?.030f:.025f);
+        float stroke=Mathf.Max(2f,u*(broken?.008f:gun.Marker.OnShip?.007f:.006f));
         Color color=broken?Lemon:gun.Marker.OnShip?Color.white:Frost;
         color.a=alpha;
         // 四隅から照準へ収束。逆光でも輪郭を残し、中央の相手は隠さない。
@@ -987,7 +1003,7 @@ public partial class RaceHUD : MonoBehaviour
         var right=TextAnchor.MiddleRight;
         var middle=TextAnchor.MiddleCenter;
         if (ship.Recovering) { DrawMap(ship); DrawRecovery(ship); return; }
-        if(ship.HitFlash>0)
+        if(ship.HitFlash>0 && ship.WeaponFlash<=0)
         {
             var c=new Color(1,.07f,.025f,.58f*ship.HitFlash);
             float b=u*.025f;

@@ -6,6 +6,7 @@ Shader "RaceGame/AeroSurface"
         _Facility ("Course structure",Float) = 0
         _Tint ("Livery",Color) = (1,0.04,0.01,1)
         _PanelTint ("Hull panels",Vector) = (1,1,1,1)
+        _ImpactHeat ("Weapon impact", Float) = 0
         _Clouds ("Reflections",2D) = "white" {}
         _FlightVista ("Horizon", 2D)="black" {}
         _HullPanels ("Cladding", 2D)="gray" {}
@@ -24,7 +25,7 @@ Shader "RaceGame/AeroSurface"
             TEXTURE2D(_Clouds); SAMPLER(sampler_Clouds);
             CBUFFER_START(UnityPerMaterial)
                 half4 _Tint, _PanelTint;
-                float _Route, _Facility;
+                float _Route, _Facility, _ImpactHeat;
             CBUFFER_END
             struct Input { float4 p:POSITION; float3 n:NORMAL; half4 col:COLOR; };
             struct Varyings { float4 p:SV_POSITION; float3 local:TEXCOORD2; float3 pos:TEXCOORD0; half3 n:TEXCOORD1; half4 col:COLOR; };
@@ -113,6 +114,15 @@ Shader "RaceGame/AeroSurface"
                     half3 baseSky = SAMPLE_TEXTURE2D_LOD(_Clouds,sampler_Clouds,float2(.01+lon*.94,lat),0).rgb;
                     half3 wrap = SAMPLE_TEXTURE2D_LOD(_Clouds,sampler_Clouds,float2(.95+lon*.94,lat),0).rgb;
                     rgb = lerp(rgb,RouteSky(lerp(wrap,baseSky,smoothstep(0,.046,lon)),ray,_Route),cloud);
+                }
+                if (_ImpactHeat>0)
+                {
+                    // 外装の陰影を残しながら被弾箇所の熱が胴体から翼端へ抜ける。
+                    half heat=_ImpactHeat;
+                    half band=1-smoothstep(.12h,1.15h,abs(abs(i.local.x)-(1-heat)*4.3h));
+                    half glint=saturate(rim*.75h+band*.65h);
+                    half3 hot=half3(1,.045,.006)+glint*half3(.65,.57,.18);
+                    rgb=rgb*(1-heat*.59h)+hot*heat;
                 }
                 return half4(rgb,1);
             }

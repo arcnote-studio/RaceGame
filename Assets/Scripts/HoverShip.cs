@@ -56,6 +56,27 @@ public partial class HoverShip : MonoBehaviour
     public float Armor { get; private set; } = 1f;
     public int HitsTaken { get; private set; }    // 撃たれた回数（音の合図）
     public float HitFlash { get; private set; }
+    float volleyStart=-10f, lastWound=-10f;
+    internal float HullBeforeVolley { get; private set; }
+    internal float VolleyAge => Time.time-volleyStart;
+    internal float LossDisplay => 1-Mathf.SmoothStep(0,1,(Time.time-lastWound-.52f)/.32f);
+    // 機関銃やビームは最初の衝撃だけ強く光り、連続命中中は弱い赤を保つ。
+    internal float WeaponFlash
+    {
+        get
+        {
+            float age=Time.time-lastWound;
+            if (age>=.46f) return 0;
+            float peak=1-Mathf.SmoothStep(0,1,(VolleyAge-.055f)/.23f);
+            return (.60f+.40f*peak)*(1-Mathf.SmoothStep(0,1,(age-.12f)/.34f));
+        }
+    }
+
+    void ClearWounds()
+    {
+        lastWound=volleyStart=-10f;
+        model.SetHeat(0);
+    }
 
     // 基準機の値（特性の割合をかける元）
     const float BaseMax = 155f * Track.Pace, BaseBoostMax = 225f * Track.Pace, BaseAccel = 0.45f, BaseTurn = 1.5f, BasePitch = 1.2f;
@@ -251,8 +272,19 @@ public partial class HoverShip : MonoBehaviour
         }
         // 機関銃は1発3.5、ビームは照射時間分の端数を保持し、丸めで総ダメージが変わるのを防ぐ。
         float loss=damage*DamagePerPoint;
+        float before=Hull;
         Hull = Mathf.Max(0,Hull - (keepFraction?loss:Mathf.RoundToInt(loss)));
         if (Hull <= 0) BeginRecovery();
+        else if (Hull<before)
+        {
+            if (Time.time-lastWound>.36f)
+            {
+                volleyStart=Time.time;
+                HullBeforeVolley=before;
+            }
+            lastWound=Time.time;
+            model.SetHeat(WeaponFlash*(usePlayerInput ? 1 : .64f));
+        }
         return true;
     }
 
@@ -455,6 +487,7 @@ public partial class HoverShip : MonoBehaviour
             input.boost = ShipInput.Boost; input.brake = ShipInput.Brake; input.fire = ShipInput.Fire;
         }
         HitFlash = Mathf.MoveTowards(HitFlash, 0f, dt * 4f);
+        model.SetHeat(WeaponFlash*(usePlayerInput ? 1 : .64f));
         Impact = Mathf.MoveTowards(Impact, 0f, dt * 3f);
         float steer = controlEnabled ? Mathf.Clamp(input.steer, -1f, 1f) : 0f;
         float lift = controlEnabled ? Mathf.Clamp(input.lift, -1f, 1f) : 0f;
