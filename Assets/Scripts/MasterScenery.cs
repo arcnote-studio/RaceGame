@@ -52,6 +52,7 @@ static class MasterScenery
                 foot.y=-87;
                 if(id==Track.Prism)
                 {
+                    if(s>=t.Length*PrismCavern.StartAt-150 && s<=t.Length*PrismCavern.EndAt+150) continue;
                     for(int i=0;i<6;i++)
                     {
                         float height=Next(138,495),w=Next(18,54),x=Next(66,294);

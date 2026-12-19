@@ -8,6 +8,7 @@ public class SoundFx : MonoBehaviour
     AudioClip crashClip, repairClip, beamStart, beamLoop, titleHit;
     AudioClip[] rapid;
     AudioSource engine, wind, boost, skid, oneShot;
+    CrystalEcho echo;
     AudioClip hitClip, beepLow, beepHigh, lapClip, driftBoostClip;
     int lastHits, lastDriftBoosts, lastCount = -1, lastLap;
     AudioSource radio, music;
@@ -54,6 +55,7 @@ public class SoundFx : MonoBehaviour
 
     public void Silence()
     {
+        echo?.Stop();
         loopsPlaying = false;
         engine.Stop(); wind.Stop(); boost.Stop(); skid.Stop();
         music.Stop(); radio.Stop(); oneShot.Stop(); thrust.Stop(); gunSrc.Stop(); contact.Stop(); lockTone.Stop();
@@ -138,6 +140,7 @@ public class SoundFx : MonoBehaviour
 
     public void SetLevel(int channel, int steps)
     {
+        if(channel==2 || channel==3) echo?.Stop();
         level[channel] = Mathf.Clamp(steps, 0, 4);
         PlayerPrefs.SetInt("volume." + channel, level[channel]);
         PlayerPrefs.Save();
@@ -243,6 +246,7 @@ public class SoundFx : MonoBehaviour
         radio.volume = VoiceGain;
         music.volume = MusicGain;
         engine = Loop(Read("Cruise"), 0f);
+        if(g.track.CourseId==Track.Prism) echo=new CrystalEcho(gameObject,engine.clip);
         wind = Loop(Read("Wind"), 0f);
         boost = Loop(Read("Burn"), 0f);
         skid = Loop(Read("Brake"), 0f);
@@ -325,6 +329,7 @@ public class SoundFx : MonoBehaviour
         if (FxGain<=0 || blastFrame==Time.frameCount) return;
         blastFrame=Time.frameCount;
         contact.PlayOneShot(explodeClip,gain*ImpactRoom);
+        echo?.Impact(explodeClip,gain*ImpactRoom);
         blastUntil=Time.time+.38f;
     }
 
@@ -346,12 +351,14 @@ public class SoundFx : MonoBehaviour
             hitFrame=Time.frameCount;
             float gain=(hit.OnShip ? .97f : .86f)*(hit.destroyed ? .70f : 1f);
             contact.PlayOneShot(hit.OnShip ? shipHitClip : targetHitClip,gain*ImpactRoom);
+            if (!hit.destroyed) echo?.Impact(hit.OnShip ? shipHitClip : targetHitClip,gain*ImpactRoom);
         }
         if (hit.destroyed && hit.OnShip) PlayBlast(1f);
         else if (hit.destroyed && breakFrame != Time.frameCount)
         {
             breakFrame=Time.frameCount;
             contact.PlayOneShot(breakClip,.82f*ImpactRoom);
+            echo?.Impact(breakClip,.82f*ImpactRoom);
         }
         EmphasizeImpact(hit.destroyed && hit.OnShip);
     }
@@ -447,6 +454,7 @@ public class SoundFx : MonoBehaviour
                 if (play && !gunSrc.isPlaying)
                 {
                     oneShot.PlayOneShot(beamStart,.49f);
+                    echo?.Shot(beamStart,.49f);
                     gunSrc.clip=beamLoop;
                     gunSrc.loop=true;
                     gunSrc.Play();
@@ -458,7 +466,11 @@ public class SoundFx : MonoBehaviour
                 lastShots = gun.ShotsFired;
                 gunSrc.pitch = 1 + .025f*Mathf.Sin(lastShots * 2.4f);
                 var clip=gun.weapon==WeaponSpec.Rapid ? rapid[(lastShots+rapid.Length-1)%rapid.Length] : Shot;
-                if (FxGain > 0) gunSrc.PlayOneShot(clip, .59f);
+                if (FxGain > 0)
+                {
+                    gunSrc.PlayOneShot(clip, .59f);
+                    echo?.Shot(clip,.59f,gunSrc.pitch);
+                }
             }
             if (gun.DryFires != lastDry) { lastDry = gun.DryFires; oneShot.PlayOneShot(dryClip, 0.3f); }
         }
@@ -471,6 +483,7 @@ public class SoundFx : MonoBehaviour
                 lastTaken=me.ship.HitsTaken;
                 EmphasizeImpact(false);
                 contact.PlayOneShot(hitClip,.63f*ImpactRoom);
+                echo?.Impact(hitClip,.63f*ImpactRoom);
             }
             // チェックポイント通過。周回の音は別に鳴らす。
             if (me.cp != lastCp)
@@ -488,6 +501,7 @@ public class SoundFx : MonoBehaviour
         thrust.clip=gate ? gateClip : burnClip;
         thrust.pitch=pitch;
         thrust.Play();
+        echo?.Boost(thrust.clip,pitch,gate?.78f:.64f);
     }
 
     AudioSource Loop(AudioClip clip, float vol)
@@ -614,6 +628,7 @@ public class SoundFx : MonoBehaviour
         float skidTarget = ship.Drifting ? 0.28f : (ship.Braking && ship.Speed > 20f ? 0.12f : 0f);
         skid.volume = Mathf.Lerp(skid.volume, skidTarget * bed, 1f - Mathf.Exp(-12f * dt));
         skid.pitch = 0.8f + sn * 0.4f;
+        echo?.Step(finishPlayed ? 0 : PrismCavern.Depth(ship),engine,FxGain*(1-.68f*alert)*(speaking?.46f:1));
 
         if (finishPlayed) return;
         if (ship.Losses != lastLosses)
@@ -636,6 +651,7 @@ public class SoundFx : MonoBehaviour
         {
             lastRepairs=ship.RepairPasses;
             oneShot.PlayOneShot(repairClip,ship.FullHullBonus?.64f:.53f);
+            echo?.Boost(repairClip,1,.53f);
         }
         if (ship.Charges != lastCharges)
         {

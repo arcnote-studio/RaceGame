@@ -165,6 +165,7 @@ public class GameBootstrap : MonoBehaviour
         cam.farClipPlane = 2200f;
         var chase=cam.gameObject.AddComponent<ChaseCamera>();
         chase.ship=ship; chase.game=this;
+        if(course==Track.Prism) gameObject.AddComponent<PrismCavern>().Init(this,cam);
 
         new GameObject("SpeedLines").AddComponent<SpeedLines>().Init(ship);
 
