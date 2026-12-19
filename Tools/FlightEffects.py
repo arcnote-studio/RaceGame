@@ -187,8 +187,8 @@ def plate(t, pitch, decay):
 
 
 def impacts():
-    use_recording("Tag", "OpenGameArt/bfh1_breaking_03.ogg", 176, 0.66, trim_ms=15)
-    use_recording("Contact", "OpenGameArt/bfh1_metal_hit_02.ogg", 221, 0.79, trim_ms=2)
+    use_recording("Tag", "OpenGameArt/metal_hit_01.ogg", 134, 0.72, trim_ms=16)
+    use_recording("Contact", "OpenGameArt/metal_interaction2.wav", 283, 0.82, trim_ms=17)
 
     # Destruction: the initial hit is played by the game. Leave room for it.
     t = clock(.635)
