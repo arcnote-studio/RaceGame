@@ -7,10 +7,12 @@ public sealed class PrismCavern : MonoBehaviour
 {
     internal const float StartAt=.582f, EndAt=.759f;
     const float HalfWidth=51, HalfHeight=89;
+    const float Magnification=4.6f;
     const int Sides=32;
     GameBootstrap game;
     Transform eye;
     MeshRenderer image;
+    float imageRadius;
     Material mirror;
     readonly List<(Vector3 center,Vector3 normal,Vector3 up)> facets=new();
     readonly System.Random random=new(91731);
@@ -85,9 +87,10 @@ public sealed class PrismCavern : MonoBehaviour
             if(i%5==2)
             {
                 int side=i%10==2 ? 1:-1;
-                var normal=(-r*side*.67f-f*.742f+up*.108f).normalized;
+                // やや高い面を下に向け、機首とキャノピーを見下ろす角度で映す。
+                var normal=(-r*side*.67f-f*.742f-up*.22f).normalized;
                 var vertical=Vector3.ProjectOnPlane(up,normal).normalized;
-                Glass(mesh,p+r*(side*202)+up*Range(-36,-12),normal,Quaternion.AngleAxis(Range(-9,9),normal)*vertical);
+                Glass(mesh,p+r*(side*202)+up*Range(40,64),normal,Quaternion.AngleAxis(Range(-9,9),normal)*vertical);
             }
             if(i%14!=13 && i!=steps) continue;
             AeroMesh.Put(track.transform,mesh.Bake("Prism gallery"),surface);
@@ -98,7 +101,9 @@ public sealed class PrismCavern : MonoBehaviour
         mirror=RaceArt.Own(new Material(Resources.Load<Shader>("CrystalImage")));
         mirror.SetColor("_Paint",paint.stripe);
         mirror.SetColor("_Panel",paint.panel);
-        image=AeroMesh.Put(track.transform,RaceArt.Fleet[spec.hull].body,mirror);
+        var body=RaceArt.Fleet[spec.hull].body;
+        imageRadius=(body.bounds.extents.magnitude+body.bounds.center.magnitude)*Magnification;
+        image=AeroMesh.Put(track.transform,body,mirror);
         image.enabled=false;
     }
 
@@ -156,29 +161,45 @@ public sealed class PrismCavern : MonoBehaviour
     void LateUpdate()
     {
         var ship=game.ship;
-        float light=0;
+        if(ship.Recovering || Depth(ship)<=0)
+        {
+            image.enabled=false;
+            return;
+        }
+        var hull=ship.transform;
+        var origin=hull.position;
+        var nose=hull.forward;
+        var cameraPos=eye.position;
+        var look=eye.forward;
+        float light=0, distanceToPlane=0;
         Vector3 planeNormal=default,center=default;
-        if(!ship.Recovering && Depth(ship)>0)
         foreach(var face in facets)
         {
             var n=face.normal;
-            float dist=Vector3.Dot(n,ship.transform.position-face.center);
+            float dist=Vector3.Dot(n,origin-face.center);
             if(dist<40 || dist>460) continue;
-            var reflected=ship.transform.position-2*dist*n;
-            float eyeDist=Vector3.Dot(n,eye.position-face.center);
-            if(eyeDist<1 || Vector3.Dot(eye.forward,reflected-eye.position)<40) continue;
-            var hit=Vector3.Lerp(eye.position,reflected,eyeDist/(eyeDist+dist));
+            var reflected=origin-2*dist*n;
+            float eyeDist=Vector3.Dot(n,cameraPos-face.center);
+            if(eyeDist<1 || Vector3.Dot(look,reflected-cameraPos)<40) continue;
+            var hit=Vector3.Lerp(cameraPos,reflected,eyeDist/(eyeDist+dist));
             var delta=hit-face.center;
             float x=Vector3.Dot(delta,Vector3.Cross(face.up,n))/HalfWidth;
             float y=Vector3.Dot(delta,face.up)/HalfHeight;
             float fade=Mathf.SmoothStep(0,1,(.47f-x*x-y*y)*4);
             if(fade<=light) continue;
-            light=fade; center=hit; planeNormal=n;
+            // 急旋回で面が機体の真横に来るまでに映り込みを消す。
+            fade*=Mathf.SmoothStep(0,1,Vector3.Dot(nose,hit-origin)/(.32f*dist));
+            if(fade<=light) continue;
+            light=fade; center=hit; planeNormal=n; distanceToPlane=eyeDist;
+            if(light>=1) break;
         }
         image.enabled=light>0;
         if(!image.enabled) return;
-        image.transform.SetPositionAndRotation(center,ship.transform.rotation);
-        image.transform.localScale=Vector3.one*4.6f;
+        // 像全体を結晶の手前に収める。視点からの距離と寸法を同じ比率で
+        // 縮めると画面の位置と大きさは変わらず、奥の噴射口は機体に隠れる。
+        float scale=distanceToPlane/(distanceToPlane+imageRadius);
+        image.transform.SetPositionAndRotation(Vector3.LerpUnclamped(cameraPos,center,scale),hull.rotation);
+        image.transform.localScale=Vector3.one*(Magnification*scale);
         mirror.SetVector(Plane,planeNormal);
         mirror.SetFloat(Strength,light);
     }
