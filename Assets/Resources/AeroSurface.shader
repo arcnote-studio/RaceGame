@@ -7,6 +7,7 @@ Shader "RaceGame/AeroSurface"
         _Tint ("Livery",Color) = (1,0.04,0.01,1)
         _PanelTint ("Hull panels",Vector) = (1,1,1,1)
         _ImpactHeat ("Weapon impact", Float) = 0
+        _CavernShade ("Crystal cavern", Range(0,1)) = 0
         _Clouds ("Reflections",2D) = "white" {}
         _FlightVista ("Horizon", 2D)="black" {}
         _HullPanels ("Cladding", 2D)="gray" {}
@@ -25,7 +26,7 @@ Shader "RaceGame/AeroSurface"
             TEXTURE2D(_Clouds); SAMPLER(sampler_Clouds);
             CBUFFER_START(UnityPerMaterial)
                 half4 _Tint, _PanelTint;
-                float _Route, _Facility, _ImpactHeat;
+                float _Route, _Facility, _ImpactHeat, _CavernShade;
             CBUFFER_END
             struct Input { float4 p:POSITION; float3 n:NORMAL; half4 col:COLOR; };
             struct Varyings { float4 p:SV_POSITION; float3 local:TEXCOORD2; float3 pos:TEXCOORD0; half3 n:TEXCOORD1; half4 col:COLOR; };
@@ -114,6 +115,11 @@ Shader "RaceGame/AeroSurface"
                     half3 baseSky = SAMPLE_TEXTURE2D_LOD(_Clouds,sampler_Clouds,float2(.01+lon*.94,lat),0).rgb;
                     half3 wrap = SAMPLE_TEXTURE2D_LOD(_Clouds,sampler_Clouds,float2(.95+lon*.94,lat),0).rgb;
                     rgb = lerp(rgb,RouteSky(lerp(wrap,baseSky,smoothstep(0,.046,lon)),ray,_Route),cloud);
+                }
+                if (_CavernShade>0 && mode<.85)
+                {
+                    half3 edge=lerp(half3(.03,.45,.92),half3(.53,.1,.95),.5+.5*n.x);
+                    rgb=lerp(rgb,rgb*half3(.24,.31,.55)+edge*rim*.85,_CavernShade);
                 }
                 if (_ImpactHeat>0)
                 {

@@ -9,7 +9,8 @@ Shader "RaceGame/CrystalImage"
     }
     SubShader
     {
-        Tags { "Queue"="Transparent-10" "RenderType"="Transparent" "RenderPipeline"="UniversalPipeline" }
+        // 進路標識 (Transparent-40) が反射像の手前に出るようにする。
+        Tags { "Queue"="Transparent-50" "RenderType"="Transparent" "RenderPipeline"="UniversalPipeline" }
         Pass
         {
             Cull Off
@@ -34,8 +35,10 @@ Shader "RaceGame/CrystalImage"
                 o.p=TransformWorldToHClip(center+v);
                 half3 n=reflect(TransformObjectToWorldNormal(normal),face);
                 half3 paint=col.rgb*col.rgb*(col.a<.1 ? _Paint.rgb : col.a<.33 ? _Panel.rgb : half3(1,1,1));
-                half brightness=.41+.8*abs(dot(n,half3(.32,.88,.35)));
-                o.c=half3(.08,.19,.34)+paint*half3(.6,.84,1)*brightness;
+                half brightness=.23+.82*abs(dot(n,half3(.32,.88,.35)));
+                half gleam=saturate(1-abs(dot(vertex.xyz,float3(.17,.06,.05))+_Strength*.48-.5)*4);
+                o.c=half3(.025,.083,.17)+paint*half3(.62,.89,1)*brightness
+                    +half3(.09,.23,.36)*gleam*gleam;
                 return o;
             }
             half4 frag(V i):SV_Target { return half4(i.c,_Strength); }
