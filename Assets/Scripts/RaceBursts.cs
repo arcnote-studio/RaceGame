@@ -125,6 +125,7 @@ public sealed class RaceBursts : MonoBehaviour
         float alpha=1-t*t;
         int count=hit.destroyed?20:blast?14:weapon==WeaponSpec.Spread?5:9;
         if (weapon==WeaponSpec.Heavy) size*=1.45f;
+        else if (weapon.Missile && !hit.destroyed) size*=1.24f;
         for(int i=0;i<count;i++)
         {
             float angle=i*2.39996f;

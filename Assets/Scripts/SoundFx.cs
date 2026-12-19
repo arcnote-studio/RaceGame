@@ -291,6 +291,7 @@ public class SoundFx : MonoBehaviour
         lockTone.volume=LockVolume;
         game.cannon.RivalLocked += PlayLock;
         game.cannon.Confirmed += PlayImpact;
+        game.targets.MissileBurst += PlayMissileBurst;
     }
 
     AudioClip shipHitClip, cpClip;
@@ -325,6 +326,12 @@ public class SoundFx : MonoBehaviour
         blastFrame=Time.frameCount;
         contact.PlayOneShot(explodeClip,gain*ImpactRoom);
         blastUntil=Time.time+.38f;
+    }
+
+    void PlayMissileBurst()
+    {
+        if (Blocked || game.Paused || game.ChangingScene || game.phase!=GameBootstrap.Phase.Race) return;
+        PlayBlast(.58f);
     }
 
     void PlayImpact(HitCue hit)

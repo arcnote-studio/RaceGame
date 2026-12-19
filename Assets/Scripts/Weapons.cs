@@ -45,6 +45,14 @@ public partial class TargetField : MonoBehaviour
     public readonly List<AirTarget> targets = new List<AirTarget>();
     public int PlayerDestroyed { get; private set; } // 音の合図（プレイヤーが壊した）
     public int PlayerHits { get; private set; }      // 音の合図（プレイヤーが当てた）
+    internal event System.Action MissileBurst;
+
+    internal void Detonate(Vector3 point,Vector3 drift,bool localVictim,bool audible)
+    {
+        // 自機の至近では、画面を覆う閃光を抑えて翼の外で火球を見せる。
+        Explode(point,drift,10,localVictim ? .54f : 1.82f);
+        if (audible) MissileBurst?.Invoke();
+    }
 
     // 破片（爆発の見た目）
     const int DebrisCount = 80;
@@ -539,6 +547,13 @@ public partial class MainCannon : MonoBehaviour
         {
             lightLeft=RailFlash;
             lightEnd=muzzle+dir*assistRange;
+            // 貫通弾もロールで弾かれた位置まで。手前の的や機体には通常どおり当たる。
+            foreach (var r in racers)
+            {
+                if (r==owner || r.finished || r.ship==null || !r.ship.RollGuard || Track.Divided(ship.Branch,r.ship.Branch)) continue;
+                float k=Touch(muzzle,lightEnd,r.ship.transform.position,ShipHitRadius);
+                if (k<=1) lightEnd=Vector3.Lerp(muzzle,lightEnd,k);
+            }
             FirstTouch(muzzle,lightEnd,0,true);
             return;
         }
@@ -627,7 +642,7 @@ public partial class MainCannon : MonoBehaviour
         if (hit.pilot==null || hit.pilot==owner || hit.pilot.finished || owner.finished) return false;
         var other=hit.pilot.ship;
         bool continuous=weapon==WeaponSpec.Beam;
-        if (other.BlockRear(approach,continuous)) return false;
+        if (other.BlockWeapon(approach,weapon)) return false;
         if (!other.TakeHit(power,continuous || weapon==WeaponSpec.Rapid,feedback)) return false;
         if (!feedback && !other.Recovering) return true;
         ShipHits++;
@@ -635,7 +650,7 @@ public partial class MainCannon : MonoBehaviour
             Confirm(new HitCue(other.transform.position,other.Velocity,other.spec.name,other.Recovering));
         // TakeHit は既に墜落中の相手やバリアに対して false。最後の一撃だけを数える。
         if (other.Recovering) owner.KnockOutRival();
-        else field.Explode(other.transform.position,other.Velocity*.9f,3);
+        else if (!weapon.Missile) field.Explode(other.transform.position,other.Velocity*.9f,3);
         return true;
     }
 

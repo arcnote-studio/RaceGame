@@ -42,7 +42,20 @@ Shader "RaceGame/FlightTrail"
                 half a=i.color.a;
                 half x=abs(i.uv.x);
                 half3 tint=i.color.rgb;
-                if (i.uv.z>.5 && (i.uv.z<1.5 || i.uv.z>2.5))
+                if (i.uv.z>3.5)
+                {
+                    // ミサイルの火球。白熱した中心から外へ炎が広がり、縁から煙に変わる。
+                    float2 p=i.uv.xy;
+                    float2 q=p*(3.4+a*1.7)+float2(6,9+a*1.35);
+                    half billow=.67h*VaporNoise(q)+.33h*VaporNoise(q*2.72);
+                    half r=length(p)+(.52h-billow)*.55h;
+                    half heat=saturate(1.12h*a-r*.96h+billow*.31h);
+                    tint=lerp(half3(.24,.105,.09),half3(1,.19,.012),smoothstep(.05h,.38h,heat));
+                    tint=lerp(tint,half3(1,.88,.25),smoothstep(.38h,.82h,heat));
+                    tint=lerp(tint,half3(1,1,.98),smoothstep(.82h,1.0h,heat));
+                    a*=1-smoothstep(.48h,.86h,r);
+                }
+                else if (i.uv.z>.5 && (i.uv.z<1.5 || i.uv.z>2.5))
                 {
                     bool puff=i.uv.z>2.5;
                     float2 p=puff?i.uv.xy*2:float2(i.uv.x*1.35,i.uv.y*1.52);

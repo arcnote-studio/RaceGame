@@ -114,6 +114,46 @@ public sealed class ShotTrails : MonoBehaviour
         }
     }
 
+    // 弾かれた瞬間の翼の角度から両側へ短い光跡を伸ばす。反撃用の弾は生成しない。
+    internal void Ricochet(Transform ship,Airframe model,float age)
+    {
+        float z=Depth(ship.position);
+        if (z<4 || z>820) return;
+        model.RollPose(model.RollAge-age,out var lift,out var pose);
+        var axis=ship.rotation*pose;
+        var center=ship.TransformPoint(lift)-ship.forward;
+        float t=Mathf.Clamp01(age/.14f), scale=Mathf.Clamp(z*.013f,1,7);
+        var spark=new Color(.22f,.85f,1,1-t*t);
+        for (int sign=-1;sign<=1;sign+=2)
+        {
+            var outwards=axis*(Vector3.right*sign);
+            var origin=center+outwards*(model.WingTip.x*.76f);
+            Glow(origin,.82f*scale*(1-t),spark);
+            for (int i=-1;i<=1;i++)
+            {
+                var dir=(outwards+axis*Vector3.up*(i*.37f)-ship.forward*.19f)*scale;
+                var tip=origin+dir*((i==0 ? 3.8f : 1.7f)+t*6);
+                Line(tip-dir*(i==0 ? 4 : 2),tip,.034f*scale,.15f*scale*(1-t),spark,.14f);
+            }
+        }
+    }
+
+    // 煙・曳光と同じメッシュに追加。遠方の着弾も見える大きさを確保し、至近では制限する。
+    internal void MissileBurst(Vector3 origin,Vector3 drift,float age,float spin)
+    {
+        float t=age/.34f;
+        if (t>=1) return;
+        var center=origin+drift*age;
+        float z=Depth(center);
+        if (z<3 || z>960) return;
+        float radius=Mathf.Min(z*.14f,Mathf.Clamp(4.5f+z*.027f,0,23))*(1-.58f*Mathf.Exp(-t*11));
+        var x=view.right*(spin*radius);
+        var y=view.up*radius;
+        var hot=new Color(1,1,1,1-t*t);
+        Pair(center-y,x,hot,-1,4,false);
+        Pair(center+y,x,hot,1,4,true);
+    }
+
     void Line(Vector3 a,Vector3 b,float width,float widthEnd,Color c,float tail)
     {
         Vector3 edge=Vector3.Cross(a-view.position,b-a).normalized;

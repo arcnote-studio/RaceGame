@@ -24,7 +24,7 @@ public sealed partial class Airframe
     static readonly int PanelTint = Shader.PropertyToID("_PanelTint");
     static readonly int Length = Shader.PropertyToID("_Length");
     static readonly int Reverse = Shader.PropertyToID("_Reverse");
-    internal const float RollDuration = .52f;
+    internal const float RollDuration = .67f;
     internal const float WakeDuration = .15f;
     internal Vector3 WingTip { get; private set; }
     float rollStart = -1f, turn, lift;

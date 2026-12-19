@@ -66,7 +66,8 @@ public partial class MainCannon
     const float Linger=.56f;
     sealed class Wave
     {
-        public bool active, free;
+        public bool active, free, detonated;
+        public Vector3 burst, drift;
         public float age, duration, span, spin;
         public int count, written, lap;
         public Vector3 start, right, up, end, forward, cursor;
@@ -110,6 +111,7 @@ public partial class MainCannon
         var w=waves[nextWave];
         nextWave=(nextWave+1)%waves.Length;
         w.active=true;
+        w.detonated=false;
         w.lap=field.ActiveLap;
         w.age=0;
         w.written=0;
@@ -179,8 +181,19 @@ public partial class MainCannon
                 w.recipient.pilot?.ship.AlertRear(w.duration-w.age,w.end-w.start);
                 continue;
             }
-            if (w.recipient.Found && Apply(w.recipient,weapon.damage,w.end-w.start))
-                field.Explode(w.end,ship.Velocity*.38f,10,1.42f);
+            if (!w.recipient.Found) continue;
+            var victim=w.recipient.pilot;
+            bool guarded=victim!=null && victim.ship.RollGuard;
+            bool local=victim!=null && victim.isPlayer;
+            // 命中処理で失速・撃墜される前の速度を使い、煙の先で爆発させる。
+            w.drift=victim!=null ? victim.ship.Velocity*(local ? .97f : .82f) : w.recipient.target.Velocity;
+            if (!Apply(w.recipient,weapon.damage,w.end-w.start) && !guarded) continue;
+            w.detonated=true;
+            w.burst=w.end;
+            if (local) w.burst+=victim.ship.transform.right*(2.4f*w.spin);
+            // 撃墜・的の破壊は専用音が鳴る。ロール中は爆発だけで被弾通知を出さない。
+            bool destroyed=victim!=null ? victim.ship.Recovering : !w.recipient.target.alive;
+            field.Detonate(w.burst,w.drift,local,!destroyed && (local || owner.isPlayer));
         }
     }
 
@@ -205,6 +218,7 @@ public partial class MainCannon
                 fx.Trail(w.history,j*(Samples+1),w.written,tip,w.age,w.duration/Samples,
                     Linger,w.age<w.duration,owner.isPlayer,w.count==2,j);
             }
+            if (w.detonated) fx.MissileBurst(w.burst,w.drift,w.age-w.duration,w.spin);
         }
     }
 }

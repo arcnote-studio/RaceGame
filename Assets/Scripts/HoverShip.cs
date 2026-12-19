@@ -121,13 +121,17 @@ public partial class HoverShip : MonoBehaviour
     public const float AlertWindow=.72f;
     float threatUntil=-1, arrival;
     int threatFrame=-1;
-    public bool Incoming => Time.time<threatUntil && Time.time<arrival && !Recovering && !RocketActive && controlEnabled;
+    // ロール後の残光や、赤リングの加速だけが残る時間は防御に含めない。
+    bool RollCovers(float seconds) => model.Rolling && model.RollAge+seconds < Airframe.RollDuration;
+    internal bool RollGuard => RollCovers(0);
+    public bool Incoming => Time.time<threatUntil && Time.time<arrival && !Recovering && !RocketActive &&
+                            controlEnabled && !RollCovers(arrival-Time.time);
     public float TimeToContact => Incoming ? Mathf.Max(0,arrival-Time.time) : float.PositiveInfinity;
 
     // 飛行中の弾だけが通知する。複数の相手から届く警告は最も近い一発にまとめる。
     public void AlertRear(float seconds, Vector3 approach)
     {
-        if (seconds<=0 || seconds>AlertWindow || !controlEnabled || Recovering || RocketActive ||
+        if (seconds<=0 || seconds>AlertWindow || !controlEnabled || Recovering || RocketActive || RollCovers(seconds) ||
             Vector3.Dot(approach,MoveDir)<=0) return;
         if (threatFrame!=Time.frameCount) arrival=Time.time+seconds;
         else arrival=Mathf.Min(arrival,Time.time+seconds);
@@ -137,9 +141,17 @@ public partial class HoverShip : MonoBehaviour
 
     public int Blocks { get; private set; }
     int lastBeamBlockFrame=-2;
-    public bool BlockRear(Vector3 approach,bool continuous=false)
+    float ricochetAt=-1;
+    internal bool BlockWeapon(Vector3 approach, WeaponSpec weapon)
     {
+        // 全方向のロール防御は、後方バリアの実績には加算しない。
+        if (RollGuard)
+        {
+            if (!weapon.Missile) ricochetAt=Time.time;
+            return true;
+        }
         if (!RearGuard || Vector3.Dot(approach,MoveDir)<=0) return false;
+        bool continuous=weapon==WeaponSpec.Beam;
         // ビームを防ぎ続けている間は演出を更新し、実績には最初の1回だけ加算。
         if (!continuous || Time.frameCount-lastBeamBlockFrame>1) Blocks++;
         if (continuous) lastBeamBlockFrame=Time.frameCount;
@@ -187,6 +199,8 @@ public partial class HoverShip : MonoBehaviour
     internal void DrawRollWake(ShotTrails trails, bool player)
     {
         if (model.Rolling) trails.RollWake(transform, model, player);
+        float age=Time.time-ricochetAt;
+        if (model.Rolling && age<.14f) trails.Ricochet(transform,model,age);
     }
 
     public void ApplySpec(ShipSpec s,bool isPlayer)
