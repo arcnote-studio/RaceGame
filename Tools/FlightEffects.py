@@ -187,8 +187,8 @@ def plate(t, pitch, decay):
 
 
 def impacts():
-    use_recording("Tag", "Kenney/glass_002.ogg", 139, 0.81)
-    use_recording("Contact", "Kenney/impactPlate_medium_003.ogg", 201, 0.74)
+    use_recording("Tag", "OpenGameArt/bfh1_breaking_03.ogg", 176, 0.66, trim_ms=15)
+    use_recording("Contact", "OpenGameArt/bfh1_metal_hit_02.ogg", 221, 0.79, trim_ms=2)
 
     # Destruction: the initial hit is played by the game. Leave room for it.
     t = clock(.635)
@@ -212,7 +212,7 @@ def impacts():
     x += .41*room(core,705,1.3,72)
     save("Blast",later(x,.024),.87,2.43)
 
-    use_recording("HullHit", "OpenGameArt/workshop - metal clatter.wav", 538, 0.88, trim_ms=387)
+    use_recording("HullHit", "OpenGameArt/bfh1_metal_falling_02.ogg", 588, 0.92, trim_ms=18)
 
     t = clock(.524)
     grit = band(t,1462,720,4850)*(.58+.36*np.tanh(band(t,1463,9,52)))
@@ -359,7 +359,7 @@ def interface():
     sign("Lap",[(0,740),(.091,1109),(.167,1480),(.256,2217)],.864,.136,.75)
     sign("Repair",[(0,660),(.045,831),(.091,989),(.139,1319)],.651,.105,.70)
     sign("Ready",[(0,990),(.058,1485),(.108,1980)],.431,.081,.71)
-    use_recording("Dry", "Kenney/error_004.ogg", 117, 0.71)
+    use_recording("Dry", "OpenGameArt/shotguncock_0.wav", 304, 0.74, trim_ms=78)
 
     # The two halves of the wordmark meet at 460 ms. Keep the music's
     # downbeat clear of long tuned notes; follow it with a wing passing by.
