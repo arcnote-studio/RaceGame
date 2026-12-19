@@ -19,6 +19,15 @@ public sealed class RaceBursts : MonoBehaviour
     static readonly Color Gold=new(1,.42f,.035f), Ice=new(.04f,.72f,1), Mint=new(.065f,1,.46f);
     struct Strike { public HitCue hit; public float end; }
     readonly Strike[] strikes=new Strike[6];
+    struct SparkBurst
+    {
+        public Vector3 point,velocity;
+        public float born,angle,scale;
+        public bool beam,pellet,local;
+    }
+    readonly SparkBurst[] sprays=new SparkBurst[32];
+    int nextSpray;
+    float sprayAngle;
     int next, gates, repairs;
     float pickupEnd=-1;
     bool repair;
@@ -34,6 +43,7 @@ public sealed class RaceBursts : MonoBehaviour
         display.enabled=false;
         BuildFinishCurtain(owner.track);
         game.cannon.Confirmed+=OnStrike;
+        foreach(var racer in game.racers) racer.gun.Sparked+=OnSpray;
     }
 
     // チェッカーのある周回面にだけ置く。断面は飛行範囲と同じ形で、衝突判定は持たない。
@@ -85,8 +95,26 @@ public sealed class RaceBursts : MonoBehaviour
 
     void OnStrike(HitCue hit)
     {
+        if (!hit.destroyed && game.cannon.weapon.ImpactSpray) return;
         strikes[next]=new Strike { hit=hit,end=Time.time+(hit.destroyed?.45f:.21f) };
         next=(next+1)%strikes.Length;
+    }
+
+    void OnSpray(Racer source,Vector3 point,Vector3 velocity,bool local)
+    {
+        // 遠くのCPU同士の撃ち合いは省略。演出のためにゲームの乱数列を進めない。
+        float z=Vector3.Dot(point-view.position,view.forward);
+        if (z<2 || z>(source.isPlayer ? 920 : 330)) return;
+        var w=source.gun.weapon;
+        float scale=Mathf.Min(z*.021f,Mathf.Min(.22f+z*.012f,7.3f));
+        if (!source.isPlayer && !local) scale*=.64f;
+        if (w==WeaponSpec.Surge) scale*=1.23f;
+        sprayAngle=Mathf.Repeat(sprayAngle+1.831f,Mathf.PI*2);
+        sprays[nextSpray]=new SparkBurst {
+            point=point,velocity=velocity,born=Time.time,angle=sprayAngle,scale=scale,
+            beam=w==WeaponSpec.Beam,pellet=w==WeaponSpec.Spread,local=local
+        };
+        nextSpray=(nextSpray+1)%sprays.Length;
     }
 
     // 速度方向に細くなる残光と白い芯。通過後は頂点数ごとゼロに戻す。
@@ -105,6 +133,51 @@ public sealed class RaceBursts : MonoBehaviour
         colors.Add(color); colors.Add(color);
         triangles.Add(start); triangles.Add(start+1); triangles.Add(start+2);
         triangles.Add(start); triangles.Add(start+2); triangles.Add(start+3);
+    }
+
+    // 照射中は白熱した芯から細い火花を噴き、実弾は着弾ごとに金属片を散らす。
+    void Scatter(SparkBurst s)
+    {
+        float age=Time.time-s.born;
+        float t=age/(s.beam ? .16f : .26f);
+        if (s.scale<=0 || t>=1) return;
+        var center=s.point+s.velocity*(age*(1-.46f*age))-Vector3.up*(11*age*age);
+        float z=Vector3.Dot(center-view.position,view.forward);
+        if (z<2) return;
+        float unit=Mathf.Min(s.scale,z*.024f);
+        var right=view.right;
+        var up=view.up;
+        float flash=1-age/(s.beam ? .064f : .047f);
+        if (flash>0)
+        {
+            var glow=s.beam ? Mint : Gold;
+            float r=unit*(1.25f+flash);
+            Ray(center-right*r,center+right*r,unit*.42f,glow,flash,.78f);
+            Ray(center-up*r*.52f,center+up*r*.52f,unit*.32f,Color.white,flash,.76f);
+        }
+        float fade=(1-t*t)*(s.local ? .77f : 1);
+        var ember=Color.Lerp(new Color(1,.68f,.09f),new Color(1,.11f,.008f),t);
+        int count=s.pellet ? 4 : s.beam ? 6 : 9;
+        for(int i=0;i<count;i++)
+        {
+            float seed=Mathf.Repeat(s.angle*.31f+i*.75488f,1);
+            float a=s.angle+i*2.39996f+.42f*seed;
+            var dir=right*Mathf.Cos(a)+up*Mathf.Sin(a);
+            float travel=(s.beam ? 7.6f : 9)*(.48f+seed*.62f);
+            var tip=center+(dir*(.6f+travel*t*(2-t))-up*(t*t*2.2f))*unit;
+            var tail=(dir*(1.44f+seed*2.2f)*(1-.65f*t)-up*(.58f*t))*unit;
+            var hot=s.beam && i%3==0 ? Ice : ember;
+            Ray(tip-tail,tip,unit*(.26f+.15f*seed),hot,fade,.12f);
+            if (s.beam || i%3!=0) continue;
+            // 破片が回転するたび、暗い裏面と熱を帯びた断面を見せる。
+            float spin=a+t*(6+8*seed);
+            var axis=(right*Mathf.Cos(spin)+up*Mathf.Sin(spin))*unit*(.52f+.36f*seed);
+            var chip=center+(dir*travel*(t*.65f+.12f)-up*(3.1f*t*t))*unit;
+            float glint=Mathf.Abs(Mathf.Sin(spin*1.4f));
+            var metal=Color.Lerp(new Color(.055f,.073f,.115f),new Color(.61f,.79f,.92f),glint*glint);
+            Ray(chip-axis,chip+axis,unit*(.2f+.24f*glint),metal,fade,1,true);
+            Ray(chip,chip+axis,unit*.12f,hot,fade*(1-t),.6f);
+        }
     }
 
     void Impact(Strike item)
@@ -321,7 +394,10 @@ public sealed class RaceBursts : MonoBehaviour
             Spray(game.track.DistancePastFalls(game.ship.Progress));
         }
         if(game.phase==GameBootstrap.Phase.Race)
+        {
+            foreach(var spray in sprays) Scatter(spray);
             foreach(var racer in game.racers) GroundBurst(racer.ship);
+        }
         display.enabled=points.Count>0;
         if (!display.enabled) return;
         frame.Clear();

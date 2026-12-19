@@ -7,7 +7,7 @@ public partial class MainCannon
     Vector3 lightEnd;
     public bool BeamActive { get; private set; }
     Vector3 beamAxis;
-    float beamTime, nextBeamHit;
+    float beamTime, nextBeamHit, nextBeamSpark;
 
     void UpdateBeam(float dt)
     {
@@ -25,6 +25,7 @@ public partial class MainCannon
         {
             BeamActive=true;
             beamTime=0;
+            nextBeamSpark=0;
             ShotsFired++;
             ShotFlash=1;
             Vector3 forward=ship.MoveDir;
@@ -43,12 +44,22 @@ public partial class MainCannon
         float seconds=Mathf.Min(dt,GunEnergy/weapon.EnergyPerSecond);
         if (hit.Found)
         {
-            lightEnd=hit.Point;
-            // 判定と消費は毎フレーム。命中音と火花だけを間引き、撃破は必ず知らせる。
+            lightEnd=hit.Surface(start,direction);
+            // 照射先と火花を同じ点に置く。ダメージは毎フレーム、命中音は従来の毎秒10回まで。
             bool feedback=Time.time>=nextBeamHit;
-            if (Apply(hit,weapon.PowerPerSecond*seconds,direction,feedback) && feedback)
-                nextBeamHit=Time.time+.10f;
+            var velocity=hit.Velocity;
+            if (Apply(hit,weapon.PowerPerSecond*seconds,direction,feedback))
+            {
+                if (feedback) nextBeamHit=Time.time+.10f;
+                if (Time.time>=nextBeamSpark)
+                {
+                    nextBeamSpark=Time.time+.025f;
+                    Sparked?.Invoke(owner,lightEnd,velocity,hit.pilot?.isPlayer==true);
+                }
+            }
+            else nextBeamSpark=0;
         }
+        else nextBeamSpark=0;
         beamTime+=seconds;
         gunWait=gunRegenDelay;
         GunEnergy=Mathf.Max(0,GunEnergy-dt*weapon.EnergyPerSecond);

@@ -286,6 +286,8 @@ public partial class MainCannon : MonoBehaviour
     public int ShipHits { get; private set; }      // 機体に当てた回数（音の合図）
 
     public event System.Action<HitCue> Confirmed;
+    // 命中音やマーカーの間引きとは別に、実際の着弾点から火花を出す。
+    internal event System.Action<Racer,Vector3,Vector3,bool> Sparked;
     public HitCue Marker { get; private set; }
     public float MarkerUntil { get; private set; }
     public const float DownDuration = 1.45f;
@@ -585,7 +587,18 @@ public partial class MainCannon : MonoBehaviour
         public readonly AirTarget target;
         public bool Found => pilot!=null || target!=null;
         public Vector3 Point => pilot!=null ? pilot.ship.transform.position : target.Position;
+        public Vector3 Velocity => pilot!=null ? pilot.ship.Velocity : target.Velocity;
         public Contact(Racer pilot,AirTarget target) { this.pilot=pilot; this.target=target; }
+
+        // 判定球の手前側で光らせる。かすったときも火花を中心へ吸い寄せない。
+        public Vector3 Surface(Vector3 start,Vector3 direction)
+        {
+            Vector3 delta=Point-start;
+            float radius=pilot!=null ? ShipHitRadius : target.radius;
+            float along=Vector3.Dot(delta,direction);
+            float inside=radius*radius-(delta-direction*along).sqrMagnitude;
+            return start+direction*Mathf.Max(0,along-Mathf.Sqrt(Mathf.Max(0,inside)));
+        }
     }
 
     Contact FirstTouch(Vector3 a,Vector3 b,float dt,bool through=false,float life=0)
@@ -650,7 +663,7 @@ public partial class MainCannon : MonoBehaviour
             Confirm(new HitCue(other.transform.position,other.Velocity,other.spec.name,other.Recovering));
         // TakeHit は既に墜落中の相手やバリアに対して false。最後の一撃だけを数える。
         if (other.Recovering) owner.KnockOutRival();
-        else if (!weapon.Missile) field.Explode(other.transform.position,other.Velocity*.9f,3);
+        else if (!weapon.Missile && !weapon.ImpactSpray) field.Explode(other.transform.position,other.Velocity*.9f,3);
         return true;
     }
 
@@ -682,7 +695,16 @@ public partial class MainCannon : MonoBehaviour
             if (hit.Found)
             {
                 var point=hit.Point;
-                if (Apply(hit,power,bVel[i]) && weapon==WeaponSpec.Heavy) Splash(hit,point);
+                var velocity=hit.Velocity;
+                if (Apply(hit,power,bVel[i]))
+                {
+                    if (weapon==WeaponSpec.Heavy) Splash(hit,point);
+                    else if (weapon.ImpactSpray)
+                    {
+                        var p=hit.Surface(a+velocity*dt,(bVel[i]-velocity).normalized);
+                        Sparked?.Invoke(owner,p,velocity,hit.pilot?.isPlayer==true);
+                    }
+                }
                 bLife[i]=0;
             }
             if (bLife[i]<=0) { bullets[i].gameObject.SetActive(false); continue; }

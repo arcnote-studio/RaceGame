@@ -13,6 +13,7 @@ public sealed class WeaponSpec
     public readonly string name, label, sound, material;
     public readonly float interval, damage, energy, bulletSpeed, assistCone, assistRange, bulletSize;
     public bool Missile => this==Long || this==Wide;
+    public bool ImpactSpray => this==Rapid || this==Beam || this==Spread || this==Surge;
     public int Pellets => this==Spread ? 5 : 1;
     public const float Delay=.12f;
     // 旧ビーム1周期分の威力と消費を、照射した時間に比例させる。
