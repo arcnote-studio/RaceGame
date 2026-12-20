@@ -44,17 +44,16 @@ bart の録音を使用しています。各配布ページで [CC0 1.0](https:/
 
 ## 2026年12月20日　NOVA-A 機関銃の連射
 
-S14〜S16には下記3点を使用しています。配布元の [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/deed.ja) 表記を確認し、SFX Freeで配布されたMP3を `Freesound` に保存しました。ハッシュは各ファイルのSHA-256先頭16桁です。
+DVIDSで PUBLIC DOMAIN と表示された実射映像2点の音声を使用。制作者・配布元・米国政府による推奨を意味しない旨の表記は [配布用の音源クレジット](../../Assets/StreamingAssets/AudioCredits.txt) と [配布条件](https://www.dvidshub.net/about/copyright) を参照してください。
 
-| 作者と原音 | 配布ページ | ハッシュ | 保存名 |
-| --- | --- | --- | --- |
-| [alienbomb / heavy.burst.wav](https://freesound.org/people/alienbomb/sounds/39071/) | [Heavy Machine Gun Burst](https://sfxfree.com/sound/fs-39071-heavy-machine-gun-burst) | 74b7e108e9d6b8d9 | HeavyBurst_39071.mp3 |
-| [Sheyvan / Impact: Metal 1](https://freesound.org/people/Sheyvan/sounds/475221/) | [Heavy Metal Door Slam](https://sfxfree.com/sound/fs-475221-heavy-metal-door-slam) | 34bdc3c5ead33c55 | MetalImpact_475221.mp3 |
-| [vestibule-door / Industrial Press](https://freesound.org/people/vestibule-door/sounds/668993/) | [Heavy Industrial Metal Press](https://sfxfree.com/sound/fs-668993-heavy-industrial-metal-press) | 95f5031f276b6fb5 | MetalPress_668993.mp3 |
+| 音源 | 動画ID | 使用区間 | 保存名 | SHA-256先頭16桁 |
+| --- | --- | --- | --- | --- |
+| [Patrick Dionne / Green Bay fires MK-46 30mm gun](https://www.dvidshub.net/video/480034/green-bay-fires-mk-46-30mm-gun) | DOD_103592374 | 7.300〜8.140秒 | DVIDS/MK46_480034.wav | 8cd1149b16d8bf4f |
+| [Kaitlyn Ergish / A-10 Range Day](https://www.dvidshub.net/video/863036/10-range-day-b-roll) | DOD_109302980 | 27.700〜28.210秒 | DVIDS/A10_863036.wav | a114f3dd87e2c93e |
 
-`Tools/FlightEffects.py` の `rapid_fire` で48 kHzモノラルに変換し、重機関銃の2、116、226 ms地点から別々の発射音を取り出します。速度は0.86倍。同時に金属の衝撃音（13 ms地点）、6 ms遅れてプレスの打音（336 ms地点）を0.80倍速で重ねます。先頭14 msはWebGL用の無音、実音は42 msです。
+DVIDSのMP4の第1音声をFFmpegで先頭から48 kHzモノラル・16 bit PCMにデコードし、上記区間をサンプル単位で切り出しました。MK-46は1024×576の1769k版です。映像は含みません。
 
-ゲームは50 msごとに ShotRAPID、RapidB、RapidC の順で発射します。持続的な連射で3発ごとの強弱が出ないよう、各発の50 msあたりの実効値を0.171にそろえました。
+`Tools/FlightEffects.py` の `rapid_fire` で、MK-46の3発の打音（区間内46、365、670 ms）に、A-10の射撃音（同42、190、342 ms）の低中域を約7 ms遅らせて重ねます。高域を先に減衰させて低域の響きを残し、14 msのWebGL用無音を含めて各144 msにしています。発射間隔は50 msで、ShotRAPID、RapidB、RapidC の順に再生します。
 
 ## 単独の素材を使用する6点
 

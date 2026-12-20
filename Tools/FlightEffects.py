@@ -6,7 +6,7 @@ import wave
 
 import numpy as np
 import soundfile as sf
-from scipy.signal import resample_poly
+from scipy.signal import butter, resample_poly, sosfilt
 
 RATE = 48000
 OUT = Path("Assets/Resources/RaceAudio")
@@ -255,38 +255,52 @@ def impacts():
 
 
 def rapid_fire():
-    """Keep three distinct attacks at the same level, one per 50 ms trigger."""
-    def recording(name):
-        raw, sr = sf.read(SOURCES / "Freesound" / name, always_2d=True)
-        return resample_poly(raw.mean(axis=1), RATE, sr)
+    """NOVA-A: three different live-fire attacks, with a short overlapping tail."""
+    def extract(name, length):
+        samples, sr = sf.read(SOURCES / "DVIDS" / name)
+        if sr != RATE or samples.ndim != 1 or len(samples) != length:
+            raise ValueError(f"Unexpected source format: {name}")
+        return samples
 
-    fire = recording("HeavyBurst_39071.mp3")
-    press = recording("MetalPress_668993.mp3")
-    metal = recording("MetalImpact_475221.mp3")
-    lead = round(.014 * RATE)  # AAC attack guard, shared by all rounds
-    length = round(.042 * RATE)
+    gun = extract("MK46_480034.wav", 48 * 840)
+    aircraft = extract("A10_863036.wav", 48 * 510)
+    lead = round(.014 * RATE)  # keep the attack clear of WebGL's AAC start
+    length = round(.130 * RATE)
     period = round(.050 * RATE)
+    positions = np.arange(length)
+    ms = positions * 1000 / RATE
 
-    def strike(source, offset_ms, speed, hold_ms, decay, delay_ms=0):
-        # Leave a short gap before the next shot, including the in-game pitch variation.
-        start = round(offset_ms * RATE / 1000)
-        delay = round(delay_ms * RATE / 1000)
-        hold = round(hold_ms * RATE / 1000)
-        times = start + np.arange(length - delay) * speed
-        clip = np.interp(times, np.arange(len(source)), source)
-        clip[:20] *= np.linspace(0, 1, 20)
-        clip[hold:] *= np.cos(np.linspace(0, np.pi / 2, len(clip) - hold)) ** decay
-        return np.pad(clip / np.max(np.abs(clip)), (delay, 0))
+    def take(source, offset_ms, speed, cutoff):
+        times = round(offset_ms * RATE / 1000) + positions * speed
+        if times[-1] >= len(source):
+            raise ValueError("Short cannon recording")
+        return filtered(np.interp(times, np.arange(len(source)), source), cutoff, "highpass")
 
-    # The steel impact is simultaneous with the blast. The press returns 6 ms later.
-    action = .68 * strike(metal, 13, .80, 5, 4)
-    action += .87 * strike(press, 336, .80, 4, 3.5, delay_ms=6)
-    window = np.hanning(length)
-    for cue, start in [("ShotRAPID", 2), ("RapidB", 116), ("RapidC", 226)]:
-        x = .98 * strike(fire, start, .86, 6, 4) + action
-        x -= window * (x.sum() / window.sum())
-        x *= min(.171 / np.sqrt(np.dot(x, x) / period), .89 / np.max(np.abs(x)))
-        pcm = np.pad(x, (lead, 0))
+    def filtered(x, hz, kind="lowpass"):
+        filt = butter(2, hz, btype=kind, fs=RATE, output="sos")
+        return sosfilt(filt, x)
+
+    def decay(hold, release):
+        return np.exp(-np.maximum(ms - hold, 0) / release)
+
+    # Offsets in the two excerpts. Accent the initial crack and let the low end
+    # ring into the next shot without retriggering the same mechanical sample.
+    for cue, shot_ms, air_ms in [("ShotRAPID", 46, 42), ("RapidB", 365, 190), ("RapidC", 670, 342)]:
+        x = take(gun, shot_ms, .88, 49)
+        bass = filtered(x, 230)
+        rest = x - bass
+        edge = filtered(rest, 1900, "highpass")
+        action = 1.48 * bass * decay(5, 30)
+        action += (rest - edge) * decay(4, 17) + 1.16 * edge * decay(3, 11)
+        room = filtered(take(aircraft, air_ms, .78, 48), 950)
+        room *= np.linalg.norm(bass) / np.linalg.norm(room)
+        action += .32 * np.pad(room, (340, 0))[:length] * decay(8, 69)
+        action[:24] *= np.linspace(0, 1, 24)
+        action[-1100:] *= np.linspace(1, 0, 1100)
+        window = np.hanning(length)
+        action -= window * (action.sum() / window.sum())
+        action *= min(.88 / np.max(np.abs(action)), .23 / np.sqrt(np.dot(action, action) / period))
+        pcm = np.pad(action, (lead, 0))
         sf.write(OUT / (cue + ".wav"), pcm, RATE, subtype="PCM_16")
         print(f"{cue:14} {len(pcm)*1000/RATE:4.0f} ms   NOVA-A")
 
