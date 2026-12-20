@@ -78,7 +78,7 @@ public class AIPilot : MonoBehaviour
     internal float TargetLookDot { get; private set; } = 1;
     float boostTimer, boostCooldown;
     float burst, fireWait = 1f;
-    float reactAt, brakeUntil, nextDefense;
+    float reactAt, barrierUntil, nextDefense;
 
     internal void Launch(CpuSettings cpu)
     {
@@ -87,16 +87,16 @@ public class AIPilot : MonoBehaviour
         boostCooldown=cpu.boostRest*Random.Range(.23f,.37f);
     }
 
-    // プレイヤーと同じ警告を受けてから判断する。全弾に反応せず、短い逆噴射のあと間を空ける。
+    // プレイヤーと同じ警告を受けてから判断する。全弾に反応せず、短いバリア展開のあと間を空ける。
     bool Defend()
     {
         float now=Time.time;
         if (ship.RocketActive || ship.BoostOverheated || ship.Energy<=0)
         {
-            reactAt=brakeUntil=0;
+            reactAt=barrierUntil=0;
             return false;
         }
-        if (now<brakeUntil) return true;
+        if (now<barrierUntil) return true;
         if (!ship.Incoming || now<nextDefense)
         {
             reactAt=0;
@@ -112,8 +112,8 @@ public class AIPilot : MonoBehaviour
             reactAt=now+Random.Range(.14f,.28f)/response;
         }
         if (now<reactAt || ship.TimeToContact>.24f) return false;
-        brakeUntil=now+ship.TimeToContact+.10f;
-        nextDefense=brakeUntil+Random.Range(1.1f,2.2f);
+        barrierUntil=now+ship.TimeToContact+.10f;
+        nextDefense=barrierUntil+Random.Range(1.1f,2.2f);
         reactAt=boostTimer=0;
         return true;
     }
@@ -240,7 +240,7 @@ public class AIPilot : MonoBehaviour
         bool exit=wasTurning && Mathf.Abs(bend)<.54f;
         if(Mathf.Abs(bend)>.74f || ship.Drifting) wasTurning=true;
         else if(exit) wasTurning=false;
-        if(ship.input.brake || ship.AutoBoostOnly || !ship.BoostReady ||
+        if(ship.input.barrier || ship.AutoBoostOnly || !ship.BoostReady ||
            hazard || (!ship.OnWall && Mathf.Abs(bend)>.92f))
         {
             boostTimer=0;
@@ -388,8 +388,8 @@ public class AIPilot : MonoBehaviour
         float bend=track.CurvatureH(ship.Progress+sp*.055f)*sp*ship.ArcFactor/ship.turnRate;
         bool corner=!ship.OnWall && !ship.RocketActive && !ship.ApexQueued && ship.Speed>95 &&
                     Mathf.Abs(bend)>1.01f && Mathf.Abs(ship.input.steer)>.62f && bend*ship.input.steer>0;
-        ship.input.brake=corner || Defend();
-        if(ship.input.brake && !ship.OnWall && Mathf.Abs(ship.input.steer)>.60f)
+        ship.input.barrier=ship.BarrierReady && (corner || Defend());
+        if(ship.input.barrier && !ship.OnWall && Mathf.Abs(ship.input.steer)>.60f)
             ship.input.steer=Mathf.Sign(ship.input.steer)*Mathf.Clamp(Mathf.Abs(bend)/ship.driftSideBonus,.64f,1);
 
         ship.input.boost=UseBoost(dt,bend,avoid);

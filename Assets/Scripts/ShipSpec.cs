@@ -4,7 +4,7 @@ using UnityEngine;
 public struct ShipControl
 {
     public float steer, lift;
-    public bool boost, brake, fire;
+    public bool boost, barrier, fire;
 }
 
 // 装備名と表示値を選択画面・プレイヤー・CPUで共有。音のキーは既存の機体別素材を維持。

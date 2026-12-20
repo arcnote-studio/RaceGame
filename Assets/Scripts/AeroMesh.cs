@@ -7,7 +7,7 @@ public static class RaceArt
 {
     public static Material Shell, Fixtures, Tube, Plume;
     public static Mesh Shield;
-    public static Texture2D Icons, Signals, ReverseThrust;
+    public static Texture2D Icons, Signals, BarrierPad;
     public static readonly Dictionary<HullType, Airframe.Design> Fleet = new Dictionary<HullType, Airframe.Design>();
     static readonly List<Object> generated = new List<Object>();
 
@@ -48,7 +48,7 @@ public static class RaceArt
         var env = Resources.Load<Texture2D>("CloudSea");
         Icons = Resources.Load<Texture2D>("PilotAtlas");
         Signals = Resources.Load<Texture2D>("FlightSignals");
-        ReverseThrust = Resources.Load<Texture2D>("ReverseThrust");
+        BarrierPad = Resources.Load<Texture2D>("BarrierPad");
         var sky = CourseMaterial("Stratosphere");
         sky.mainTexture = env;
         sky.SetFloat("_Route", course);
@@ -86,7 +86,7 @@ public static class RaceArt
         foreach (var item in generated) if (item != null) Object.Destroy(item);
         generated.Clear();
         vistaMap = panelMap = windowMap = null;
-        Icons = Signals = ReverseThrust = null;
+        Icons = Signals = BarrierPad = null;
         Fleet.Clear();
         Shield = null;
         Shell = Fixtures = Tube = Plume = null;

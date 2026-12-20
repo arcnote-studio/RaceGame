@@ -2,6 +2,7 @@ using UnityEngine;
 
 public partial class Track
 {
+    internal const float NightLift=6;
     static Course NightCourse()=>new("NIGHT RAID","Air defence perimeter","Blackout",Round(
         new(0,49,0,0),
         new(0,39,1850,450),
@@ -132,6 +133,7 @@ public partial class HoverShip
         const float radius=17,reach=31;
         if(outrun || dz*dz/(reach*reach)+(pos-aimXY).sqrMagnitude/(radius*radius)>1 ||
            RocketActive || RollGuard || Recovering) return;
+        if(BlockBattery()) return;
         ObstacleImpact(14,.13f,new Vector2(-gun.side,0));
     }
 

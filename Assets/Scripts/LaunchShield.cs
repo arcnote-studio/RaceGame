@@ -1,6 +1,6 @@
 using UnityEngine;
 
-// 全周のロケット用と、逆噴射時の後方用を同じメッシュで描き分ける。
+// ロケット、後方バリア、基地の攻撃を防いだときの全周の波紋は同じメッシュを使う。
 public sealed class LaunchShield
 {
     readonly MeshRenderer shell;
@@ -39,7 +39,7 @@ public sealed class LaunchShield
         shell.enabled = false;
     }
 
-    public void Draw(float remaining, bool guard, float hit)
+    public void Draw(float remaining, bool guard, float hit, bool baseBlock=false)
     {
         if (remaining <= 0 && !guard)
         {
@@ -48,6 +48,6 @@ public sealed class LaunchShield
         }
         shell.enabled = true;
         material.SetFloat(Life, remaining);
-        material.SetFloat(Rear,guard?1+hit:0);
+        material.SetFloat(Rear,guard ? (baseBlock ? -hit : 1+hit) : 0);
     }
 }

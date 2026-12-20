@@ -394,6 +394,9 @@ public partial class Track : MonoBehaviour
             while (j < dense.Count - 2 && cum[j + 1] < d) j++;
             float t = Mathf.InverseLerp(cum[j], cum[j + 1], d);
             pos[i] = Vector3.Lerp(dense[j], dense[j + 1], t);
+            // 夜間基地の低空だけ中心を上げる。幅が変化する高度65mまでに戻す。
+            if(CourseId==Night)
+                pos[i].y+=NightLift*Mathf.SmoothStep(0,1,Mathf.InverseLerp(65,50,pos[i].y));
         }
 
         fwd = new Vector3[count];
@@ -526,7 +529,7 @@ public partial class Track : MonoBehaviour
             case Night:
                 float heightAGL=pos[Mathf.FloorToInt(Wrap(s)/Step)%count].y;
                 width=86+28*Mathf.InverseLerp(65,270,heightAGL);
-                height=Mathf.Min(83,heightAGL-9);
+                height=Mathf.Min(104,heightAGL-8);
                 break;
             case Dunes: width=95+36*Section(a,.57f,.804f); height=DuneHalfHeight(a); break;
             case Mirage: width=145; break;

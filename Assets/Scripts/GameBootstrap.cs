@@ -369,7 +369,7 @@ public class GameBootstrap : MonoBehaviour
         if (phase == Phase.Countdown || (phase == Phase.Race && countdown >= -RocketLate))
         {
             bool waiting = phase == Phase.Countdown;
-            StartSignal(dt, ShipInput.BoostPressed, ShipInput.Brake || ShipInput.LeftBoostButton);
+            StartSignal(dt, ShipInput.BoostPressed, ShipInput.Barrier || ShipInput.LeftBoostButton);
             if (waiting) return;
         }
         else countdown -= dt;

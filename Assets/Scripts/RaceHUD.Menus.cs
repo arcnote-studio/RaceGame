@@ -29,7 +29,7 @@ public partial class RaceHUD
         "海の上でジグザグ","巨大な鍾乳洞","海底のガラス通路","ビル街の低空飛行","工場の熱風","宇宙港の射撃区間",
         "隕石地帯","白い大平原","海の上で８の字","空中庭園の高低差","港で直角に曲がる","開閉する水門",
         "雪山の３連急カーブ","夜空に光るネオン街","空港でＵターン","回転する障害物","噴火と溶岩","雷雲と落雷",
-        "左右・上下の２つの分岐","加速時間２.５倍の赤いリング","宝石　小200・中400・大600点","内壁を回って連続加速","砂漠の岩穴を抜けて加速","夜の基地　加速でミサイル回避"
+        "左右・上下の２つの分岐","加速時間２.５倍の赤いリング","宝石　小200・中400・大600点","内壁を回って連続加速","砂漠の岩穴を抜けて加速","夜の基地　対空砲とミサイル"
     };
     int flight;
     int[] CoursesInClass => RacePlan.Flights[flight];
@@ -350,7 +350,7 @@ public partial class RaceHUD
         fingerButton.Clear();
         stickId = menuPointer = -1;
         ShipInput.Steer = ShipInput.Lift = 0;
-        ShipInput.BoostPressed = ShipInput.FirePressed = ShipInput.Boost = ShipInput.Fire = ShipInput.Brake = false;
+        ShipInput.BoostPressed = ShipInput.FirePressed = ShipInput.Boost = ShipInput.Fire = ShipInput.Barrier = false;
         game.SetPaused(!game.Paused);
         game.Sound.Click();
     }
@@ -727,13 +727,13 @@ public partial class RaceHUD
         Text(Box(x+.142f,y,.046f,.05f),value.ToString(),.03f,Color.white,false,TextAnchor.MiddleRight);
     }
 
-    static readonly string[] Topics = { "飛行", "チューブ", "ブースト", "ブレーキ", "射撃", "得点" };
+    static readonly string[] Topics = { "飛行", "チューブ", "ブースト", "バリア", "射撃", "得点" };
     static readonly string[] Keys = { "WASD", "A / D", "SPACE", "SHIFT", "J", "" };
     static readonly string[] Tips = {
         "青い矢印が進行方向。左スティックで上下左右に移動。",
         "左右に操作して内壁を旋回。天井にも加速リングあり。",
         "GO! の瞬間に押すとロケットスタート。\nバリアとエネルギーを共有。使い切ると全回復まで使用不可。",
-        "ブレーキで後方バリア。高速旋回中はドリフト。\n内側のリングでブレーキを離すと加速。",
+        "後方からの攻撃と基地の砲撃・ミサイルを防ぐ。\n展開中は減速。左右に大きく倒すとドリフト。",
         "長押しで連射・ビーム照射。ミサイルはロック音が合図。",
         $"通過順・着順で加点。的{TargetField.Points}点、撃墜{Racer.KnockoutPoints}点、金の的600点。\n宝石は200〜600点。HP満タンで緑のリングを通ると{Racer.FullHullPoints}点。"
     };

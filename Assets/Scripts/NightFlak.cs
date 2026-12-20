@@ -15,7 +15,6 @@ public partial class HoverShip
     int shellCount,firstLive,perWave;
     float airTime,roundTime;
     bool groundFire,salvoHit;
-    internal bool FlakWarning=>BaseWarning && incomingSite.barrage;
     internal int Salvos { get; private set; }
     internal int Impacts { get; private set; }
     internal int Reports { get; private set; }
@@ -90,6 +89,7 @@ public partial class HoverShip
             if(dz*dz/(reach*reach)+(xy-shot.xy).sqrMagnitude/(radius*radius)>1) continue;
             // 一斉射の重なりで耐久を一気に奪わない。被弾後も残りの弾は描画する。
             salvoHit=true;
+            if(BlockBattery()) continue;
             Impacts++;
             ObstacleImpact(groundFire?12:10,groundFire?.105f:.09f,new Vector2(-incomingSite.side,0));
             if(Recovering) return;

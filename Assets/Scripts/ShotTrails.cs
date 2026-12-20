@@ -197,13 +197,11 @@ public sealed class ShotTrails : MonoBehaviour
         {
             var path=end-origin;
             // 火線を空に立ち上げる。曳光の先端ほど明るく、弾ごとに尾の長さが違う。
-            float arc=high?226:36;
-            Vector3 Spot(float u)=>origin+path*u+Vector3.up*(arc*u*(1-u));
-            var tip=Spot(f);
+            var tip=origin+path*f;
             float z=Depth(tip);
             if(z<3 || z>1350) return;
             float scale=Mathf.Clamp(.0054f*z,.26f,4.9f);
-            var tail=Spot(Mathf.Max(0,f-(high?.155f:.21f)+index%3*.014f));
+            var tail=origin+path*Mathf.Max(0,f-(high?.155f:.21f)+index%3*.014f);
             var hot=new Color(1,.137f,.012f,strength);
             var glow=new Color(1,.213f,.025f,.43f*strength);
             Line(tail,tip,scale*.25f,scale*1.64f,glow,.07f);

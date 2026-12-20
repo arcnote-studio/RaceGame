@@ -59,10 +59,10 @@ sealed class NightBase
         Flush("Radar");
         // 入口の防壁、指令棟を支える橋脚、長い格納庫、帰投時の開口部。
         Portal(1430,103,true);
-        Portal(3260,92,false);
-        Portal(3390,92,false);
-        Hangar(4440,5120);
-        Hangar(11790,11990);
+        Portal(3260,98,false);
+        Portal(3390,98,false);
+        Hangar(4440,5120,8);
+        Hangar(11790,11990,28);
         Portal(15760,210,true);
 
         foreach(var b in Track.Batteries)
@@ -259,27 +259,27 @@ sealed class NightBase
         Flush("Blast doors");
     }
 
-    void Hangar(float start,float end)
+    void Hangar(float start,float end,float lift)
     {
         int count=Mathf.RoundToInt((end-start)/40);
         float dz=(end-start)/count;
         for(int i=0;i<count;i++)
         {
             Set(start+dz*(i+.5f));
-            Box(0,116,0,245,16,dz+2,Black);
-            Box(0,106,0,224,5,5,Hull);
+            Box(0,116+lift,0,245,16,dz+2,Black);
+            Box(0,106+lift,0,224,5,5,Hull);
             for(int side=-1;side<=1;side+=2)
             {
-                Box(side*115,54,0,15,108,dz+2,Hull);
+                Box(side*115,54+lift/2,0,15,108+lift,dz+2,Hull);
                 Box(side*107,73,0,3,11,dz+1,Windows);
                 Door(side*103,1,0,dz-4,47,true);
                 Box(side*104,50,0,7,3,dz-6,Blue);
-                Box(side*104,54,-dz/2,7,108,8,Edge);
-                Box(side*91,94,-dz/2,7,42,8,Edge,-side*46);
-                Box(side*67,102,0,4,2,dz-7,White);
-                Box(side*22,107,0,2,2,dz+1,Warm);
+                Box(side*104,54+lift/2,-dz/2,7,108+lift,8,Edge);
+                Box(side*91,94+lift,-dz/2,7,42,8,Edge,-side*46);
+                Box(side*67,102+lift,0,4,2,dz-7,White);
+                Box(side*22,107+lift,0,2,2,dz+1,Warm);
                 Beacon(side*103,79,0,Warm);
-                Beacon(side*67,100,0,Blue,20);
+                Beacon(side*67,100+lift,0,Blue,20);
             }
             if(i%6==5) Flush("Hangar");
         }

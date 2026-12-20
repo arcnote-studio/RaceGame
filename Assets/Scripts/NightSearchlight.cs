@@ -19,7 +19,8 @@ public partial class Track
         {
             focus=station-lead; pos=lamp; upward=fromGround;
             course.Frame(focus,out center,out forward,out right,out _);
-            if(!upward) center.y=Mathf.Min(center.y-6,pos.y*.53f);
+            // 天井を広げても、滑走路を横切る光は低空の飛行高度に合わせる。
+            if(!upward) center.y=Mathf.Min(center.y-6-NightLift,pos.y*.53f);
         }
 
         internal void Sweep()
@@ -48,12 +49,10 @@ public partial class Track
 public partial class HoverShip
 {
     Track.Searchlight crossing;
-    float exposureTime,reportUntil=-1;
+    float exposureTime;
     bool touched;
     internal bool SpotlightOn { get; private set; }
     internal bool Spotted=>SpotlightOn && exposureTime>=.16f;
-    internal bool LightClear=>!SpotlightOn && Time.time<reportUntil;
-    internal bool BrokeLight=>touched;
     internal int LightEntries { get; private set; }
 
     void ScanPatrol()
@@ -83,14 +82,9 @@ public partial class HoverShip
             touched=true;
             exposureTime+=Mathf.Min(Time.deltaTime,.05f);
         }
-        else
-        {
-            if(exposureTime>0) reportUntil=Time.time+.68f;
-            exposureTime=0;
-        }
+        else exposureTime=0;
         if(ahead< -145 && (!SpotlightOn || ahead< -250))
         {
-            if(!touched || SpotlightOn) reportUntil=Time.time+.68f;
             SpotlightOn=false;
             crossing=null;
         }
@@ -100,6 +94,6 @@ public partial class HoverShip
     {
         SpotlightOn=false;
         crossing=null;
-        reportUntil=-1;
+        exposureTime=0;
     }
 }

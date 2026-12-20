@@ -170,7 +170,7 @@ public partial class Track
                         new Vector3(x+side*11,half*11,0),new Vector3(x+side*5,0,-2));
             }
         }
-        // 内側のゲートは金の輪と二重の白い縁。ブレーキを離すまで加速を予約できる。
+        // 内側のゲートは金の輪と二重の白い縁。バリアを解除するまで加速を予約できる。
         if(gate.super)
         {
             mesh.origin=gate.world;

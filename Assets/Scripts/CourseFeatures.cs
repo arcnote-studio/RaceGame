@@ -121,7 +121,7 @@ public partial class HoverShip
             if(Mathf.Sign(X)==entry.RushSide)
             {
                 LastPassage=Passage.None;
-                if (input.brake) return;
+                if (BarrierActive) return;
                 IgniteGate(ring:false);
             }
             else

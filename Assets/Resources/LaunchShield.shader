@@ -3,7 +3,7 @@ Shader "RaceGame/LaunchShield"
     Properties
     {
         _Life ("Remaining",Range(0,1)) = 1
-        _Rear ("Rear guard and impact",Range(0,2)) = 0
+        _Rear ("Guard impact (-base, +rear)",Range(-1,2)) = 0
     }
     SubShader
     {
@@ -37,6 +37,15 @@ Shader "RaceGame/LaunchShield"
             half4 frag(V i):SV_Target
             {
                 float3 n = normalize(i.local);
+                if (_Rear < 0)
+                {
+                    // 対空砲・地対空ミサイルは全方位から来る。防いだ瞬間だけ外周を光らせる。
+                    float rim=1-saturate(dot(n,normalize(i.ray)));
+                    float hit=-_Rear;
+                    float ripple=1-smoothstep(.012,.095,abs(rim-(1-hit)));
+                    float light=saturate(1.55*rim*rim+.64*ripple);
+                    return half4(lerp(half3(.01,.45,1),half3(.68,1,1),light),hit*(.1+.87*light));
+                }
                 if (_Rear > .5)
                 {
                     // 後方だけに光の膜を残す。衝突の波紋は中央から縁へ抜ける。

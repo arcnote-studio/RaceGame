@@ -85,8 +85,8 @@ public partial class HoverShip
         DriftAngle = SteerVisual = pitchVisual = driftTime = boostTapLeft = 0;
         CurveYawRate = CurvePitchRate = 0;
         queuedBoost = Drifting = Braking = manualBoost = OnWall = false;
-        RearGuard=requireBrakeRelease=false;
-        threatUntil=blockedAt=-1;
+        BarrierActive=requireBarrierRelease=false;
+        threatUntil=baseBlockAt=blockedAt=-1;
         shield?.Draw(0,false,0);
         gateEnd = apexUntil = -1f;
         exitDuration = 0;
