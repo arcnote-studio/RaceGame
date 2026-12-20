@@ -32,7 +32,7 @@ public sealed class SurfaceWake : MonoBehaviour
     public static void Install(GameBootstrap game,Camera camera)
     {
         int id=game.track.CourseId;
-        if(id is Track.Dunes or Track.HighriseId or Track.Runway or Track.Mirage
+        if(id is Track.Night or Track.Dunes or Track.HighriseId or Track.Runway or Track.Mirage
             or Track.TidalId or Track.CaveId or Track.Coral or Track.Port)
         {
             var fx=game.gameObject.AddComponent<SurfaceWake>();
@@ -56,6 +56,7 @@ public sealed class SurfaceWake : MonoBehaviour
                 float y=track.Sand.Level(point,out bool wet);
                 surface=wet ? Surface.Water : Surface.Sand;
                 return y;
+            case Track.Night: surface=Surface.Dust; return 0;
             case Track.HighriseId:
                 surface=Surface.Dust;
                 return Mathf.Abs(x)<72 ? 0 : .45f;

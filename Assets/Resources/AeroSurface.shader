@@ -6,6 +6,8 @@ Shader "RaceGame/AeroSurface"
         _Facility ("Course structure",Float) = 0
         _Tint ("Livery",Color) = (1,0.04,0.01,1)
         _PanelTint ("Hull panels",Vector) = (1,1,1,1)
+        _Tower ("Searchlight", Vector) = (0,0,0,0)
+        _Cone ("Light direction", Vector) = (0,0,0,0)
         _ImpactHeat ("Weapon impact", Float) = 0
         _CavernShade ("Crystal cavern", Range(0,1)) = 0
         _Clouds ("Reflections",2D) = "white" {}
@@ -26,6 +28,7 @@ Shader "RaceGame/AeroSurface"
             TEXTURE2D(_Clouds); SAMPLER(sampler_Clouds);
             CBUFFER_START(UnityPerMaterial)
                 half4 _Tint, _PanelTint;
+                float4 _Tower, _Cone;
                 float _Route, _Facility, _ImpactHeat, _CavernShade;
             CBUFFER_END
             struct Input { float4 p:POSITION; float3 n:NORMAL; half4 col:COLOR; };
@@ -115,6 +118,13 @@ Shader "RaceGame/AeroSurface"
                     half3 baseSky = SAMPLE_TEXTURE2D_LOD(_Clouds,sampler_Clouds,float2(.01+lon*.94,lat),0).rgb;
                     half3 wrap = SAMPLE_TEXTURE2D_LOD(_Clouds,sampler_Clouds,float2(.95+lon*.94,lat),0).rgb;
                     rgb = lerp(rgb,RouteSky(lerp(wrap,baseSky,smoothstep(0,.046,lon)),ray,_Route),cloud);
+                }
+                if (_Route>28.5 && mode<.85)
+                {
+                    float3 ray=i.pos-_Tower.xyz;
+                    float t=dot(ray,_Cone.xyz);
+                    half light=(1-smoothstep(.04,.106,length(ray-_Cone.xyz*t)/max(1,t)))*_Tower.w;
+                    rgb=rgb*half3(.43,.55,.83)+half3(.44,.68,.93)*light*(.36+.7*saturate(dot(n,-_Cone.xyz))+rim*.35);
                 }
                 if (_CavernShade>0 && mode<.85)
                 {

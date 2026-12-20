@@ -315,7 +315,8 @@ public partial class Track : MonoBehaviour
             new(0,302,0,0),new(0,301,1430,486),new(-840,490,2400,497),new(390,666,3340,484),
             new(1970,393,2810,453),new(1010,275,1500,517),new(2370,480,870,481),
             new(1680,693,-980,496),new(0,314,-1240,508)),System.Array.Empty<float>(),new Vector2(.053f,.952f)),
-        DesertCourse()
+        DesertCourse(),
+        NightCourse()
     };
     public int CourseId { get; private set; }
     public Course Route => Courses[CourseId];
@@ -522,6 +523,11 @@ public partial class Track : MonoBehaviour
             case Driver: width=104; height=88; break;
             case Prism: width=133; height=87; break;
             case Infinity: width=124; height=82; break;
+            case Night:
+                float heightAGL=pos[Mathf.FloorToInt(Wrap(s)/Step)%count].y;
+                width=86+28*Mathf.InverseLerp(65,270,heightAGL);
+                height=Mathf.Min(83,heightAGL-9);
+                break;
             case Dunes: width=95+36*Section(a,.57f,.804f); height=DuneHalfHeight(a); break;
             case Mirage: width=145; break;
             case Coral: width=125; break;
@@ -643,7 +649,7 @@ public partial class Track : MonoBehaviour
                 {
                     // 街路では歩道の照明が誘導灯を兼ねる。上空の灯具も翼の外に配置。
                     if(CourseId==HighriseId && bounds.y<34) continue;
-                    float edge=CourseId is HighriseId or Dunes ? bounds.x+9 : bounds.x*.9f;
+                    float edge=CourseId is HighriseId or Dunes or Night ? bounds.x+9 : bounds.x*.9f;
                     lights.rotation=Quaternion.LookRotation(u,f);
                     lights.origin=p+r*(sign*edge);
                     lights.Loft(Navy,6,R(-21,.12f),R(-13,1.6f),R(12,1.6f),R(21,.12f));

@@ -33,7 +33,10 @@ public sealed class ShotTrails : MonoBehaviour
             {
                 r.gun.DrawTrails(this);
                 r.ship.DrawRollWake(this,r.isPlayer);
+                if(game.track.CourseId==Track.Night) r.ship.DrawBattery(this,r.isPlayer);
             }
+        if(game.track!=null && game.track.CourseId==Track.Night && game.player?.ship!=null)
+            SweepLights(game.track,game.player.ship);
         display.enabled=points.Count>0;
         if (!display.enabled) return;
         mesh.Clear();
@@ -163,6 +166,90 @@ public sealed class ShotTrails : MonoBehaviour
         Pair(b,edge*widthEnd,c,1,0,true);
     }
 
+    internal void Interceptor(Vector3 origin,Vector3 goal,float t,bool missile,bool player)
+    {
+        Vector3 path=goal-origin;
+        Vector3 Arc(float f)=>origin+path*f+Vector3.up*((missile?107:28)*f*(1-f));
+        var tip=Arc(t);
+        float z=Depth(tip);
+        if(z<1 || z>1000) return;
+        float size=Mathf.Clamp(z*.012f,.58f,3.5f);
+        var fire=new Color(1,.18f,.025f,player?1:.58f);
+        if(t<.16f) Glow(origin,15*(1-t/.16f),fire);
+        if(missile)
+        {
+            for(int k=0;k<=9;k++)
+            {
+                float f=k/9f;
+                var p=Arc(Mathf.Max(0,t-(1-f)*.59f));
+                var edge=Vector3.Cross(p-view.position,path).normalized;
+                Pair(p,edge*(5-4*f),new Color(.82f,.87f,1,f*(player?.69f:.38f)),f,1,k!=0);
+            }
+        }
+        var tail=Arc(Mathf.Max(0,t-.14f));
+        Line(tail,tip,size*.37f,size,fire,.05f);
+        Glow(tip,size*3.7f,fire);
+        if(!missile)
+        {
+            var side=Vector3.Cross(path,Vector3.up).normalized*(1-t)*6;
+            Line(tail+side,tip+side,size*.16f,size*.69f,fire,.16f);
+            Line(tail-side,tip-side,size*.16f,size*.69f,fire,.16f);
+        }
+    }
+
+    // 探照灯の軸を機体の照明と共有。手前の一灯だけが追い、ほかは独立して滑走路を掃く。
+    void SweepLights(Track track,HoverShip player)
+    {
+        var eye=player.transform.position;
+        float nearest=600;
+        Vector4 tower=Vector4.zero,axis=Vector4.zero;
+        foreach(var lamp in track.Patrol)
+        {
+            var p=lamp.pos;
+            float distance=Vector3.Distance(eye,p);
+            if(distance>1440 || Depth(p)<-90) continue;
+            float phase=Time.time*.96f+lamp.s*.07f;
+            float ahead=lamp.s-track.Wrap(player.Progress);
+            float lockOn=Mathf.SmoothStep(0,1,Mathf.InverseLerp(482,265,ahead))*
+                         Mathf.SmoothStep(0,1,Mathf.InverseLerp(8,130,ahead));
+            Vector3 aim=track.Point(lamp.s-145+Mathf.Sin(phase)*125,Mathf.Cos(phase*.74f)*97,0);
+            aim.y=Mathf.Min(aim.y,p.y*.36f);
+            aim=Vector3.Lerp(aim,eye,lockOn);
+            Vector3 dir=(aim-p).normalized;
+            if(dir.y>-.015f) continue;
+            float len=Mathf.Min(780,(p.y-.52f)/-dir.y);
+            var end=p+dir*len;
+            var edge=Vector3.Cross(dir,p-view.position).normalized;
+            float alpha=.16f*Mathf.InverseLerp(1440,605,distance);
+            Color c=new(.54f,.79f,1,alpha);
+            Glow(p,19,new Color(.62f,.8f,1,alpha*5));
+            // 照射軸がカメラを横切るとき、手前の光幕が画面を覆わないように消す。
+            for(int j=0;j<=10;j++)
+            {
+                float t=j*.1f;
+                Vector3 center=Vector3.Lerp(p,end,t);
+                c.a=alpha*(1-.58f*t)*Mathf.SmoothStep(0,1,Mathf.InverseLerp(1,98,Depth(center)));
+                Pair(center,edge*(2+len*t*.096f),c,t,5,j!=0);
+            }
+            if(end.y<1)
+            {
+                var dx=Vector3.Cross(dir,Vector3.up).normalized*(len*.105f);
+                var dz=Vector3.Cross(dx,Vector3.up)/Mathf.Max(.25f,-dir.y);
+                c.a=alpha*1.8f;
+                Pair(end-dz,dx,c,-1,6,false);
+                Pair(end+dz,dx,c,1,6,true);
+            }
+            if(distance<nearest && ahead>0)
+            {
+                nearest=distance;
+                tower=new Vector4(p.x,p.y,p.z,1);
+                axis=dir;
+            }
+        }
+        RaceArt.Shell.SetVector("_Tower",tower);
+        RaceArt.Shell.SetVector("_Cone",axis);
+    }
+
     public void Pulse(Vector3 point,Vector3 velocity,bool heavy,bool player)
     {
         float z=Depth(point);
@@ -186,8 +273,8 @@ public sealed class ShotTrails : MonoBehaviour
         if (distance<.4f && Depth(start)<.4f) return;
         Color ink=beam?new Color(.025f,1,.68f):new Color(.64f,.14f,1);
         ink.a=(player?.96f:.68f)*fade;
-        float width=(beam?.36f:.38f)*(player?1:.7f);
-        float far=width+Mathf.Clamp(distance*.006f,0,2.8f);
+        float width=(beam?MainCannon.BeamRadius:.38f)*(player?1:.7f);
+        float far=width+Mathf.Clamp(distance*.006f,0,2.8f)*(beam?1.2f:1f);
         Line(start,end,width,far,ink,1);
         if (!beam)
         {

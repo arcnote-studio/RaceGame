@@ -42,6 +42,12 @@ Shader "RaceGame/FlightTrail"
                 half a=i.color.a;
                 half x=abs(i.uv.x);
                 half3 tint=i.color.rgb;
+                if(i.uv.z>4.5)
+                {
+                    half radius=i.uv.z>5.5 ? length(i.uv.xy) : x;
+                    half beam=1-smoothstep(.14h,1.0h,radius);
+                    return half4(tint*a*beam,0);
+                }
                 if (i.uv.z>3.5)
                 {
                     // ミサイルの火球。白熱した中心から外へ炎が広がり、縁から煙に変わる。

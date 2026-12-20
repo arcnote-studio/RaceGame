@@ -624,11 +624,19 @@ public partial class MainCannon : MonoBehaviour
     }
 
     // 共通のゲーム内接触判定。先に触れたものが優先。貫通時は各相手を一度ずつ扱う。
-    static float Touch(Vector3 a,Vector3 b,Vector3 center,float radius)
+    static float Touch(Vector3 a,Vector3 b,Vector3 center,float radius,float beamRadius=0)
     {
         Vector3 d=b-a;
         float k=Mathf.Clamp01(Vector3.Dot(center-a,d)/Mathf.Max(.0001f,d.sqrMagnitude));
-        return (a+k*d-center).sqrMagnitude<=radius*radius ? k : 2f;
+        var offset=a+k*d-center;
+        if (beamRadius>0)
+        {
+            // 照射範囲は円柱。両端は円盤までの距離で判定して射程を延ばさない。
+            if (k==0 || k==1)
+                offset-=Vector3.ClampMagnitude(Vector3.ProjectOnPlane(offset,d),beamRadius);
+            else radius+=beamRadius;
+        }
+        return offset.sqrMagnitude<=radius*radius ? k : 2f;
     }
 
     readonly struct Contact
@@ -637,6 +645,7 @@ public partial class MainCannon : MonoBehaviour
         public readonly AirTarget target;
         public bool Found => pilot!=null || target!=null;
         public Vector3 Point => pilot!=null ? pilot.ship.transform.position : target.Position;
+        public float Radius => pilot!=null ? ShipHitRadius : target.radius;
         public Vector3 Velocity => pilot!=null ? pilot.ship.Velocity : target.Velocity;
         public Contact(Racer pilot,AirTarget target) { this.pilot=pilot; this.target=target; }
 
@@ -644,14 +653,14 @@ public partial class MainCannon : MonoBehaviour
         public Vector3 Surface(Vector3 start,Vector3 direction)
         {
             Vector3 delta=Point-start;
-            float radius=pilot!=null ? ShipHitRadius : target.radius;
+            float radius=Radius;
             float along=Vector3.Dot(delta,direction);
             float inside=radius*radius-(delta-direction*along).sqrMagnitude;
             return start+direction*Mathf.Max(0,along-Mathf.Sqrt(Mathf.Max(0,inside)));
         }
     }
 
-    Contact FirstTouch(Vector3 a,Vector3 b,float dt,bool through=false,float life=0)
+    Contact FirstTouch(Vector3 a,Vector3 b,float dt,bool through=false,float life=0,float beamRadius=0)
     {
         Contact nearest=default;
         float best=2;
@@ -662,7 +671,7 @@ public partial class MainCannon : MonoBehaviour
             foreach(var t in field.targets)
             {
                 if (!t.alive || Track.Divided(ship.Branch,t.branch)) continue;
-                float k=Touch(a+t.Velocity*dt,b,t.Position,t.radius);
+                float k=Touch(a+t.Velocity*dt,b,t.Position,t.radius,beamRadius);
                 if (k>=2) continue;
                 var hit=new Contact(null,t);
                 if (through) Apply(hit,weapon.damage,b-a);
@@ -674,7 +683,7 @@ public partial class MainCannon : MonoBehaviour
             if (r==owner || r.finished || r.ship==null || Track.Divided(ship.Branch,r.ship.Branch) || r.ship.Recovering) continue;
             var center=r.ship.transform.position;
             var start=a+r.ship.Velocity*dt;
-            float k=Touch(start,b,center,ShipHitRadius);
+            float k=Touch(start,b,center,ShipHitRadius,beamRadius);
             if (k>=2)
             {
                 // 直進する弾がこのまま進んで機体の近くを通る時だけ。通過済みや即着弾は除く。

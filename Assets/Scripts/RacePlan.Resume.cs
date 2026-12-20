@@ -46,8 +46,8 @@ public sealed partial class RacePlan
             data.next<1 || data.next>=data.courses.Length ||
             data.points?.Length!=n || data.finishes?.Length!=n) return null;
         var plan=new RacePlan(mode,data.pilot,(RaceDifficulty)data.level,data.courses);
-        // 旧マスター4戦の途中セーブは先頭4戦を照合し、末尾の砂漠へ進める。
-        bool oldMaster=mode==Mode.Master && data.courses.Length==4 && plan.Count==5;
+        // 旧マスターの途中セーブも既存区間を照合し、追加コースへ進める。
+        bool oldMaster=mode==Mode.Master && (data.courses.Length is 4 or 5) && plan.Count==6;
         if (!oldMaster && plan.Count!=data.courses.Length) return null;
         for (int i=0;i<data.courses.Length;i++)
             if (plan.route[i]!=data.courses[i] || plan.route[i]<0 || plan.route[i]>=Track.Courses.Length)

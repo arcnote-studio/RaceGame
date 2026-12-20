@@ -3,6 +3,7 @@ using UnityEngine;
 public partial class MainCannon
 {
     public const float RailFlash=.16f;
+    internal const float BeamRadius=.5f;
     float lightLeft;
     Vector3 lightEnd;
     public bool BeamActive { get; private set; }
@@ -40,11 +41,11 @@ public partial class MainCannon
         var start=Muzzle;
         var direction=aim*Vector3.Lerp(beamAxis,Vector3.forward,Mathf.SmoothStep(0,1,beamTime/.18f)).normalized;
         lightEnd=start+direction*assistRange;
-        var hit=FirstTouch(start,lightEnd,0);
+        var hit=FirstTouch(start,lightEnd,0,beamRadius:BeamRadius);
         float seconds=Mathf.Min(dt,GunEnergy/weapon.EnergyPerSecond);
         if (hit.Found)
         {
-            lightEnd=hit.Surface(start,direction);
+            lightEnd=start+Vector3.ClampMagnitude(hit.Surface(start,direction)-start,assistRange);
             // 照射先と火花を同じ点に置く。ダメージは毎フレーム、命中音は従来の毎秒10回まで。
             bool feedback=Time.time>=nextBeamHit;
             var velocity=hit.Velocity;
@@ -54,7 +55,8 @@ public partial class MainCannon
                 if (Time.time>=nextBeamSpark)
                 {
                     nextBeamSpark=Time.time+.025f;
-                    Sparked?.Invoke(owner,lightEnd,velocity,hit.pilot?.isPlayer==true);
+                    var spark=hit.Point+Vector3.ClampMagnitude(lightEnd-hit.Point,hit.Radius);
+                    Sparked?.Invoke(owner,spark,velocity,hit.pilot?.isPlayer==true);
                 }
             }
             else nextBeamSpark=0;

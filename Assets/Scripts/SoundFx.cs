@@ -424,7 +424,7 @@ public class SoundFx : MonoBehaviour
             return;
         }
 
-        if (ship.Incoming && !ship.RearGuard && Time.time>=nextRear)
+        if (((ship.Incoming && !ship.RearGuard) || ship.BaseWarning) && Time.time>=nextRear)
         {
             rear.volume=WarningGain;
             rear.Play();

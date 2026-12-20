@@ -59,6 +59,7 @@ public partial class HoverShip
 
     void BeginRecovery()
     {
+        incomingSite=null;
         recoil=Vector2.zero;
         downAt = Time.time;
         Recovering = true;

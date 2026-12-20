@@ -59,10 +59,10 @@ public static class FlightLog
         new("極限飛行","エクストリーム6連戦を完走"),
         new("４クラス完走","４つの６連戦を完走",4),
         new("総合チャンピオン","クラス連戦で総合1位"),
-        new("マスター制覇","マスター5連戦を完走"),
-        new("全コース踏破","全29コースを完走",29),
+        new("マスター制覇","マスター6連戦を完走"),
+        new("全コース踏破","全30コースを完走",30),
         new("宝石ハンター","PRISM SEAで的の得点6,000点",6000),
-        new("マスター王者","マスター5連戦で総合1位"),
+        new("マスター王者","マスター6連戦で総合1位"),
         new("岩穴の達人","DUNE ARCHの1戦で岩穴のリングを12回通過",12),
         new("壁を駆ける","INFINITY TUBEの1戦で加速リングを40回通過",40),
 
@@ -73,8 +73,8 @@ public static class FlightLog
         new("無事帰還","HARD以上で撃墜されずに得点1位"),
         new("伏兵","HARD以上で4着以下から得点1位"),
 
-        new("限界突破","VERY HARDのマスター5連戦で総合1位"),
-        new("全空域制覇","VERY HARDで全29コースの金メダルを獲得",29)
+        new("限界突破","VERY HARDのマスター6連戦で総合1位"),
+        new("全空域制覇","VERY HARDで全30コースの金メダルを獲得",30)
     };
 
     const string Key="flight.log.1";
@@ -107,9 +107,12 @@ public static class FlightLog
             catch (ArgumentException) { data=null; }
         }
         data??=new Data();
-        // 旧28コース制覇済みの実績を維持。未達成なら追加コースを含む全コースが対象。
-        if(data.scores?.Length==28*Levels && data.values?.Length>37 && data.values[37]>=28)
+        // 追加前に獲得した全コース実績と、解放済みの報酬を維持する。
+        int oldCount=(data.scores?.Length??0)/Levels;
+        if((oldCount is 28 or 29) && data.values?.Length>37 && data.values[37]>=oldCount)
             data.values[37]=Awards[37].goal;
+        if(oldCount==29 && data.values?.Length>49 && data.values[49]>=29)
+            data.values[49]=Awards[49].goal;
         Array.Resize(ref data.scores,Track.Courses.Length*Levels);
         Array.Resize(ref data.medals,data.scores.Length);
         Array.Resize(ref data.ships,ShipSpec.All.Length*Levels);

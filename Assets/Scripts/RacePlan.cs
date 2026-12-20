@@ -53,7 +53,7 @@ public sealed partial class RacePlan
     public static readonly int[][] Flights = {
         new[]{0,1,8,11,13,14}, new[]{2,6,4,3,15,16},
         new[]{7,9,17,18,19,20}, new[]{5,10,12,21,22,23},
-        new[]{Track.Split,Track.Driver,Track.Prism,Track.Infinity,Track.Dunes}
+        new[]{Track.Split,Track.Driver,Track.Prism,Track.Infinity,Track.Dunes,Track.Night}
     };
     public static readonly string[] Classes={"クルーズ","スラローム","テクニカル","エクストリーム","マスター"};
     // Practice の既存IDを含め保存番号を変えない。

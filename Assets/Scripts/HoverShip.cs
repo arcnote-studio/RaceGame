@@ -322,7 +322,7 @@ public partial class HoverShip : MonoBehaviour
         track = t;
         Progress = startProgress;
         X = startX;
-        Y = t.CourseId switch { Track.HighriseId=>-4, Track.Dunes=>-16, _=>-40 };
+        Y = t.CourseId switch { Track.HighriseId=>-4, Track.Night=>-26, Track.Dunes=>-16, _=>-40 };
         if(t.CourseId==Track.HighriseId) t.RegisterFlyer(this);
         Energy = maxEnergy;
         model = new Airframe(transform);
@@ -426,6 +426,7 @@ public partial class HoverShip : MonoBehaviour
             if(input.brake) { apexUntil=Time.time+.65f; return; }
         }
         IgniteGate(gate.super);
+        if(track.CourseId==Track.Night) BreakLock(gate.s);
     }
 
     void IgniteGate(bool extended=false, bool ring=true)
@@ -694,6 +695,11 @@ public partial class HoverShip : MonoBehaviour
         if(Recovering) return;
         // 岩に弾かれた後の座標で、同じ断面のリングを拾わせない。
         if(!hitObstacle) CheckGate(from,previous);
+        if(track.CourseId==Track.Night)
+        {
+            PassBattery(from,dt);
+            if(Recovering) return;
+        }
         CheckRepair(from,previous);
         if(track.Meteors.Length!=0)
         {

@@ -2,6 +2,7 @@
 // 空と塔の根元を同じ色調で描く。元の雲海は全ルートで共用。
 half3 Horizon(float route)
 {
+    if(route>28.5) return half3(.018,.032,.084);
     if(route>27.5) return half3(.94,.51,.26);
     if(route>26.5) return half3(.052,.022,.178);
     if(route>25.5) return half3(1,.47,.395);
@@ -91,6 +92,13 @@ half3 DesertSky(float3 ray)
 half3 RouteSky(half3 source, float3 ray, float route)
 {
     if (route < 0.5) return source;
+    if (route>28.5)
+    {
+        half h=smoothstep(-.05,.46,ray.y);
+        half3 midnight=lerp(Horizon(route),half3(.001,.002,.017),h);
+        half cloud=saturate(source.b*1.3-source.r*.18);
+        return midnight*(.63+.41*cloud)+half3(.037,.014,.035)*(1-h)*cloud;
+    }
     if (route>27.5) return DesertSky(ray);
     half light = dot(source,half3(.26,.57,.17));
     if(route>12.5)

@@ -618,6 +618,14 @@ public partial class RaceHUD : MonoBehaviour
             Label(plate,"HP  -"+ship.ObstacleDamage,.034f,center,new Color(1,.52f,.33f),true);
             return;
         }
+        if(ship.BaseWarning)
+        {
+            plate.width=.69f*u;
+            plate.center=new Vector2(Screen.width*.5f,plate.center.y);
+            GuidePlate(plate);
+            Label(plate,ship.MissileAlert ? "ミサイル　加速で回避" : "対空砲　左右に回避",.033f,center,Lemon,true);
+            return;
+        }
         if(track.ForkAt(ship.Progress,out var fork,620) && fork.distance<55)
         {
             plate.width=u*.70f;

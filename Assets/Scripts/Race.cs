@@ -362,6 +362,7 @@ public class AIPilot : MonoBehaviour
             tx=safe.x; ty=safe.y;
         }
 
+        bool evade=track.CourseId==Track.Night && ship.AvoidBattery(ref tx,ref ty,caution);
         // --- 通り道に向かう速さを、スティックの量に直す ---
         Vector2 err = new Vector2(tx - ship.X, ty - ship.Y);
         Vector2 rc = ship.ControlRight, uc = ship.ControlUp;
@@ -374,7 +375,7 @@ public class AIPilot : MonoBehaviour
         float correction = 4f * response;
         ship.input.steer = Mathf.Clamp((wantYaw - ship.Yaw) * correction - ship.CurveYawRate / ship.turnRate, -1f, 1f);
         ship.input.lift = Mathf.Clamp((wantPitch - ship.Pitch) * correction - ship.CurvePitchRate / ship.pitchRate, -1f, 1f);
-        if(hazard==null && !forking) LineUpTarget(bd);
+        if(hazard==null && !forking && !evade) LineUpTarget(bd);
         if (ship.OnWall)
         {
             // 筒の中では追い越しのため進路を周方向に分散する。

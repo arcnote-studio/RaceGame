@@ -346,6 +346,18 @@
     "lufs": -13.4,
     "caption": "Instrumental 196 BPM futuristic racing game soundtrack. Euphoric hard trance with a bold soaring synthesizer anthem for a race inside a luminous rotating tunnel. Instant catchy repeating eight note supersaw melody with an ascending answer, pulsing octave bass, relentless straight four on the floor kick on every beat, rapid sparkling stereo arpeggios and a bright distorted electric guitar counterline. Energetic, radiant, weightless and exciting. Strict straight 4/4, simple triads and power fifths. Big melody from the first beat, uninterrupted drive, wide pristine mix."
   },
+  "Blackout": {
+    "key": "D minor",
+    "seed": 984130,
+    "strength": 0,
+    "bpm": 180,
+    "bars": 32,
+    "start": 10.667,
+    "seconds": 42.666667,
+    "blend_ms": 68,
+    "lufs": -13.4,
+    "caption": "Instrumental futuristic action racing score, strict 180 BPM straight 4/4. Night flight over a fortified airfield. Tight military snare rolls, fast punchy drum and bass breakbeats, a throbbing distorted synth bass and palm muted electric guitar ostinato. Memorable urgent minor key high synth hook answered by soaring harmonized lead guitar. Dramatic repeating four bar phrases, adrenaline and speed, dark cinematic electronic rock, polished spacious stereo production. Immediate full beat from bar one. No vocals, no sound effects."
+  },
   "Sirocco": {
     "key": "A minor",
     "seed": 948329,
