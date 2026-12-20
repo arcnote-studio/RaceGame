@@ -6,7 +6,10 @@ public class SoundFx : MonoBehaviour
     public GameBootstrap game;
 
     AudioClip crashClip, repairClip, beamStart, beamLoop, titleHit;
-    AudioClip[] rapid;
+    AudioClip rapidLoop, rapidEnd;
+    bool rapidActive;
+    float rapidFollowAt, rapidLastShot;
+    const float RapidGain = .32f;
     AudioSource engine, wind, boost, skid, oneShot;
     CrystalEcho echo;
     AudioClip hitClip, beepLow, beepHigh, lapClip, driftBoostClip;
@@ -63,6 +66,7 @@ public class SoundFx : MonoBehaviour
         // ポーズ中はゲーム内の時計も止まるので、次の耐久警告までの間隔を保つ。
         ClearWarnings(keepHullTimer:game.Paused);
         shotUntil=ignitionUntil=0;
+        rapidActive=false;
         lockUntil=0;
         hitDuckUntil=0;
         impactMix=0;
@@ -268,7 +272,8 @@ public class SoundFx : MonoBehaviour
         gunSrc = gameObject.AddComponent<AudioSource>();
         gunSrc.playOnAwake = false;
         shots = System.Array.ConvertAll(ShipSpec.All, spec => Read("Shot" + spec.Weapon.sound));
-        rapid = new[] { Read("ShotRAPID"), Read("RapidB"), Read("RapidC") };
+        rapidLoop = Read("RapidB");
+        rapidEnd = Read("RapidC");
         beamStart = Read("BeamStart");
         beamLoop = Read("ShotECHO");
         targetHitClip = Read("Tag");
@@ -441,12 +446,67 @@ public class SoundFx : MonoBehaviour
         warning.Play();
     }
 
+    // 発射判定は従来どおり。音は初弾を1回鳴らし、長押し中だけ実録の連射をそのまま繰り返す。
+    void UpdateRapid(bool fired)
+    {
+        var gun = game.cannon;
+        if (FxGain <= 0)
+        {
+            if (rapidActive) gunSrc.Stop();
+            rapidActive = false;
+            return;
+        }
+        if (fired)
+        {
+            rapidLastShot = Time.time;
+            if (!rapidActive)
+            {
+                gunSrc.loop = false;
+                gunSrc.pitch = 1f;
+                gunSrc.clip = Shot;
+                gunSrc.Play();
+                rapidFollowAt = Time.time + Shot.length;
+                rapidActive = true;
+            }
+        }
+        if (!rapidActive) return;
+
+        // A buffered tap can fire after release. Let its first report finish.
+        // Never start a loop from input alone, or continue through a dry trigger.
+        bool holding = game.ship.input.fire && !gun.Overheated
+            && game.ship.controlEnabled && Time.time - rapidLastShot < .105f;
+        if (!holding)
+        {
+            rapidActive = false;
+            if (gunSrc.loop)
+            {
+                gunSrc.Stop();
+                gunSrc.loop = false;
+                gunSrc.clip = rapidEnd;
+                gunSrc.Play();
+                shotUntil = Time.time + rapidEnd.length;
+            }
+        }
+        else if (!gunSrc.loop && Time.time >= rapidFollowAt)
+        {
+            gunSrc.clip = rapidLoop;
+            gunSrc.loop = true;
+            gunSrc.Play();
+        }
+    }
+
     void UpdateWeapons()
     {
         var gun = game.cannon;
         if (gun != null)
         {
-            if (gun.weapon==WeaponSpec.Beam)
+            if (gun.weapon==WeaponSpec.Rapid)
+            {
+                bool fired = gun.ShotsFired != lastShots;
+                lastShots = gun.ShotsFired;
+                UpdateRapid(fired);
+            }
+            else if (gun.weapon==WeaponSpec.Beam)
             {
                 // 射撃音をフレームごとに重ねず、押している間だけ同じ音源を再生する。
                 lastShots=gun.ShotsFired;
@@ -465,7 +525,7 @@ public class SoundFx : MonoBehaviour
             {
                 lastShots = gun.ShotsFired;
                 gunSrc.pitch = 1 + .025f*Mathf.Sin(lastShots * 2.4f);
-                var clip=gun.weapon==WeaponSpec.Rapid ? rapid[(lastShots+rapid.Length-1)%rapid.Length] : Shot;
+                var clip=Shot;
                 if (FxGain > 0)
                 {
                     gunSrc.PlayOneShot(clip, .59f);
@@ -541,6 +601,7 @@ public class SoundFx : MonoBehaviour
             downCallAt = -1f;
             lockTone.Stop();
             if (gunSrc.loop) gunSrc.Stop();
+            rapidActive=false;
             thrust.Stop();
             lockUntil=0;
             Call(finish);
@@ -613,6 +674,7 @@ public class SoundFx : MonoBehaviour
         oneShot.volume = FxGain * (finishPlayed ? .08f : speaking ? .56f : 1);
         gunSrc.volume = oneShot.volume * roomForPair * (1-alert*.40f) * (1-impactMix*.76f) * (1-cue*.44f);
         if (game.cannon.weapon==WeaponSpec.Beam) gunSrc.volume*=.59f;
+        else if (game.cannon.weapon==WeaponSpec.Rapid) gunSrc.volume*=RapidGain;
         contact.volume = FxGain * (finishPlayed ? .08f : speaking ? .68f : 1);
 
         if (ship.Recovering) bed *= .11f;
@@ -636,6 +698,7 @@ public class SoundFx : MonoBehaviour
             lastLosses = ship.Losses;
             lastTaken = ship.HitsTaken;
             gunSrc.Stop();
+            rapidActive=false;
             thrust.Stop();
             EmphasizeImpact(true);
             PlayBlast(1f);

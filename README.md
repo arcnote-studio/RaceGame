@@ -283,7 +283,7 @@ CPUは全コースで高得点の的や壊れかけの的を優先します。�
 - その他の曲を原音から作り直す場合は、ACE-Step 1.5（ca1e85f）の仮想環境で空の原音フォルダを指定し、`--ace-root "<ACE-Stepのフォルダ>"` を付けます。モデルと重みはローカルに用意します。再生成時は環境によって仕上がりが変わるため、編集位置と音量を再確認してください。
 - 編曲のもとになる譜面と音源合成は `Tools/RaceScore.py` と `Tools/FlightMusic.py` に残しています。`python Tools/RaceAudio.py --race --stages` の書き出し先は `Library/CourseGuides` です。
 
-`python Tools/FlightEffects.py` で操作音、飛行・エンジン音、命中・爆発、射撃、警告などの効果音を再生成できます。48 kHz・16 bit モノラルで、NOVA-Aの機関銃には30 mm機関砲とA-10の実射音を使い、3発を50 ms間隔で順番に再生します。[音源クレジット](Assets/StreamingAssets/AudioCredits.txt)は配布データにも含まれます。的は短く鋭い金属音、敵機は低い響きが残る衝撃音、自機の被弾は金属が落ちてぶつかる音で区別し、空撃ちにはエアソフトガンの作動音を使っています。滝、拡散弾、ビーム起動、高威力弾、自機の被弾、空撃ちはOpenGameArtとKenneyのCC0素材を1点ずつ使い、WISP-Bは照射開始と持続ループを分けています。赤い加速ゲートは通過音と点火音を同時に鳴らすため、2音を小さめに再生します。[使用素材と変換手順](Tools/AudioSources/README.md)を参照してください。
+`python Tools/FlightEffects.py` で操作音、飛行・エンジン音、命中・爆発、射撃、警告などの効果音を再生成できます。48 kHz・16 bit モノラルで、NOVA-Aの機関銃は50 ms間隔の発射判定を維持し、射撃音にはMK-46 30 mm機関砲の実射録音を元の速さで使っています。短押しは初弾、長押しでは初弾に続けて録音の連射区間を繰り返し、終了時に余韻を鳴らします。[音源クレジット](Assets/StreamingAssets/AudioCredits.txt)は配布データにも含まれます。的は短く鋭い金属音、敵機は低い響きが残る衝撃音、自機の被弾は金属が落ちてぶつかる音で区別し、空撃ちにはエアソフトガンの作動音を使っています。滝、拡散弾、ビーム起動、高威力弾、自機の被弾、空撃ちはOpenGameArtとKenneyのCC0素材を1点ずつ使い、WISP-Bは照射開始と持続ループを分けています。赤い加速ゲートは通過音と点火音を同時に鳴らすため、2音を小さめに再生します。[使用素材と変換手順](Tools/AudioSources/README.md)を参照してください。
 
 英語のアナウンスは3種類の声で各8点、計24点です。ゴール曲「Afterglow」とともに `Assets/Resources/RaceAudio/` に収録しています。[Kokoro-82M](https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX) を使ってローカルで合成しました。標準は af_heart、男性は am_michael、女性・ポップは af_sky と af_bella を62対38で混ぜ、語尾の抑揚を調整しています。再生時はUnityの音源だけを使います。
 

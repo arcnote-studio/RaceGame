@@ -42,18 +42,21 @@ bart の録音を使用しています。各配布ページで [CC0 1.0](https:/
 - S27（敵機・Contact.wav）は同時に鳴る2音に、34 ms後に工具がぶつかる音、93 ms後に鋳鉄の跳ね返りを添えた344 msの音です。
 - `FlightEffects.py` の `metal_impact` は原音の速度を維持し、先頭14 msをWebGL用の無音、末尾25 msをフェードにします。音量と時刻は `impacts` で指定します。
 
-## 2026年12月20日　NOVA-A 機関銃の連射
+## 2026年12月20日　NOVA-A 機関砲の連射
 
-DVIDSで PUBLIC DOMAIN と表示された実射映像2点の音声を使用。制作者・配布元・米国政府による推奨を意味しない旨の表記は [配布用の音源クレジット](../../Assets/StreamingAssets/AudioCredits.txt) と [配布条件](https://www.dvidshub.net/about/copyright) を参照してください。
+[Patrick Dionne / Green Bay fires MK-46 30mm gun](https://www.dvidshub.net/video/480034/green-bay-fires-mk-46-30mm-gun) の7.324〜9.780秒に含まれる7発とその余韻を使用しています。DVIDSの PUBLIC DOMAIN 表記と[配布条件](https://www.dvidshub.net/about/copyright)を確認し、[配布用の音源クレジット](../../Assets/StreamingAssets/AudioCredits.txt)に掲載しました。
 
-| 音源 | 動画ID | 使用区間 | 保存名 | SHA-256先頭16桁 |
-| --- | --- | --- | --- | --- |
-| [Patrick Dionne / Green Bay fires MK-46 30mm gun](https://www.dvidshub.net/video/480034/green-bay-fires-mk-46-30mm-gun) | DOD_103592374 | 7.300〜8.140秒 | DVIDS/MK46_480034.wav | 8cd1149b16d8bf4f |
-| [Kaitlyn Ergish / A-10 Range Day](https://www.dvidshub.net/video/863036/10-range-day-b-roll) | DOD_109302980 | 27.700〜28.210秒 | DVIDS/A10_863036.wav | a114f3dd87e2c93e |
+DOD_103592374の1024×576、1769k版の第1音声を先頭からFFmpegで48 kHzモノラル16 bit PCMに変換し、351552〜469440サンプル（末尾を含まない）を `DVIDS/MK46_480034.wav` として保存しました。SHA-256先頭16桁は `e79e8c56e34b099c` です。
 
-DVIDSのMP4の第1音声をFFmpegで先頭から48 kHzモノラル・16 bit PCMにデコードし、上記区間をサンプル単位で切り出しました。MK-46は1024×576の1769k版です。映像は含みません。
+| 番号 | ファイル | 動画の区間 | ゲーム内での再生 |
+| --- | --- | --- | --- |
+| S14 | ShotRAPID.wav | 7.324〜7.644秒 | 初弾。短押しではこの1発を再生 |
+| S15 | RapidB.wav | 7.644〜9.470秒 | 長押しで続く6発。この区間だけを繰り返す |
+| S16 | RapidC.wav | 9.470〜9.780秒 | 連射を終えたときの余韻 |
 
-`Tools/FlightEffects.py` の `rapid_fire` で、MK-46の3発の打音（区間内46、365、670 ms）に、A-10の射撃音（同42、190、342 ms）の低中域を約7 ms遅らせて重ねます。高域を先に減衰させて低域の響きを残し、14 msのWebGL用無音を含めて各144 msにしています。発射間隔は50 msで、ShotRAPID、RapidB、RapidC の順に再生します。
+`Tools/FlightEffects.py` の `rapid_fire` で3区間を切り出し、冒頭3 msと末尾6 ms（S16のみ125 ms）をフェードします。速度・音程・音の間隔は原音を維持しています。`rapid_preview` で長押しを再現できます。
+
+`Assets/Scripts/SoundFx.cs` は発射が成立したときに初弾を鳴らし、その後は長押しと発射継続を確認して録音を再生します。弾の発射判定は従来どおり50 ms間隔です。射撃音の音量は効果音チャンネルの0.32倍を基本とし、ほかの音と重なる場面ではゲーム内の音量制御が適用されます。
 
 ## 単独の素材を使用する6点
 

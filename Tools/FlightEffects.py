@@ -6,7 +6,7 @@ import wave
 
 import numpy as np
 import soundfile as sf
-from scipy.signal import butter, resample_poly, sosfilt
+from scipy.signal import resample_poly
 
 RATE = 48000
 OUT = Path("Assets/Resources/RaceAudio")
@@ -255,54 +255,34 @@ def impacts():
 
 
 def rapid_fire():
-    """NOVA-A: three different live-fire attacks, with a short overlapping tail."""
-    def extract(name, length):
-        samples, sr = sf.read(SOURCES / "DVIDS" / name)
-        if sr != RATE or samples.ndim != 1 or len(samples) != length:
-            raise ValueError(f"Unexpected source format: {name}")
-        return samples
+    """Keep the original MK-46 recording at its native pitch and cadence."""
+    raw, sr = sf.read(SOURCES / "DVIDS" / "MK46_480034.wav")
+    if sr != RATE or raw.ndim != 1 or len(raw) != 2456 * 48:
+        raise ValueError("Expected the 7.324–9.780 s excerpt of the MK-46 recording")
+    # First report, six uninterrupted reports for a hold, then natural release.
+    # Preserve the recorded lead-in before each attack for WebGL's AAC decoder.
+    for name, begin, end, fade_ms in [
+        ("ShotRAPID", 0, 320, 6),
+        ("RapidB", 320, 2146, 6),
+        ("RapidC", 2146, 2456, 125),
+    ]:
+        x = raw[begin*48:end*48].copy()
+        x[:144] *= np.linspace(0, 1, 144)
+        tail = fade_ms*48
+        x[-tail:] *= np.linspace(1, 0, tail)
+        sf.write(OUT / (name + ".wav"), x, RATE, subtype="PCM_16")
+        print(f"{name:14} {end-begin:4d} ms   NOVA-A")
 
-    gun = extract("MK46_480034.wav", 48 * 840)
-    aircraft = extract("A10_863036.wav", 48 * 510)
-    lead = round(.014 * RATE)  # keep the attack clear of WebGL's AAC start
-    length = round(.130 * RATE)
-    period = round(.050 * RATE)
-    positions = np.arange(length)
-    ms = positions * 1000 / RATE
 
-    def take(source, offset_ms, speed, cutoff):
-        times = round(offset_ms * RATE / 1000) + positions * speed
-        if times[-1] >= len(source):
-            raise ValueError("Short cannon recording")
-        return filtered(np.interp(times, np.arange(len(source)), source), cutoff, "highpass")
-
-    def filtered(x, hz, kind="lowpass"):
-        filt = butter(2, hz, btype=kind, fs=RATE, output="sos")
-        return sosfilt(filt, x)
-
-    def decay(hold, release):
-        return np.exp(-np.maximum(ms - hold, 0) / release)
-
-    # Offsets in the two excerpts. Accent the initial crack and let the low end
-    # ring into the next shot without retriggering the same mechanical sample.
-    for cue, shot_ms, air_ms in [("ShotRAPID", 46, 42), ("RapidB", 365, 190), ("RapidC", 670, 342)]:
-        x = take(gun, shot_ms, .88, 49)
-        bass = filtered(x, 230)
-        rest = x - bass
-        edge = filtered(rest, 1900, "highpass")
-        action = 1.48 * bass * decay(5, 30)
-        action += (rest - edge) * decay(4, 17) + 1.16 * edge * decay(3, 11)
-        room = filtered(take(aircraft, air_ms, .78, 48), 950)
-        room *= np.linalg.norm(bass) / np.linalg.norm(room)
-        action += .32 * np.pad(room, (340, 0))[:length] * decay(8, 69)
-        action[:24] *= np.linspace(0, 1, 24)
-        action[-1100:] *= np.linspace(1, 0, 1100)
-        window = np.hanning(length)
-        action -= window * (action.sum() / window.sum())
-        action *= min(.88 / np.max(np.abs(action)), .23 / np.sqrt(np.dot(action, action) / period))
-        pcm = np.pad(action, (lead, 0))
-        sf.write(OUT / (cue + ".wav"), pcm, RATE, subtype="PCM_16")
-        print(f"{cue:14} {len(pcm)*1000/RATE:4.0f} ms   NOVA-A")
+def rapid_preview(seconds, folder=None):
+    """Repeat the recorded volley only while firing, independently of projectile count."""
+    folder = OUT if folder is None else folder
+    first, loop, end = (sf.read(folder / (s + ".wav"))[0]
+                        for s in ("ShotRAPID", "RapidB", "RapidC"))
+    remaining = round(seconds * RATE) - len(first)
+    if remaining <= 0:
+        return first
+    return np.concatenate((first, np.resize(loop, remaining), end))
 
 
 def shots():
@@ -524,17 +504,10 @@ def audition(path):
     play(12,"Repair",.4)
     play(12.98,"Ready",.56)
     # Hangar order, NOVA-A to TITAN-B.
-    # The 12-shot burst lives only in this off-line mix.
-    train = np.zeros_like(clock(.696))
-    for i in range(12):
-        cue = ("ShotRAPID","RapidB","RapidC")[i%3]
-        with wave.open(str(OUT/(cue+".wav"))) as pcm:
-            data = np.frombuffer(pcm.readframes(pcm.getnframes()),"<i2")/32768
-        at = i*round(.05*RATE)
-        train[at:at+len(data)] += data
-    burst = np.round(32767*master(train,.73,.12))/32768
+    # Three audible reports from the same recording used in the race.
+    burst = rapid_preview(.84)
     start = round(14.1*RATE)
-    mix[start:start+len(burst)] += burst*.59*.81
+    mix[start:start+len(burst)] += burst*.32*.81
     for at,key in [(15.3,"HEAVY"),(16.48,"PULSE"),(17.61,"FOCUS"),(18.6,"WIDE"),
                    (18.94,"WIDE"),(19.8,"ECHO"),(21.73,"FLUX"),(22.86,"SURGE"),(23.18,"SURGE")]:
         play(at,"Shot"+key,.59)
