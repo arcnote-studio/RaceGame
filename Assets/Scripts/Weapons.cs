@@ -89,6 +89,30 @@ public partial class TargetField : MonoBehaviour
                 up=u,phase=i*1.81f,hp=MaxHp
             };
             if(track.MasterCourse) PlaceSpecial(t,track,pair,side,sPos);
+            if(track.CourseId==Track.Night) t.branch=track.Branch(sPos,0,0);
+            AddTarget(t);
+        }
+        // 格納庫内の左右一対はそのまま。屋上は前後にずらして、片側から順に狙えるようにする。
+        if(track.CourseId==Track.Night)
+        {
+            foreach(var roof in Track.Hangars)
+            {
+                if(!roof.open) continue;
+                int pairs=roof.end-roof.start>400?2:1;
+                for(int row=0;row<pairs;row++)
+                for(int side=-1;side<=1;side+=2)
+                {
+                    float s=Mathf.Lerp(roof.start,roof.end,(row+.63f)/pairs)+side*32;
+                    float x=side*(row==0?29:37);
+                    float y=Track.Hangar.Cruise+side*(row==0?8:-9);
+                    track.Frame(s,out _,out _,out _,out var u);
+                    AddTarget(new AirTarget{basePos=track.Point(s,x,y),up=u,phase=targets.Count*1.81f,
+                        hp=MaxHp,branch=track.Branch(s,x,y)});
+                }
+            }
+        }
+        void AddTarget(AirTarget t)
+        {
             var shape=mesh;
             var skin=mat;
             if(t.gem)
@@ -108,7 +132,7 @@ public partial class TargetField : MonoBehaviour
             }
             var go = AeroMesh.Put(transform,shape,skin).gameObject;
             go.transform.localScale=Vector3.one*t.scale;
-            go.name="Target"+i;
+            go.name="Target"+targets.Count;
             go.transform.position=t.basePos;
             t.tf = go.transform;
             targets.Add(t);
@@ -526,7 +550,7 @@ public partial class MainCannon : MonoBehaviour
         }
         if (field.Eligible(owner))
             foreach (var t in field.targets)
-                if (t.alive && !Track.Divided(ship.Branch,t.branch)) Consider(t.Position,t.Velocity,null,t);
+                if (t.alive && CanReachTarget(t)) Consider(t.Position,t.Velocity,null,t);
         foreach (var r in racers)
         {
             if (r==owner || r.finished || r.ship==null || Track.Divided(ship.Branch,r.ship.Branch) || r.ship.Recovering || r.ship.RocketActive) continue;
@@ -670,7 +694,7 @@ public partial class MainCannon : MonoBehaviour
         {
             foreach(var t in field.targets)
             {
-                if (!t.alive || Track.Divided(ship.Branch,t.branch)) continue;
+                if (!t.alive || !CanReachTarget(t)) continue;
                 float k=Touch(a+t.Velocity*dt,b,t.Position,t.radius,beamRadius);
                 if (k>=2) continue;
                 var hit=new Contact(null,t);
@@ -702,17 +726,26 @@ public partial class MainCannon : MonoBehaviour
         return nearest;
     }
 
+    bool CanReachTarget(AirTarget target)
+    {
+        if(target.branch==0) return true;
+        // 分岐前の長距離ロックでも、低空のまま屋上の的を取ることはできない。
+        if(ship.track.CourseId==Track.Night)
+            return (target.branch>0)==(ship.Y>=Track.Hangar.Divide);
+        return !Track.Divided(ship.Branch,target.branch);
+    }
+
     bool Apply(Contact hit,float power,Vector3 approach,bool feedback=true)
     {
-        if (Track.Divided(ship.Branch,hit.target!=null?hit.target.branch:hit.pilot.ship.Branch)) return false;
         if (hit.target!=null)
         {
-            if (!hit.target.alive || !field.Eligible(owner)) return false;
+            if (!hit.target.alive || !CanReachTarget(hit.target) || !field.Eligible(owner)) return false;
             field.Damage(hit.target,power,owner,feedback);
             return true;
         }
         if (hit.pilot==null || hit.pilot==owner || hit.pilot.finished || owner.finished) return false;
         var other=hit.pilot.ship;
+        if (Track.Divided(ship.Branch,other.Branch)) return false;
         bool continuous=weapon==WeaponSpec.Beam;
         if (other.BlockWeapon(approach,weapon)) return false;
         if (!other.TakeHit(power,continuous || weapon==WeaponSpec.Rapid,feedback)) return false;

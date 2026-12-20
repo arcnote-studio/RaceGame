@@ -61,7 +61,7 @@ public partial class HoverShip
     {
         incomingSite=null;
         EndPatrol();
-        shellCount=0;
+        shellCount=missileWritten=0;
         recoil=Vector2.zero;
         downAt = Time.time;
         Recovering = true;
@@ -74,6 +74,7 @@ public partial class HoverShip
         // 筒の中なら底面、吸着区間ならそこから自然に底面へ達する高さ。
         returnX = Mathf.Sign(X)*track.Divider(Progress);
         returnY = -track.RideWeight(Progress)*(Track.TubeR-rideGap);
+        if(track.CourseId==Track.Night && Branch>0) returnY=Track.Hangar.Cruise;
         if(track.ForkAt(Progress,out var fork))
         {
             var lane=fork.Offset(Mathf.Sign(fork.Axis(X,Y)));
@@ -174,6 +175,8 @@ public partial class HoverShip
         model.SetEngines(true);
         float arrival=(age-FallSeconds)/ArrivalSeconds;
         float high=tube?Track.TubeR-6:73;
+        if(track.CourseId==Track.Night && Track.RoofAt(track.Wrap(Progress),out _))
+            high=returnY>0 ? returnY+35 : Mathf.Min(high,track.Bounds2D(Progress).y);
         if (track.CourseId==Track.HighriseId && !tube)
             high=Mathf.Min(high,track.Bounds2D(Progress).y+5);
         float height = Mathf.SmoothStep(high,returnY,arrival);

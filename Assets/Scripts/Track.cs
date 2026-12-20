@@ -663,15 +663,24 @@ public partial class Track : MonoBehaviour
             }
             if(!lights.Empty) lights.Attach("Lane lights",transform);
         }
-        for(int i=0;i<GameBootstrap.CpPerLap;i++) Checkpoint(i*Length/GameBootstrap.CpPerLap,i==0);
+        for(int i=0;i<GameBootstrap.CpPerLap;i++)
+        {
+            float s=i*Length/GameBootstrap.CpPerLap;
+            Checkpoint(s,i==0);
+            // 同じ計測面の上段にも枠だけを描く。チェックポイントの数は増やさない。
+            if(CourseId==Night && RoofAt(s,out var roof) && roof.Split(s))
+                Checkpoint(s,false,Hangar.Cruise);
+        }
     }
 
-    void Checkpoint(float s,bool finish)
+    void Checkpoint(float s,bool finish,float height=0)
     {
         var gate=new AeroMesh();
         Frame(s,out gate.origin,out var f,out _,out var u);
+        gate.origin+=height*u;
         gate.rotation=Quaternion.LookRotation(f,u);
         var bd=Bounds2D(s);
+        if(height>0) bd.y=32;
         bool round=InTube(s);
         float w=bd.x*(round ? .997f : 1.04f), h=bd.y*(round ? .997f : 1.08f);
         for(int j=0;j<4;j++)

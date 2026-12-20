@@ -84,6 +84,19 @@ public sealed class FlightGuide
             Sign(s,spot,up*size,-right*(size*.42f),true,pitch<0);
         }
 
+        if(track.CourseId==Track.Night)
+        foreach(var roof in Track.Hangars)
+        {
+            if(!roof.open) continue;
+            for(float s=roof.start-370;s<roof.end+70;s+=210)
+            {
+                track.Frame(s,out var p,out _,out var right,out var up);
+                float y=s<roof.Entry?Track.Hangar.Cruise*.74f:Track.Hangar.Cruise;
+                for(int side=-1;side<=1;side+=2)
+                    Sign(s,p+up*y+right*(side*75),up*(side*10),right*(-side*6),false,false);
+            }
+        }
+
         // 岩の外側は水色の誘導灯で挟む。穴を抜ける側は加速リング自体が目印。
         if(track.CourseId==Track.Dunes)
         foreach(var arch in Track.RockPasses)

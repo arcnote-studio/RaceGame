@@ -61,8 +61,7 @@ sealed class NightBase
         Portal(1430,103,true);
         Portal(3260,98,false);
         Portal(3390,98,false);
-        Hangar(4440,5120,8);
-        Hangar(11790,11990,28);
+        foreach(var h in Track.Hangars) Hangar(h);
         Portal(15760,210,true);
 
         foreach(var b in Track.Batteries)
@@ -259,8 +258,9 @@ sealed class NightBase
         Flush("Blast doors");
     }
 
-    void Hangar(float start,float end,float lift)
+    void Hangar(Track.Hangar hangar)
     {
+        float start=hangar.start,end=hangar.end,lift=hangar.lift;
         int count=Mathf.RoundToInt((end-start)/40);
         float dz=(end-start)/count;
         for(int i=0;i<count;i++)
@@ -268,6 +268,27 @@ sealed class NightBase
             Set(start+dz*(i+.5f));
             Box(0,116+lift,0,245,16,dz+2,Black);
             Box(0,106+lift,0,224,5,5,Hull);
+            if(hangar.open)
+            {
+                float y=hangar.Roof;
+                path.CrashDeck(P(0,y,0),q,245,dz+2);
+                Box(0,y+.1f,-dz*.5f,242,.2f,1.1f,Hull);
+                for(int d=-1;d<=1;d+=2)
+                {
+                    Box(d*100,y+1.5f,0,5,3,dz+1,Edge);
+                    Box(d*92,y+.35f,0,1.6f,.65f,dz-3,Blue);
+                    Box(d*70,y+.18f,0,2,.35f,dz*.55f,Paint);
+                    Box(d*111,y+2,0,13,4,24,Hull);
+                    for(int slot=-2;slot<=2;slot++) Box(d*111,y+4.2f,slot*4,10,.5f,2,Black);
+                    Beacon(d*100,y+3.6f,0,i%3==0?Warm:Blue,15);
+                }
+                if(i==0 || i==count-1)
+                {
+                    float z=i==0?-dz*.5f-1.25f:dz*.5f+1.25f;
+                    Box(0,y-1,z,193,2,1,Blue);
+                    for(int k=-5;k<=5;k++)Box(k*16,y-8,z,7,7,1,Brass,35);
+                }
+            }
             for(int side=-1;side<=1;side+=2)
             {
                 Box(side*115,54+lift/2,0,15,108+lift,dz+2,Hull);

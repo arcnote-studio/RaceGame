@@ -565,6 +565,12 @@ public partial class RaceHUD : MonoBehaviour
             float lane=path.Axis(ship.X,ship.Y);
             offset=path.Offset(Mathf.Abs(lane)<3?path.FastSide:Mathf.Sign(lane));
         }
+        if(t.CourseId==Track.Night && ship.Y>=Track.Hangar.Divide &&
+           Track.RoofAt(t.Wrap(s+look),out var roof))
+        {
+            float fall=Mathf.InverseLerp(roof.Merge,roof.end+530,t.Wrap(s+look));
+            offset.y=Mathf.SmoothStep(Track.Hangar.Cruise,0,fall);
+        }
         if(t.Meteors.Length!=0) offset=t.AvoidMeteor(ship,offset);
         var hazard=t.Approach(s,530,out float gap);
         if(hazard!=null)
@@ -973,7 +979,9 @@ public partial class RaceHUD : MonoBehaviour
                 var q=Vector3.Lerp(ship.transform.position,other.transform.position,k);
                 game.track.Frame(s,out var p,out _,out var right,out var up);
                 var offset=new Vector2(Vector3.Dot(q-p,right),Vector3.Dot(q-p,up));
-                if(Track.BoundsRatio(offset,game.track.Bounds2D(s),game.track.BoundsPower(s))>1.04f)
+                var bounds=game.track.FlightBounds(s,offset.y,out float centerY);
+                offset.y-=centerY;
+                if(Track.BoundsRatio(offset,bounds,game.track.BoundsPower(s))>1.04f)
                 { hidden=true; break; }
             }
             if(hidden) continue;

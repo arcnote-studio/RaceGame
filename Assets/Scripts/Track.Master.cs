@@ -32,8 +32,15 @@ public partial class Track
         return fork.distance>=-look && fork.distance<ForkLength;
     }
 
-    public int Branch(float s,float x,float y) =>
-        ForkAt(s,out var fork) ? (fork.vertical?2:1)*(fork.Axis(x,y)<0?-1:1) : 0;
+    public int Branch(float s,float x,float y)
+    {
+        if(CourseId==Night)
+        {
+            s=Wrap(s);
+            if(RoofAt(s,out var roof) && roof.Split(s)) return y>=Hangar.Divide?3:-3;
+        }
+        return ForkAt(s,out var fork) ? (fork.vertical?2:1)*(fork.Axis(x,y)<0?-1:1) : 0;
+    }
 
     public static bool Divided(int a,int b) => a!=0 && a==-b;
 

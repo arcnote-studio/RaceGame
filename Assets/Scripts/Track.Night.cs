@@ -3,6 +3,61 @@ using UnityEngine;
 public partial class Track
 {
     internal const float NightLift=6;
+    // 建物、飛行範囲、照準とCPUで同じ屋根の位置を使う。高さは航路中心からのオフセット。
+    internal readonly struct Hangar
+    {
+        internal readonly float start,end,lift;
+        internal readonly bool open;
+        internal Hangar(float start,float end,float lift,bool open=false)
+        { this.start=start; this.end=end; this.lift=lift; this.open=open; }
+        internal float Entry=>start-145;
+        internal float Merge=>end+155;
+        internal float Roof=>124+lift;
+        internal const float Divide=59, Cruise=130;
+        internal bool Split(float s)=>s>=Entry && s<Merge;
+    }
+    internal static readonly Hangar[] Hangars={new(4440,5120,8,open:true),new(11790,11990,28)};
+
+    internal static bool RoofAt(float s,out Hangar roof)
+    {
+        foreach(var h in Hangars)
+            if(h.open && s>=h.start-750 && s<h.end+530) { roof=h;return true; }
+        roof=default;
+        return false;
+    }
+
+    // 下の格納庫内は従来の断面。進入前だけ上限を広げ、屋根の縁に近づく前に上下を分ける。
+    // 出口の加速リングを過ぎたら、上空からも滑らかに低空へ戻れる。
+    internal Vector2 FlightBounds(float progress,float y,out float centerY)
+    {
+        Vector2 bd=Bounds2D(progress);
+        centerY=0;
+        if(CourseId!=Night) return bd;
+        float s=Wrap(progress);
+        if(!RoofAt(s,out var roof)) return bd;
+        float low=-bd.y,high=bd.y;
+        if(roof.Split(s))
+        {
+            float entry=Mathf.SmoothStep(0,1,Mathf.InverseLerp(roof.Entry,roof.start-34,s));
+            if(y<Hangar.Divide) high=Mathf.Lerp(Hangar.Divide-1,bd.y,entry);
+            else
+            {
+                float exit=Mathf.SmoothStep(0,1,Mathf.InverseLerp(roof.end+30,roof.Merge,s));
+                low=Mathf.Lerp(Hangar.Divide+1,103,entry*(1-exit));
+                high=169;
+            }
+        }
+        else
+        {
+            float open=s<roof.Entry ? Mathf.InverseLerp(roof.start-750,roof.Entry-190,s)
+                                    : Mathf.InverseLerp(roof.end+530,roof.Merge,s);
+            high=Mathf.SmoothStep(high,169,open);
+        }
+        centerY=(low+high)*.5f;
+        bd.y=(high-low)*.5f;
+        return bd;
+    }
+
     static Course NightCourse()=>new("NIGHT RAID","Air defence perimeter","Blackout",Round(
         new(0,49,0,0),
         new(0,39,1850,450),
@@ -26,7 +81,8 @@ public partial class Track
         internal readonly bool missile,barrage;
         internal readonly Vector2 gate;
         internal float Range=>missile?268:barrage?342:249;
-        internal float Flight=>missile?1.29f:barrage?1.42f:1.07f;
+        internal const float MissileFlight=1.29f;
+        internal float Flight=>missile?MissileFlight:barrage?.62f:.44f;
         internal Battery(float at,int sign,float elevation,Vector2? ring=null,bool ground=false)
         {
             s=at; side=sign; height=elevation;
@@ -68,6 +124,9 @@ public partial class HoverShip
     float flight, intercept, reaction;
     Vector2 aimXY;
     Vector3 muzzleAt,burstAt;
+    Vector3[] missilePath;
+    Vector3 missileTip;
+    int missileWritten;
     bool launched, outrun;
     float burstAge=1;
     internal bool BaseWarning=>incomingSite!=null && !outrun && controlEnabled && !Recovering && !RocketActive && !RollGuard;
@@ -82,7 +141,7 @@ public partial class HoverShip
     void PassBattery(float from,Vector2 previous,float dt)
     {
         burstAge+=dt;
-        if(!controlEnabled || Progress>=FinishDistance) { incomingSite=null; shellCount=0; return; }
+        if(!controlEnabled || Progress>=FinishDistance) { incomingSite=null; shellCount=missileWritten=0; return; }
         if(shellCount>0)
         {
             UpdateFlak(from,previous,dt);
@@ -117,17 +176,24 @@ public partial class HoverShip
             aimXY=pos+Vector2.ClampMagnitude(new Vector2(Mathf.Sin(Yaw),Mathf.Sin(Pitch))*(Speed*.28f),11);
             flight=0;
             if(!gun.missile) LaunchFlak(gun);
+            else
+            {
+                missilePath??=new Vector3[MainCannon.MissileSamples+1];
+                missilePath[0]=missileTip=muzzleAt;
+                missileWritten=1;
+            }
             return;
         }
         flight+=dt;
         if(!gun.missile) return;
         if(!outrun && flight<gun.Flight*.78f)
             aimXY=Vector2.MoveTowards(aimXY,pos,dt*9f);
+        AdvanceInterceptor(dt);
         if(flight<gun.Flight) return;
 
         incomingSite=null;
-        burstAt=track.Point(intercept,aimXY.x,aimXY.y);
-        burstAge=0;
+        burstAt=missileTip;
+        burstAge=flight-gun.Flight;
         // 加速でも横・上下移動でも外せる。リング通過後は直ちに追尾を失う。
         float dz=Mathf.Lerp(Progress,from,Mathf.Clamp01((flight-gun.Flight)/dt))-intercept;
         const float radius=17,reach=31;
@@ -135,6 +201,23 @@ public partial class HoverShip
            RollGuard || Recovering) return;
         if(BlockBattery(burstAt-muzzleAt)) return;
         ObstacleImpact(14,.13f,new Vector2(-gun.side,0));
+    }
+
+    // 飛んだ区間だけを空中に固定する。誘導先が動いても既に出た煙は動かさない。
+    void AdvanceInterceptor(float dt)
+    {
+        const float duration=Track.Battery.MissileFlight;
+        float t=Mathf.Clamp01(flight/duration);
+        Vector3 goal=track.Point(intercept,aimXY.x,aimXY.y);
+        Vector3 next=Vector3.Lerp(muzzleAt,goal,t)+Vector3.up*(36*t*(1-t));
+        float previous=flight-dt;
+        while(missileWritten<=MainCannon.MissileSamples && missileWritten*duration<=flight*MainCannon.MissileSamples)
+        {
+            float at=missileWritten*duration/MainCannon.MissileSamples;
+            float fraction=(at-previous)/(Mathf.Min(flight,duration)-previous);
+            missilePath[missileWritten++]=Vector3.Lerp(missileTip,next,fraction);
+        }
+        missileTip=next;
     }
 
     internal bool AvoidBattery(ref float x,ref float y,float skill)
@@ -159,8 +242,13 @@ public partial class HoverShip
     {
         if(burstAge<.34f) trails.MissileBurst(burstAt,Vector3.up*9,burstAge,1);
         if(shellCount>0) DrawFlak(trails,player);
-        if(!MissileAlert || !launched || Recovering) return;
-        trails.Interceptor(muzzleAt,track.Point(intercept,aimXY.x,aimXY.y),
-            Mathf.Clamp01(flight/incomingSite.Flight),player);
+        if(missileWritten==0 || Recovering) return;
+        bool flying=MissileAlert && launched;
+        if(!flying && burstAge>=MainCannon.SmokeLife) return;
+        const float duration=Track.Battery.MissileFlight;
+        float age=flying?flight:duration+burstAge;
+        trails.InterceptorFlash(missilePath[0],age,player);
+        trails.Trail(missilePath,0,missileWritten,missileTip,age,duration/MainCannon.MissileSamples,
+            MainCannon.SmokeLife,flying,player,true,0);
     }
 }

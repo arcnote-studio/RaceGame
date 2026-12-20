@@ -320,6 +320,11 @@ public partial class HoverShip : MonoBehaviour
                 if(fork.vertical) dy=Mathf.Sign(Y)*Mathf.Max(fork.Span+10,Mathf.Sign(Y)*(Y+dy))-Y;
                 else dx=Mathf.Sign(X)*Mathf.Max(fork.Span+10,Mathf.Sign(X)*(X+dx))-X;
             }
+            if(track.CourseId==Track.Night && Branch!=0)
+            {
+                var bounds=track.FlightBounds(Progress,Y,out float center);
+                dy=Mathf.Clamp(Y+dy,center-bounds.y,center+bounds.y)-Y;
+            }
             float min=track.Divider(Progress);
             X=min>0 ? Mathf.Sign(X)*Mathf.Max(min,Mathf.Sign(X)*(X+dx)) : X+dx;
             Y+=dy;
@@ -613,12 +618,13 @@ public partial class HoverShip : MonoBehaviour
 
         // 壁のすぐ近くだけ、外へ向かう機首を少しコースの向きへ戻す（普段は効かない）
         Vector2 pos = new Vector2(X, Y);
-        Vector2 bd = track.Bounds2D(Progress);
+        Vector2 bd = track.FlightBounds(Progress,Y,out float centerY);
         float pw = track.BoundsPower(Progress);
-        float q = Track.BoundsRatio(pos, bd, pw);
+        Vector2 local=pos-Vector2.up*centerY;
+        float q = Track.BoundsRatio(local, bd, pw);
         if (q > 0.8f)
         {
-            Vector2 n = Track.BoundsNormal(pos, bd, pw);
+            Vector2 n = Track.BoundsNormal(local, bd, pw);
             float near = Mathf.InverseLerp(0.8f, 1f, q);
             float ny = Vector2.Dot(n, rc), np = Vector2.Dot(n, uc);
             if (yaw * ny > 0f) yaw -= yaw * wallAssist * near * Mathf.Abs(ny) * dt;
@@ -668,13 +674,15 @@ public partial class HoverShip : MonoBehaviour
         TubeAmount=track.TubeAmount(Progress);
 
         // --- 見えない壁: 止めずに沿って滑らせる。浅い角度は少し、正面からは大きく減速 ---
-        bd = track.Bounds2D(Progress);
+        bd = track.FlightBounds(Progress,previous.y,out centerY);
         pw = track.BoundsPower(Progress);
-        q = Track.BoundsRatio(pos, bd, pw);
+        local=pos-Vector2.up*centerY;
+        q = Track.BoundsRatio(local, bd, pw);
         if (q > 1f)
         {
-            pos /= q;
-            Vector2 n = Track.BoundsNormal(pos, bd, pw);
+            local /= q;
+            pos=local+Vector2.up*centerY;
+            Vector2 n = Track.BoundsNormal(local, bd, pw);
             rc = RightOf(ControlRoll); uc = UpOf(ControlRoll);
             Vector2 mv = rc * Mathf.Sin(Yaw) + uc * Mathf.Sin(Pitch);
             float o = Vector2.Dot(mv, n); // 壁へ向かう角度（0=沿っている、1=真正面）

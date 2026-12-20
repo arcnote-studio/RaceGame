@@ -157,7 +157,7 @@ public class AIPilot : MonoBehaviour
             var gate=t.BoostGates[i];
             float ahead=gate.s-station;
             if(ahead<=0 || ahead>nearest || gate.arch || ship.OnWall!=t.InTube(gate.s)) continue;
-            if(t.CourseId==Track.Split && Track.Divided(ship.Branch,t.Branch(gate.s,gate.offset.x,gate.offset.y))) continue;
+            if(t.CourseId is Track.Split or Track.Night && Track.Divided(ship.Branch,t.Branch(gate.s,gate.offset.x,gate.offset.y))) continue;
             float lateral=ship.OnWall
                 ? Mathf.Abs(Mathf.DeltaAngle(ship.ControlRoll*Mathf.Rad2Deg,gate.RollDegrees))*Mathf.Deg2Rad*Track.TubeR
                 : Vector2.Distance(pos,gate.offset);
@@ -292,7 +292,9 @@ public class AIPilot : MonoBehaviour
         if (aimIndex>=0 && (Chase>=.5f || aimPlane-ship.Progress<ship.Speed*.75f)) return;
         if (ship.track.NearFeature(ship.Progress,525,0,out _,out _) ||
             ship.track.NextMeteor(ship.Progress,465,out _)!=null) return;
-        float edge=Track.BoundsRatio(new Vector2(ship.X,ship.Y),bounds,ship.track.BoundsPower(ship.Progress));
+        float centerY=0;
+        if(ship.track.CourseId==Track.Night) bounds=ship.track.FlightBounds(ship.Progress,ship.Y,out centerY);
+        float edge=Track.BoundsRatio(new Vector2(ship.X,ship.Y-centerY),bounds,ship.track.BoundsPower(ship.Progress));
         float weight=Mathf.Clamp01((.81f-edge)*6);
         if (weight<=0 || Mathf.Abs(ship.Yaw)>.42f || Mathf.Abs(ship.Pitch)>.32f) return;
 
@@ -363,6 +365,25 @@ public class AIPilot : MonoBehaviour
         }
 
         bool evade=track.CourseId==Track.Night && ship.AvoidBattery(ref tx,ref ty,caution);
+        // 上位で射撃の余裕があれば屋上へ。分岐した後は実際に入った側を優先する。
+        if(track.CourseId==Track.Night && Track.RoofAt(track.Wrap(ship.Progress),out var roof))
+        {
+            float here=track.Wrap(ship.Progress);
+            if(here<roof.Merge)
+            {
+                bool armed=gun!=null && !gun.Overheated && gun.GunEnergy>55;
+                bool climb=here<roof.Entry
+                    ? !ChooseRoute(ship.Progress+roof.Merge-here,armed && place<=3)
+                    : ship.Branch>0;
+                if(climb)
+                {
+                    aimIndex=-1;
+                    ty=Track.Hangar.Cruise;
+                    tx=laneX*48;
+                    if(here<roof.Entry) forking=true;
+                }
+            }
+        }
         // --- 通り道に向かう速さを、スティックの量に直す ---
         Vector2 err = new Vector2(tx - ship.X, ty - ship.Y);
         Vector2 rc = ship.ControlRight, uc = ship.ControlUp;

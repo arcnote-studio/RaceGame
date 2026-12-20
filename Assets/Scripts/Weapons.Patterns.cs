@@ -75,8 +75,8 @@ public partial class MainCannon
     }
 
     // 1ボタンで出す編隊。各光点の軌道は演出で、接触と消費は編隊あたり1回だけ。
-    const int Samples=56;
-    const float Linger=.56f;
+    internal const int MissileSamples=56;
+    internal const float SmokeLife=.56f;
     sealed class Wave
     {
         public bool active, free, detonated;
@@ -85,7 +85,7 @@ public partial class MainCannon
         public int count, written, lap;
         public Vector3 start, right, up, end, forward, cursor;
         public Contact recipient;
-        public readonly Vector3[] history=new Vector3[3*(Samples+1)];
+        public readonly Vector3[] history=new Vector3[3*(MissileSamples+1)];
 
         public Vector3 At(float t, int strand, Vector3 endpoint)
         {
@@ -103,13 +103,13 @@ public partial class MainCannon
             float prev=age;
             age+=dt;
             // 固定数の節を通過する都度、空中の軌跡を確定。相手の移動で古い煙は動かさない。
-            while (written<=Samples && written*duration<=age*Samples)
+            while (written<=MissileSamples && written*duration<=age*MissileSamples)
             {
-                float t=(float)written/Samples;
+                float t=(float)written/MissileSamples;
                 float k=dt>0?Mathf.Clamp01((t*duration-prev)/dt):0;
                 Vector3 dest=Vector3.Lerp(end,endpoint,k);
                 for (int j=0;j<count;j++)
-                    history[j*(Samples+1)+written]=At(t,j,dest);
+                    history[j*(MissileSamples+1)+written]=At(t,j,dest);
                 written++;
             }
             end=endpoint;
@@ -154,7 +154,7 @@ public partial class MainCannon
             var other=contact.pilot;
             if (Track.Divided(ship.Branch,other.ship.Branch) || other.finished || other.ship.Recovering || other.ship.RocketActive) return false;
         }
-        else if (Track.Divided(ship.Branch,contact.target.branch) || !contact.target.alive || wave.lap!=field.ActiveLap || !field.Eligible(owner)) return false;
+        else if (!CanReachTarget(contact.target) || !contact.target.alive || wave.lap!=field.ActiveLap || !field.Eligible(owner)) return false;
         // 追い越した相手に対して後ろ向きに命中しない。
         return Vector3.Dot(contact.Point-ship.transform.position,ship.MoveDir)>0;
     }
@@ -167,7 +167,7 @@ public partial class MainCannon
             if (w.age>=w.duration)
             {
                 w.age+=dt;
-                if (w.age>=w.duration+Linger) w.active=false;
+                if (w.age>=w.duration+SmokeLife) w.active=false;
                 continue;
             }
             if (w.recipient.Found && !StillEligible(w))
@@ -228,8 +228,8 @@ public partial class MainCannon
             for (int j=0;j<w.count;j++)
             {
                 var tip=w.At(t,j,w.end);
-                fx.Trail(w.history,j*(Samples+1),w.written,tip,w.age,w.duration/Samples,
-                    Linger,w.age<w.duration,owner.isPlayer,w.count==2,j);
+                fx.Trail(w.history,j*(MissileSamples+1),w.written,tip,w.age,w.duration/MissileSamples,
+                    SmokeLife,w.age<w.duration,owner.isPlayer,w.count==2,j);
             }
             if (w.detonated) fx.MissileBurst(w.burst,w.drift,w.age-w.duration,w.spin);
         }

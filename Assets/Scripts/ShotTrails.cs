@@ -222,26 +222,10 @@ public sealed class ShotTrails : MonoBehaviour
         Pair(b,edge*widthEnd,c,1,0,true);
     }
 
-    internal void Interceptor(Vector3 origin,Vector3 goal,float t,bool player)
+    internal void InterceptorFlash(Vector3 origin,float age,bool player)
     {
-        Vector3 path=goal-origin;
-        Vector3 Arc(float f)=>origin+path*f+Vector3.up*(107*f*(1-f));
-        var tip=Arc(t);
-        float z=Depth(tip);
-        if(z<1 || z>1000) return;
-        float size=Mathf.Clamp(z*.012f,.58f,3.5f);
-        var fire=new Color(1,.18f,.025f,player?1:.58f);
-        if(t<.16f) Glow(origin,15*(1-t/.16f),fire);
-        for(int k=0;k<=9;k++)
-        {
-            float f=k/9f;
-            var p=Arc(Mathf.Max(0,t-(1-f)*.59f));
-            var edge=Vector3.Cross(p-view.position,path).normalized;
-            Pair(p,edge*(5-4*f),new Color(.82f,.87f,1,f*(player?.69f:.38f)),f,1,k!=0);
-        }
-        var tail=Arc(Mathf.Max(0,t-.14f));
-        Line(tail,tip,size*.37f,size,fire,.05f);
-        Glow(tip,size*3.7f,fire);
+        if(age<.2f && Depth(origin)>2)
+            Glow(origin,15*(1-age/.2f),new Color(1,.18f,.025f,player?1:.58f));
     }
 
     // 弾ごとの発光と破裂も機体の軌跡と一緒に描画する。
@@ -252,19 +236,20 @@ public sealed class ShotTrails : MonoBehaviour
         if(f<1)
         {
             var path=end-origin;
-            // 火線を空に立ち上げる。曳光の先端ほど明るく、弾ごとに尾の長さが違う。
-            var tip=origin+path*f;
+            // 固定した銃口と着弾点を結ぶ直線上に、弾頭と直近の曳光だけを置く。
+            var tip=Vector3.LerpUnclamped(origin,end,f);
             float z=Depth(tip);
             if(z<3 || z>1350) return;
             float scale=Mathf.Clamp(.0054f*z,.26f,4.9f);
-            var tail=origin+path*Mathf.Max(0,f-(high?.155f:.21f)+index%3*.014f);
+            float trace=Mathf.Min(age,.084f);
+            var tail=tip-path*(trace/duration);
             var hot=new Color(1,.137f,.012f,strength);
             var glow=new Color(1,.213f,.025f,.43f*strength);
             Line(tail,tip,scale*.25f,scale*1.64f,glow,.07f);
-            Line(Vector3.Lerp(tail,tip,.25f),tip,scale*.27f,scale*.69f,hot,.19f);
+            Line(tail,tip,scale*.42f,scale*.69f,hot,.27f);
             Glow(tip,scale*2.25f,new Color(1,.58f,.075f,strength));
-            if(f<.1f && Depth(origin)>2 && index%2==0)
-                Glow(origin,(high?58:29)*(1-f*10),hot);
+            if(age<.09f && Depth(origin)>2 && index%2==0)
+                Glow(origin,(high?58:29)*(1-age/.09f),hot);
             return;
         }
         float t=age-duration;
