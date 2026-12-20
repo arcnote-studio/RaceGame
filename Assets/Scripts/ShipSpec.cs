@@ -60,17 +60,15 @@ public sealed class ShipSpec
     public readonly WeaponSpec Weapon;
     public readonly Color color;
 
-    ShipSpec(HullType hull, string name, string role, string traits, int sp, int ac, int ha, int ar, int energy, WeaponSpec weapon, Color c,
-             int normalOffsetKmh = 0)
+    ShipSpec(HullType hull, string name, string role, string traits, int sp, int ac, int ha, int ar, int energy, WeaponSpec weapon, Color c)
     {
         this.hull = hull;
         this.name = name;
         this.role = role;
         this.traits = traits;
-        // 通常最高速だけをkm/h単位で微調整。表示用の指数は調整後の速度から求める。
-        maxSpeed = BaseMax * (sp / 100f) + normalOffsetKmh / 3.6f;
-        boostMaxSpeed = BaseBoostMax * (sp / 100f);
-        speed = Mathf.RoundToInt(100f * maxSpeed / BaseMax);
+        speed = sp;
+        maxSpeed = BaseMax * (speed / 100f);
+        boostMaxSpeed = BaseBoostMax * (speed / 100f);
         accel = ac;
         handling = ha;
         armor = ar;
@@ -85,16 +83,16 @@ public sealed class ShipSpec
             100, 100, 100, 100, 100, WeaponSpec.Rapid, new Color(.97f, .13f, .09f)),
         new(HullType.NovaB, "NOVA-B", "加速型", "加速1位　／　ブースト短め",
             100, 116, 96, 106, 91, WeaponSpec.Wide, new Color(.2f, .45f, 1f)),
-        new(HullType.BoltA, "BOLT-A", "直線型", "最高速2位　／　ブースト最短",
-            104, 94, 92, 90, 84, WeaponSpec.Long, new Color(1f, .85f, .15f), normalOffsetKmh: -5),
+        new(HullType.BoltA, "BOLT-A", "直線型", "耐久8位　／　ブースト最短",
+            100, 94, 92, 85, 84, WeaponSpec.Long, new Color(1f, .85f, .15f)),
         new(HullType.BoltB, "BOLT-B", "高速型", "最高速1位　／　耐久低め",
             104, 99, 93, 88, 98, WeaponSpec.Rail, new Color(1f, .5f, .1f)),
-        new(HullType.WispA, "WISP-A", "旋回型", "旋回1位　／　最高速低め",
-            98, 106, 118, 92, 96, WeaponSpec.Spread, new Color(.3f, 1f, .45f)),
-        new(HullType.WispB, "WISP-B", "持続型", "ブースト最長　／　耐久8位",
-            98, 96, 108, 87, 130, WeaponSpec.Beam, new Color(.65f, 1f, .2f)),
+        new(HullType.WispA, "WISP-A", "旋回型", "旋回1位　／　最高速同率2位",
+            102, 106, 118, 92, 96, WeaponSpec.Spread, new Color(.3f, 1f, .45f)),
+        new(HullType.WispB, "WISP-B", "持続型", "ブースト最長　／　耐久7位",
+            102, 96, 108, 87, 130, WeaponSpec.Beam, new Color(.65f, 1f, .2f)),
         new(HullType.TitanA, "TITAN-A", "重装型", "耐久1位　／　旋回8位",
-            98, 92, 90, 125, 112, WeaponSpec.Heavy, new Color(.11f, .82f, 1f)),
+            102, 92, 90, 125, 112, WeaponSpec.Heavy, new Color(.11f, .82f, 1f)),
         new(HullType.TitanB, "TITAN-B", "重装型", "耐久2位　／　加速8位",
             100, 89, 94, 114, 103, WeaponSpec.Surge, new Color(.85f, .3f, 1f)),
     };
