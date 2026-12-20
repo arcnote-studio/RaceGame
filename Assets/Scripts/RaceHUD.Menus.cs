@@ -695,7 +695,7 @@ public partial class RaceHUD
             Text(Box(.045f,.695f,.246f,.09f),"機体性能　NOVA-A ＝ 100",.030f,Frost);
         }
         else
-            Button(PaintRect,"機体カラー　"+FlightRewards.Paints[scheme].name,choosingPaint,.032f);
+            Button(PaintRect,"機体のカラー変更",choosingPaint,.032f);
         if (!choosingPaint) Button(DetailsRect,details?"機体表示":"性能詳細",true,.031f);
 
         Fill(Box(.031f,.801f,.425f,.171f),Panel);
