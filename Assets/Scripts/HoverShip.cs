@@ -91,7 +91,8 @@ public partial class HoverShip : MonoBehaviour
     public float Speed { get; private set; }   // 前へ進む速さ
     public float Energy { get; private set; }
     bool manualBoost;
-    public bool Boosting => manualBoost || RocketActive || GateActive;
+    internal bool BoostButtonActive => manualBoost || RocketActive;
+    public bool Boosting => BoostButtonActive || GateActive;
     // 実際に点火した時だけ、カメラ・噴射・風圧を同じタイミングで動かす。
     float launchTime=-1;
     public float LaunchAge => Time.time-launchTime;
@@ -107,11 +108,15 @@ public partial class HoverShip : MonoBehaviour
     public bool BoostOverheated { get; private set; }
     public const float GateDuration = 1.25f;
     const float GateStep = .05f; // 2個目以降、機体のブースト最高速の5％ずつ加算
+    const float RingBoostBonus = .10f; // 黄・赤とも、手動噴射中だけ同じ基準の10％を加算
     const float SuperPitch = 1.26f;
     static readonly float Semitone = Mathf.Pow(2f,1f/12f);
     float gateEnd = -1f, superEnd = -1f;
     bool lastWasRing;
     public bool GateActive => Time.time < gateEnd;
+    internal float RingRemaining => lastWasRing ? Mathf.Max(0,gateEnd-Time.time) : 0;
+    internal bool BoostStacked => manualBoost && lastWasRing && GateActive;
+    internal bool AutoBoostOnly => RocketActive || (GateActive && !lastWasRing);
     public bool SuperActive => GateActive && Time.time < superEnd;
     public bool LastGateSuper { get; private set; }
     public float GatePitch { get; private set; } = 1f;
@@ -124,7 +129,7 @@ public partial class HoverShip : MonoBehaviour
         get
         {
             float limit=Boosting ? boostMaxSpeed : maxSpeed;
-            if(GateActive) limit*=1f+GateStep*(GateStreak-1);
+            if(GateActive) limit*=1f+GateStep*(GateStreak-1)+(BoostStacked ? RingBoostBonus : 0);
             return limit*speedMul*(1f+SlipBonus*slip);
         }
     }
@@ -338,8 +343,8 @@ public partial class HoverShip : MonoBehaviour
     void UpdateBoost(float dt)
     {
         if (input.brake || !controlEnabled) rocketEnd = gateEnd = -1f;
-        // コースの加速中も冷却は進む。ボタンの短押しを後から発動させない。
-        if (input.brake || RocketActive || GateActive || BoostOverheated)
+        // ロケット発進と都市の加速レーンは自動噴射のみ。リング中は通常どおり入力を受ける。
+        if (input.brake || AutoBoostOnly || BoostOverheated)
         {
             manualBoost = queuedBoost = false;
             boostTapLeft = 0;
@@ -444,10 +449,33 @@ public partial class HoverShip : MonoBehaviour
             model.StartRoll(input.steer, OnWall);
         }
         gateEnd=Mathf.Max(superEnd,Time.time+GateDuration);
-        manualBoost = queuedBoost = false;
-        boostTapLeft = 0;
+        // 押したままの通過や、通過直前の短押しもリングに重ねる。
+        if(!ring)
+        {
+            manualBoost = queuedBoost = false;
+            boostTapLeft = 0;
+        }
         // 連続通過の瞬間に新しい最高速まで押し上げ、次のフレームでもその速度を維持。
         Speed=Mathf.Max(Speed,linked ? TargetSpeed : .90f*boostMaxSpeed*speedMul);
+    }
+
+    void UpdateSpeed(float dt, bool brake)
+    {
+        if (brake)
+        {
+            Speed = Mathf.Max(0f, Speed - brakePower * (Drifting ? driftBrakeScale * (driftArc>0 ? .56f : 1) : 1f) * dt);
+            return;
+        }
+        if (!controlEnabled) return;
+        float target = TargetSpeed;
+        if (Speed < target)
+        {
+            // 黄色の短い加速中にも、重ねた分の速度まで伸ばせるようにする。
+            float rate = BoostStacked ? 2.1f : Boosting ? 1.3f : accelRate;
+            Speed += ((target - Speed) * rate + (Boosting ? 15f : 4f) * Track.Pace) * dt;
+            Speed = Mathf.Min(Speed, target);
+        }
+        else Speed = Mathf.MoveTowards(Speed, target, 22f * Track.Pace * dt);
     }
 
     void LeaveTube()
@@ -534,20 +562,7 @@ public partial class HoverShip : MonoBehaviour
         Braking = brake && !Drifting;
 
         UpdateEnergy(dt,brake);
-
-        // --- 前へ進む速さ ---
-        if (brake) Speed = Mathf.Max(0f, Speed - brakePower * (Drifting ? driftBrakeScale * (driftArc>0 ? .56f : 1) : 1f) * dt);
-        else if (controlEnabled)
-        {
-            float target = TargetSpeed;
-            if (Speed < target)
-            {
-                float rate = Boosting ? 1.3f : accelRate;
-                Speed += ((target - Speed) * rate + (Boosting ? 15f : 4f) * Track.Pace) * dt;
-                Speed = Mathf.Min(Speed, target);
-            }
-            else Speed = Mathf.MoveTowards(Speed, target, 22f * Track.Pace * dt);
-        }
+        UpdateSpeed(dt,brake);
 
         // --- 機首の向き: スティックで回す。コースが曲がると、相対的に機首がコースからずれていく ---
         float from=Progress;

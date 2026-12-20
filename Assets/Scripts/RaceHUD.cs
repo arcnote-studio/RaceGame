@@ -725,8 +725,9 @@ public partial class RaceHUD : MonoBehaviour
         if (ship.GateActive && ship.RepairFlash<=0)
         {
             string title=ship.SuperActive ? "SUPER BOOST" : "BOOST";
+            if(ship.BoostStacked) title+="+";
             if(ship.GateStreak>1) title+="  ×"+ship.GateStreak;
-            else if(!ship.SuperActive) title+="!";
+            else if(!ship.SuperActive && !ship.BoostStacked) title+="!";
             Label(new Rect(0,.314f*u,Screen.width,.069f*u),title,.044f,TextAnchor.MiddleCenter,Lemon,true);
         }
         DrawGateMarker(ship,cam,game.track.Repairs,fraction<1?"HP+":"+"+Racer.FullHullPoints,RepairMint);
@@ -1157,11 +1158,11 @@ public partial class RaceHUD : MonoBehaviour
             var thumb=p+touchStick*StickRange;
             Icon(4,new Vector2(thumb.x,h-thumb.y),u*.106f,.85f);
             Pad(0,FireCenter,FireR,ShipInput.Fire || gun.ShotFlash>.35f,!gun.Overheated);
-            Pad(1,BoostCenter,BoostR,ship.Boosting || ShipInput.Boost,ship.BoostReady);
+            Pad(1,BoostCenter,BoostR,ShipInput.Boost || ship.BoostButtonActive,ship.BoostReady);
             string boostLabel = ship.RocketActive || ship.RearGuard || ship.BoostReady ? "BOOST" :
                 ship.BoostOverheated ? "冷却中" : "CHARGE  " + ChargeTime(ship);
             Label(BoostLabelRect,boostLabel,.03f,middle,ship.BoostOverheated ? hot :
-                !ship.BoostReady || ship.Boosting ? Lemon : Color.white,true);
+                !ship.BoostReady || ship.BoostButtonActive ? Lemon : Color.white,true);
             Pad(2,BrakeCenter,BrakeR,ShipInput.Brake,true);
             Label(BrakeLabelRect,"BRAKE",.029f,middle,ship.RearGuard ? Frost : ship.Incoming ? Lemon : Color.white,true);
         }

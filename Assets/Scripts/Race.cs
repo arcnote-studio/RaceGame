@@ -240,7 +240,7 @@ public class AIPilot : MonoBehaviour
         bool exit=wasTurning && Mathf.Abs(bend)<.54f;
         if(Mathf.Abs(bend)>.74f || ship.Drifting) wasTurning=true;
         else if(exit) wasTurning=false;
-        if(ship.input.brake || ship.RocketActive || ship.GateActive || !ship.BoostReady ||
+        if(ship.input.brake || ship.AutoBoostOnly || !ship.BoostReady ||
            hazard || (!ship.OnWall && Mathf.Abs(bend)>.92f))
         {
             boostTimer=0;
@@ -250,12 +250,22 @@ public class AIPilot : MonoBehaviour
         bool finish=remaining>0 && remaining<ship.boostMaxSpeed*2.1f;
         float reserve=finish?2:17-5*Chase;
         if(ship.Energy<=reserve) { boostTimer=0; return false; }
-        if(boostTimer>0) { boostTimer-=dt; return true; }
+        float ring=ship.RingRemaining;
+        if(boostTimer>0)
+        {
+            if(ring>0) boostTimer=Mathf.Min(boostTimer,ring);
+            boostTimer-=dt;
+            return true;
+        }
 
-        // 直前の加速がまだ残る間と、リングを取る直前はエネルギーを温存。
-        float coast=ship.Energy>=ship.maxEnergy*.92f ? ship.boostMaxSpeed*.92f : ship.maxSpeed*(1.15f+.06f*Chase);
-        if(ship.Speed>coast) return false;
-        if(aimIndex>=0 && aimPlane-ship.Progress<ship.Speed*.62f) return false;
+        // リング直前や惰性走行中は温存。通過後は、まだ加速できる時間があれば重ねる。
+        if(ring<=0)
+        {
+            float coast=ship.Energy>=ship.maxEnergy*.92f ? ship.boostMaxSpeed*.92f : ship.maxSpeed*(1.15f+.06f*Chase);
+            if(ship.Speed>coast) return false;
+            if(aimIndex>=0 && aimPlane-ship.Progress<ship.Speed*.62f) return false;
+        }
+        else if(ring<.35f && !finish) return false;
         bool slow=ship.Speed<ship.maxSpeed*.81f;
         bool accelerateNow=(exit || slow) && ship.Energy>68 && ship.Progress>0;
         if(!finish && (ship.Energy<57-9*Chase || (boostCooldown>0 && !accelerateNow))) return false;
@@ -267,6 +277,7 @@ public class AIPilot : MonoBehaviour
 
         // 短い区間でも失速後の再加速を優先。時間を決めて押し、実消費と過熱は自機と同じ処理に任せる。
         float span=finish ? 2.2f : Random.Range(1.85f,2.55f)*response;
+        if(ring>0) span=Mathf.Min(span,ring);
         span=Mathf.Min(span,(ship.Energy-reserve)/ship.boostDrain);
         boostTimer=span-dt;
         boostCooldown=span+game.Plan.Cpu.boostRest*Random.Range(.86f,1.14f)*(1-.12f*Chase);
