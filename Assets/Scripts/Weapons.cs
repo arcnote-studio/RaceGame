@@ -322,10 +322,10 @@ public partial class MainCannon : MonoBehaviour
     internal bool AimingAtTarget => !owner.isPlayer && lockedBeacon is {alive:true};
     internal AirTarget ApproachTarget { get; private set; }
     public float LockAge => Time.time - lockStart;
-    public event System.Action RivalLocked;
+    public event System.Action MissileLocked;
 
-    Racer lockedRacer, pinged;
-    AirTarget lockedBeacon;
+    Racer lockedRacer, pingedRacer;
+    AirTarget lockedBeacon, pingedBeacon;
     float lockStart, nextPing, lastContact;
     float delay;
     int bulletIndex;
@@ -397,8 +397,8 @@ public partial class MainCannon : MonoBehaviour
     void ClearShots()
     {
         bufferedShot=HasLock=false;
-        lockedRacer=pinged=null;
-        lockedBeacon=ApproachTarget=null;
+        lockedRacer=pingedRacer=null;
+        lockedBeacon=pingedBeacon=ApproachTarget=null;
         delay=lightLeft=0;
         BeamActive=false;
         foreach (var wave in waves) wave.active=false;
@@ -527,17 +527,22 @@ public partial class MainCannon : MonoBehaviour
         HasLock=lockedRacer!=null || lockedBeacon!=null;
         if (oldRacer!=lockedRacer || oldBeacon!=lockedBeacon) lockStart=Time.time;
         if (!owner.isPlayer || !weapon.Missile) return;
-        // 同じ相手を追い続ける間は1回だけ。短い見失いは無視し、外れてからの再捕捉で再度鳴らす。
-        if (lockedRacer==null)
+        // 敵機のLOCKと的のMARKは同じ音。追跡中と一瞬の見失いでは鳴らし直さない。
+        if (!HasLock)
         {
-            if (Time.time-lastContact>.12f) pinged=null;
+            if (Time.time-lastContact>.12f)
+            {
+                pingedRacer=null;
+                pingedBeacon=null;
+            }
             return;
         }
         lastContact=Time.time;
-        if (pinged==lockedRacer || Time.time<nextPing) return;
-        pinged=lockedRacer;
+        if ((pingedRacer==lockedRacer && pingedBeacon==lockedBeacon) || Time.time<nextPing) return;
+        pingedRacer=lockedRacer;
+        pingedBeacon=lockedBeacon;
         nextPing=Time.time+.32f;
-        RivalLocked?.Invoke();
+        MissileLocked?.Invoke();
     }
 
     Vector3 Muzzle => ship.transform.position+ship.transform.forward*2.5f+

@@ -298,7 +298,7 @@ public class SoundFx : MonoBehaviour
         lockTone.playOnAwake=false;
         lockTone.clip=Read("LockOn");
         lockTone.volume=LockVolume;
-        game.cannon.RivalLocked += PlayLock;
+        game.cannon.MissileLocked += PlayLock;
         game.cannon.Confirmed += PlayImpact;
         game.targets.MissileBurst += PlayMissileBurst;
     }

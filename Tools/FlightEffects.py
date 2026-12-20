@@ -186,17 +186,20 @@ def plate(t, pitch, decay):
                for r,g in ((1,.68),(1.51,.43),(2.32,.32),(3.82,.25),(5.43,.12)))
 
 
-def metal_impact(cue, duration_ms, peak, strikes):
+def metal_impact(cue, duration_ms, peak, strikes, attack_ms=0):
     """Mix recorded hits at natural pitch. Retain the 14 ms WebGL attack guard."""
     samples = np.zeros(round(duration_ms * RATE / 1000))
     for source, trim_ms, delay_ms, gain in strikes:
-        raw, sr = sf.read(SOURCES / ("OpenGameArt/" + source), always_2d=True)
+        raw, sr = sf.read(SOURCES / source, always_2d=True)
         start = round((14 + delay_ms) * RATE / 1000)
         trim = round(trim_ms * sr / 1000)
         mono = resample_poly(raw[trim:].mean(axis=1), RATE, sr)
         layer = mono[:len(samples) - start]
         if len(layer) != len(samples) - start:
             raise ValueError(f"Recording too short for {cue}: {source}")
+        if attack_ms:
+            ramp = round(attack_ms * RATE / 1000)
+            layer[:ramp] *= np.linspace(0, 1, ramp)
         samples[start:] += layer * (gain / np.max(np.abs(layer)))
     fade = round(.025 * RATE)
     samples[-fade:] *= np.linspace(1, 0, fade)
@@ -208,16 +211,16 @@ def metal_impact(cue, duration_ms, peak, strikes):
 def impacts():
     # Recording, start in recording (ms), delay from impact (ms), relative peak.
     metal_impact("Tag", 229, .79, [
-        ("clang03.wav", 0, 0, .74),
-        ("iron11.wav", 0, 0, 1.0),
-        ("iron15.wav", 0, 68, .64),
+        ("OpenGameArt/clang03.wav", 0, 0, .74),
+        ("OpenGameArt/iron11.wav", 0, 0, 1.0),
+        ("OpenGameArt/iron15.wav", 0, 68, .64),
     ])
-    metal_impact("Contact", 344, .86, [
-        ("clang04.wav", 58, 0, .82),
-        ("iron15.wav", 0, 0, .95),
-        ("workshop - metal clatter.wav", 383, 34, .65),
-        ("iron08.wav", 12, 93, .82),
-    ])
+    # Short steel hit, low door slam and a delayed rattle of loose metal.
+    metal_impact("Contact", 313, .735, [
+        ("Freesound/321482.wav", 0, 0, 1.0),
+        ("Freesound/48980.wav", 0, 0, 1.07),
+        ("Freesound/587443.wav", 0, 32, 1.0),
+    ], attack_ms=2)
 
     # Destruction: the initial hit is played by the game. Leave room for it.
     t = clock(.635)

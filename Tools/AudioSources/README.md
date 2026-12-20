@@ -27,19 +27,24 @@ Kenney の各パッケージに同梱された License.txt で CC0 1.0、商用�
 
 ## 2026年12月20日　的と敵機への命中音
 
-bart の録音を使用しています。各配布ページで [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/deed.ja) を確認しました。保管場所は `OpenGameArt` です。鉄板と鋳鉄は使用箇所を含む先頭400 msのみを原音のサンプルレートと精度で保存し、工具の録音は既存の原音を共用しています。ハッシュは配布ファイルの展開後、切り出し前のSHA-256先頭16桁です。
+S25（的・Tag.wav）には bart の録音を使用しています。各配布ページで [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/deed.ja) を確認しました。保管場所は `OpenGameArt` です。鉄板と鋳鉄は使用箇所を含む先頭400 msのみを原音のサンプルレートと精度で保存しています。ハッシュは配布ファイルの展開後、切り出し前のSHA-256先頭16桁です。
 
 | 配布元 | 録音 | ハッシュ | 保存名 |
 | --- | --- | --- | --- |
 | [Metal clang sounds](https://opengameart.org/content/metal-clang-sounds) | clang - Marker #3.wav | a79a0f929587c8b1 | clang03.wav |
-| 同上 | clang - Marker #4.wav | 9291bc2454489447 | clang04.wav |
-| [33 metal clang sounds from cast iron pans](https://opengameart.org/content/33-metal-clang-sounds-cast-iron-pans) | cast iron clangs - Marker #8.wav | cba3a32e42dc190e | iron08.wav |
-| 同上 | cast iron clangs - Marker #11.wav | 19d6b9dd9fafe8dc | iron11.wav |
+| [33 metal clang sounds from cast iron pans](https://opengameart.org/content/33-metal-clang-sounds-cast-iron-pans) | cast iron clangs - Marker #11.wav | 19d6b9dd9fafe8dc | iron11.wav |
 | 同上 | cast iron clangs - Marker #15.wav | 0027ddf1b4d3e2c3 | iron15.wav |
-| [68 Workshop Sounds](https://opengameart.org/content/68-workshop-sounds) | workshop - metal clatter.wav | f865e07fa7df79b1 | 同名 |
+
+S27（敵機・Contact.wav）には Freesound で CC0 1.0 と明記された次の録音を使用しています。公開されている高音質の試聴用MP3から、SoundFileで各チャンネルの平均を取り、SciPyの `resample_poly` で48 kHzに変換。表の開始位置から300 msのみを24 bitモノラルで `Freesound` に保存しました。ハッシュは切り出し前のMP3のSHA-256先頭16桁です。
+
+| 作者と配布元 | 素材 | 開始位置 | ハッシュ | 保存名 |
+| --- | --- | --- | --- | --- |
+| [dslrguide / Metal Hit 2](https://freesound.org/people/dslrguide/sounds/321482/) | 金属製の手押し車を叩く音 | 179 ms | b518e6e80eadfb2e | 321482.wav |
+| [Lunardrive / Metal Door Slam](https://freesound.org/people/Lunardrive/sounds/48980/) | 工業用の金属扉が閉まる音 | 83 ms | 7a798e55207d20dd | 48980.wav |
+| [SamsterBirdies / Scrap metal dropping](https://freesound.org/people/SamsterBirdies/sounds/587443/) | 金属片がコンクリートに落ちる音 | 2528 ms | 81f7685390fe1e17 | 587443.wav |
 
 - S25（的・Tag.wav）は鉄の打音に鋳鉄の衝突を重ね、68 ms後に短い跳ね返りを入れた229 msの音です。
-- S27（敵機・Contact.wav）は同時に鳴る2音に、34 ms後に工具がぶつかる音、93 ms後に鋳鉄の跳ね返りを添えた344 msの音です。
+- S27は金属への一撃と扉の重い衝突に、32 ms後に金属片が跳ねる音を重ねた313 msの音です。各録音の先頭2 msをフェードインします。
 - `FlightEffects.py` の `metal_impact` は原音の速度を維持し、先頭14 msをWebGL用の無音、末尾25 msをフェードにします。音量と時刻は `impacts` で指定します。
 
 ## 2026年12月20日　NOVA-A 機関砲の連射
