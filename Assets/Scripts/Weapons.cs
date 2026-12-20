@@ -341,7 +341,9 @@ public partial class MainCannon : MonoBehaviour
     public float RecoverySeconds => !Overheated ? 0f :
         Mathf.Max(0f, gunWait) + Mathf.Max(0f, RestartEnergy - GunEnergy) / Mathf.Max(.01f, gunRegen);
 
-    const int Pool = 36;
+    const int MeshPool = 36;
+    const float ShotLifetime = 1.4f;
+    int Pool => bLife.Length;
     Transform[] bullets;
     Vector3[] bPos, bVel;
     float[] bLife;
@@ -354,11 +356,8 @@ public partial class MainCannon : MonoBehaviour
         ship = o.ship;
         field = f;
         racers = all;
-        bullets = new Transform[Pool];
-        bPos = new Vector3[Pool];
-        bVel = new Vector3[Pool];
-        bLife = new float[Pool];
-        for (int i = 0; i < Pool; i++)
+        bullets = new Transform[MeshPool];
+        for (int i = 0; i < bullets.Length; i++)
         {
             var go = new GameObject("Bullet");
             go.transform.SetParent(transform, false);
@@ -377,6 +376,15 @@ public partial class MainCannon : MonoBehaviour
         if(weapon==w && bulletMesh!=null) return;
         if (bulletMesh!=null) Destroy(bulletMesh);
         weapon = w;
+        // 拡散弾は最大5射が同時に飛ぶ。描画はShotTrailsなので判定用の枠だけ増やす。
+        int slots=w==WeaponSpec.Spread ? Mathf.CeilToInt(ShotLifetime/w.interval)*w.Pellets : MeshPool;
+        if(bLife==null || Pool!=slots)
+        {
+            bPos=new Vector3[slots];
+            bVel=new Vector3[slots];
+            bLife=new float[slots];
+            bulletIndex=0;
+        }
         var mb = new MeshBuilder();
         float s = w.bulletSize;
         mb.AddBox(Vector3.zero, Quaternion.identity, new Vector3(0.19f * s, 0.19f * s, 3.6f));
@@ -406,7 +414,7 @@ public partial class MainCannon : MonoBehaviour
         {
             if (bLife[i]<=0) continue;
             bLife[i]=0;
-            bullets[i].gameObject.SetActive(false);
+            if(i<bullets.Length) bullets[i].gameObject.SetActive(false);
         }
     }
 
@@ -585,18 +593,34 @@ public partial class MainCannon : MonoBehaviour
             FirstTouch(muzzle,lightEnd,0,true);
             return;
         }
+        bool shotgun=weapon==WeaponSpec.Spread;
+        var aim=shotgun ? Quaternion.LookRotation(dir,ship.ShipUp) : Quaternion.identity;
         for (int j=0;j<weapon.Pellets;j++)
         {
             int i=bulletIndex++%Pool;
-            float fan=j-(weapon.Pellets-1)*.5f;
-            Vector3 direction=weapon==WeaponSpec.Spread?
-                (dir+t.right*(fan*.058f)+t.up*(.022f*fan*Mathf.Abs(fan))).normalized:dir;
+            Vector3 direction=shotgun ? aim*PelletDirection(j) : dir;
             bPos[i]=muzzle;
             bVel[i]=ship.Velocity+direction*weapon.bulletSpeed;
-            bLife[i]=1.4f;
-            if (weapon!=WeaponSpec.Heavy && weapon!=WeaponSpec.Spread) bullets[i].gameObject.SetActive(true);
+            bLife[i]=ShotLifetime;
+            if (shotgun || weapon==WeaponSpec.Heavy) continue;
+            bullets[i].gameObject.SetActive(true);
             bullets[i].position=muzzle;
         }
+    }
+
+    static Vector3 PelletDirection(int index)
+    {
+        // 真ん中の1発は照準どおり。通常の的を狙えるように左右の2発も中心に寄せる。
+        if(index==0) return Vector3.forward;
+        if(index<=2)
+        {
+            float x=(index==1 ? -1 : 1)*Random.Range(.025f,.038f);
+            return new Vector3(x,Random.Range(-.014f,.014f),1).normalized;
+        }
+        // 残りは横長の楕円を6分割。各区画で角度と広がりをばらし、片寄りを抑える。
+        float angle=(index-3+Random.Range(-.20f,.20f))*Mathf.PI/3;
+        float radius=Random.Range(.84f,1.16f);
+        return new Vector3(.122f*radius*Mathf.Cos(angle),.074f*radius*Mathf.Sin(angle),1).normalized;
     }
 
     // 共通のゲーム内接触判定。先に触れたものが優先。貫通時は各相手を一度ずつ扱う。
@@ -733,11 +757,11 @@ public partial class MainCannon : MonoBehaviour
                 }
                 bLife[i]=0;
             }
-            if (bLife[i]<=0) { bullets[i].gameObject.SetActive(false); continue; }
             if (weapon==WeaponSpec.Heavy || weapon==WeaponSpec.Spread) continue;
+            if (bLife[i]<=0) { bullets[i].gameObject.SetActive(false); continue; }
             if (owner.isPlayer)
             {
-                float age=1.4f-bLife[i];
+                float age=ShotLifetime-bLife[i];
                 float width=Mathf.Lerp(1.4f,5.5f,Mathf.Clamp01(age*3));
                 bullets[i].localScale=new Vector3(width,width,Mathf.Min(5,1+age*60));
             }

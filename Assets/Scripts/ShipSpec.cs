@@ -14,20 +14,21 @@ public sealed class WeaponSpec
     public readonly float interval, damage, energy, bulletSpeed, assistCone, assistRange, bulletSize;
     public bool Missile => this==Long || this==Wide;
     public bool ImpactSpray => this==Rapid || this==Beam || this==Spread || this==Surge;
-    public int Pellets => this==Spread ? 5 : 1;
+    public readonly int Pellets;
     public const float Delay=.12f;
     // 旧ビーム1周期分の威力と消費を、照射した時間に比例させる。
     public float PowerPerSecond => damage / interval;
     public float EnergyPerSecond => energy / interval;
 
     WeaponSpec(string name, string label, string sound, float seconds, float power, float cost,
-               float speed, float cone, float range, float size)
+               float speed, float cone, float range, float size, int pellets=1)
     {
         this.name=name;
         this.label=label;
         this.sound=sound;
         interval=seconds;
-        damage=power;
+        Pellets=pellets;
+        damage=power*pellets;
         energy=cost;
         bulletSpeed=speed;
         assistCone=cone;
@@ -36,13 +37,13 @@ public sealed class WeaponSpec
         material=size>=1.4f ? "GlowOrange" : "GlowYellow";
     }
 
-    // 威力・消費は1回分。ミサイルの編隊は1回の命中、拡散弾は5個で表記の威力になる。
+    // 威力は1発分、消費は1射分。ミサイル編隊はまとめて1発とする。
     public static readonly WeaponSpec Rapid = new("BLASTER", "機関銃", "RAPID", .05f,.5f,1.75f,520,11,750,1f);
     public static readonly WeaponSpec Long = new("LANCE", "長距離ミサイル", "PULSE", .64f,3f,17.6f,0,7,750,1f);
     public static readonly WeaponSpec Wide = new("SWARM", "広角ミサイル", "HEAVY", .72f,2f,11f,0,22,460,1f);
-    public static readonly WeaponSpec Spread = new("SPREAD", "拡散弾", "WIDE", .34f,3.25f,10f,510,13,450,.92f);
+    public static readonly WeaponSpec Spread = new("SPREAD", "拡散弾", "WIDE", .34f,.65f,10f,510,13,450,.92f,pellets:9);
     public static readonly WeaponSpec Heavy = new("CANNON", "爆発弾", "FLUX", .67f,4.2f,14f,695,8,630,2.4f);
-    public static readonly WeaponSpec Beam = new("BEAM", "ビーム", "ECHO", .43f,2.5f,9f,0,3,480,1f);
+    public static readonly WeaponSpec Beam = new("BEAM", "ビーム", "ECHO", .43f,2.875f,9f,0,10,480,1f);
     public static readonly WeaponSpec Rail = new("RAIL", "レール砲", "FOCUS", .52f,3.6f,12f,0,1.5f,865,1f);
     public static readonly WeaponSpec Surge = new("SURGE", "高威力弾", "SURGE", .32f,3f,12f,410,7,525,2f);
 }
