@@ -618,12 +618,6 @@ public partial class RaceHUD : MonoBehaviour
             Label(plate,"HP  -"+ship.ObstacleDamage,.034f,center,new Color(1,.52f,.33f),true);
             return;
         }
-        if(ship.BaseWarning && ship.MissileAlert && !ship.BarrierActive)
-        {
-            GuidePlate(plate);
-            Label(plate,"ミサイル接近",.033f,center,Lemon,true);
-            return;
-        }
         if(track.ForkAt(ship.Progress,out var fork,620) && fork.distance<55)
         {
             plate.width=u*.70f;
@@ -1138,8 +1132,8 @@ public partial class RaceHUD : MonoBehaviour
         string next = me.cp+1==game.CpTotal?"FINISH":"NEXT CP";
         if(!me.finished) Label(new Rect(r-.58f*u,.105f*u,.58f*u,.053f*u),next+"   "+distance+" m",.034f*speedFit,right,Color.white,true);
         if(ship.slip>.6f) Label(new Rect(r-.55f*u,.158f*u,.55f*u,.046f*u),"SLIPSTREAM",.032f*speedFit,right,Frost,true);
-        if(ship.ApexQueued || ship.Drifting || Time.time<ship.DriftExitUntil)
-            Label(new Rect(w*.33f,h*.642f,w*.34f,u*.058f),ship.ApexQueued?"バリアを解除":ship.Drifting?"DRIFT":"ドリフト加速",
+        if(!ship.ApexQueued && (ship.Drifting || Time.time<ship.DriftExitUntil))
+            Label(new Rect(w*.33f,h*.642f,w*.34f,u*.058f),ship.Drifting?"DRIFT":"ドリフト加速",
                 .041f,middle,Lemon,true,true);
         DrawSignal(ship,w,h,u);
         if(game.lapFlash>1.35f && !me.finished)
@@ -1151,19 +1145,6 @@ public partial class RaceHUD : MonoBehaviour
         DrawDown(gun,downBusy);
         Color hot=new Color(1,.40f,.21f);
         bool touch=usedTouch || Input.touchSupported || stickId>=0;
-        bool notice=ship.ReleaseBarrier || (ship.BarrierActive ? ship.Deflected : ship.Incoming);
-        if (notice)
-        {
-            bool guard=ship.BarrierActive;
-            string cue=ship.ReleaseBarrier ? (touch?"ボタンを離す":"Shiftを離す") : guard ? "ブロック成功" :
-                ship.BoostOverheated ? "後方注意！ 冷却中" : (touch?"後方注意！ バリア":"後方注意！ Shift");
-            float center=touch?Mathf.Min(w*.5f,BarrierCenter.x-.31f*u):w*.5f-(gun.Overheated?.16f*u:0);
-            var box=new Rect(center-.204f*u,h-.151f*u,.408f*u,.056f*u);
-            Color ink=guard ? Frost : new Color(1,.83f,.39f);
-            Fill(box,guard?new Color(.01f,.14f,.26f,.88f):new Color(.43f,.054f,.016f,.95f));
-            Fill(new Rect(box.x,box.yMax-.005f*u,box.width*(guard?ship.Energy/ship.maxEnergy:1),.005f*u),ink);
-            Label(box,cue,.033f,middle,ship.Deflected?Color.white:ink,true);
-        }
         if(touch)
         {
             Vector2 p=stickId<0?new Vector2(SidePad+u*.19f,BottomPad+u*.193f):stickOrigin;
@@ -1177,11 +1158,11 @@ public partial class RaceHUD : MonoBehaviour
             Label(BoostLabelRect,boostLabel,.03f,middle,ship.BoostOverheated ? hot :
                 !ship.BoostReady || ship.BoostButtonActive ? Lemon : Color.white,true);
             Pad(2,BarrierCenter,BarrierR,ship.BarrierActive,ship.BarrierReady);
-            Label(BarrierLabelRect,"BARRIER",.029f,middle,ship.BarrierActive ? Frost : !ship.BarrierReady ? hot : ship.Incoming ? Lemon : Color.white,true);
+            Label(BarrierLabelRect,"BARRIER",.029f,middle,ship.BarrierActive ? Frost : !ship.BarrierReady ? hot : ship.Incoming || ship.BaseWarning ? Lemon : Color.white,true);
         }
-        else if(!notice && ship.BoostOverheated)
+        else if(ship.BoostOverheated)
             Label(new Rect(w*.5f-u*.36f,h-u*.15f,u*.376f,u*.056f),"ブースト冷却中",.032f,middle,hot,true);
-        else if(!notice && game.countdown>-6f)
+        else if(game.countdown>-6f)
             Label(new Rect(0,h*.815f,w,u*.066f),"WASD  FLY       J  FIRE       SPACE  BOOST       SHIFT  BARRIER",.034f,middle,Color.white,true);
 
         if(gun.Overheated)

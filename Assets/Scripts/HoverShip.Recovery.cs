@@ -86,8 +86,8 @@ public partial class HoverShip
         CurveYawRate = CurvePitchRate = 0;
         queuedBoost = Drifting = Braking = manualBoost = OnWall = false;
         BarrierActive=requireBarrierRelease=false;
-        threatUntil=baseBlockAt=blockedAt=-1;
-        shield?.Draw(0,false,0);
+        threatUntil=-1;
+        shield?.Draw(0,false);
         gateEnd = apexUntil = -1f;
         exitDuration = 0;
         HitFlash = Impact = RepairFlash = 0;

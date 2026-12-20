@@ -2,8 +2,8 @@ Shader "RaceGame/LaunchShield"
 {
     Properties
     {
-        _Life ("Remaining",Range(0,1)) = 1
-        _Rear ("Guard impact (-base, +rear)",Range(-1,2)) = 0
+        _Life ("Rocket life or manual guard",Range(-1,1)) = 1
+        _Strike ("Contact direction and age",Vector) = (0,0,0,1)
     }
     SubShader
     {
@@ -18,58 +18,63 @@ Shader "RaceGame/LaunchShield"
             #pragma fragment frag
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             CBUFFER_START(UnityPerMaterial)
-                float _Life, _Rear;
+                float4 _Strike;
+                float _Life;
             CBUFFER_END
 
-            struct V { float4 pos:SV_POSITION; float3 local:TEXCOORD0; float3 ray:TEXCOORD1; };
-            V vert(float3 p:POSITION)
+            struct V
+            {
+                float4 pos:SV_POSITION;
+                float3 local:TEXCOORD0;
+                float3 ray:TEXCOORD1;
+                float2 cell:TEXCOORD2;
+            };
+            V vert(float3 p:POSITION, float2 uv:TEXCOORD0)
             {
                 V o;
-                float3 scaled = p * lerp(.92, 1, smoothstep(0, .08, 1-_Life));
-                if (_Rear > .5) scaled = float3(p.x*.94, p.y*1.16, p.z*.34-.46);
-                o.pos = TransformObjectToHClip(scaled);
-                o.local = p;
-                o.ray = TransformWorldToObject(GetCameraPositionWS()) - scaled;
+                float3 scaled=p*lerp(.985,1,smoothstep(0,.08,1-_Life));
+                o.pos=TransformObjectToHClip(scaled);
+                o.local=p;
+                o.ray=TransformWorldToObject(GetCameraPositionWS())-scaled;
+                o.cell=uv;
                 return o;
             }
 
-            // 楕円体の奥行きに沿って光の波が後ろへ抜け、縁だけ白く輝く。
             half4 frag(V i):SV_Target
             {
-                float3 n = normalize(i.local);
-                if (_Rear < 0)
+                float3 n=normalize(i.local);
+                float facing=saturate(dot(n,normalize(i.ray)));
+                float rim=1-facing;
+                // 六角形の端は細く発光。正面は透明に、球の縁では青を深くする。
+                float width=clamp(fwidth(i.cell.x),.028,.32);
+                float seam=1-smoothstep(.016,.047+width,i.cell.x);
+                float bevel=1-smoothstep(0,.26,i.cell.x);
+                float halo=rim*rim;
+                float edge=1-smoothstep(.07,.23,facing);
+                float facet=i.cell.y*.047;
+                float3 rgb=lerp(float3(.018,.17,.71),float3(.014,.64,1),saturate(.44*bevel+rim+facet));
+                rgb=lerp(rgb,float3(.35,.97,1),saturate(seam*.69+edge));
+                float alpha=.021+facet+.029*bevel+.36*halo+edge*.48;
+                alpha+=seam*(.11+.46*rim);
+                // 発進時と再出撃時は機首から尾翼へ光の帯を流す。
+                if(_Life>=0)
                 {
-                    // 対空砲・地対空ミサイルは全方位から来る。防いだ瞬間だけ外周を光らせる。
-                    float rim=1-saturate(dot(n,normalize(i.ray)));
-                    float hit=-_Rear;
-                    float ripple=1-smoothstep(.012,.095,abs(rim-(1-hit)));
-                    float light=saturate(1.55*rim*rim+.64*ripple);
-                    return half4(lerp(half3(.01,.45,1),half3(.68,1,1),light),hit*(.1+.87*light));
+                    float phase=abs(frac(n.z*1.42+3.2*(1-_Life))-.5);
+                    alpha+=.16*(1-smoothstep(.012,.08,phase))+.14*smoothstep(.88,1,_Life);
                 }
-                if (_Rear > .5)
+                if(_Strike.w<1)
                 {
-                    // 後方だけに光の膜を残す。衝突の波紋は中央から縁へ抜ける。
-                    clip(-.32-n.z);
-                    float hit=_Rear-1;
-                    float radius=length(n.xy);
-                    float edge=smoothstep(.83,.94,radius);
-                    float arc=1-smoothstep(.003,.020,abs(radius-.80));
-                    float crest=1-smoothstep(.01,.105,abs(radius-(1-hit)));
-                    float pulse=hit*(.62+crest);
-                    float light=saturate(edge+.53*arc+pulse);
-                    half3 tint=lerp(half3(.00,.26,.94),half3(.05,1,1),light);
-                    tint=lerp(tint,half3(.88,1,1),smoothstep(.80,1,light));
-                    return half4(tint,saturate(.065+.23*radius*radius+.76*light));
+                    float age=_Strike.w;
+                    float dist=length(n-_Strike.xyz);
+                    float wave=1-smoothstep(.018,.21,abs(dist-age*2.15));
+                    float blink=(1-smoothstep(.015,.24,age))+.54*(1-smoothstep(.02,.18,abs(age-.42)));
+                    float charge=(1-age)*wave;
+                    float spark=blink*(.28+.72*saturate(1-dist))+.85*charge;
+                    rgb=lerp(rgb,float3(.74,1,1),saturate(spark+.57*blink*seam));
+                    alpha+=blink*(.042+.20*seam+.12*halo)+charge*(.14+.59*seam);
                 }
-                float rim = 1 - saturate(dot(n, normalize(i.ray)));
-                float wave = abs(frac(1.85*n.z + 3.2*(1-_Life)) - .5);
-                float band = 1 - smoothstep(.006, .032, wave);
-                float glow = pow(rim, 2.6);
-                float white = smoothstep(.76, .97, rim);
-                half3 c = lerp(half3(.015,.32,.95), half3(.05,1,.97), saturate(1.65*glow+.49*band));
-                c = lerp(c, half3(.93,1,1), white);
-                float alpha = .065 + glow*.83 + band*(.045+.28*rim) + .21*smoothstep(.89,1,_Life);
-                return half4(c, saturate(alpha)*smoothstep(0,.095,_Life));
+                float fade=_Life<0 ? 1 : smoothstep(0,.095,_Life);
+                return half4(rgb,saturate(alpha)*fade);
             }
             ENDHLSL
         }

@@ -132,8 +132,8 @@ public partial class HoverShip
         float dz=Mathf.Lerp(Progress,from,Mathf.Clamp01((flight-gun.Flight)/dt))-intercept;
         const float radius=17,reach=31;
         if(outrun || dz*dz/(reach*reach)+(pos-aimXY).sqrMagnitude/(radius*radius)>1 ||
-           RocketActive || RollGuard || Recovering) return;
-        if(BlockBattery()) return;
+           RollGuard || Recovering) return;
+        if(BlockBattery(burstAt-muzzleAt)) return;
         ObstacleImpact(14,.13f,new Vector2(-gun.side,0));
     }
 

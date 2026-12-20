@@ -32,7 +32,7 @@ public sealed class ShotTrails : MonoBehaviour
             foreach (var r in game.racers)
             {
                 r.gun.DrawTrails(this);
-                r.ship.DrawRollWake(this,r.isPlayer);
+                r.ship.DrawProtection(this,r.isPlayer);
                 if(game.track.CourseId==Track.Night) r.ship.DrawBattery(this,r.isPlayer);
             }
         if(game.track!=null && game.track.CourseId==Track.Night && game.player?.ship!=null)
@@ -67,6 +67,62 @@ public sealed class ShotTrails : MonoBehaviour
         Vector3 x=view.right*radius,y=view.up*radius;
         Pair(p-y,x,color,-1,2,false);
         Pair(p+y,x,color,1,2,true);
+    }
+
+    // 機体と一緒に動く球面上の放電。裏側で受けた砲火は、飛来した側の縁から手前に回り込む。
+    internal void Discharge(Transform bubble,Vector3 source,float age,bool player)
+    {
+        float z=Depth(bubble.position);
+        if(z<4 || z>220) return;
+        var frame=bubble.localToWorldMatrix;
+        var eye=bubble.InverseTransformPoint(view.position).normalized;
+        float front=Vector3.Dot(source,eye);
+        if(front<.68f)
+        {
+            var side=source-eye*front;
+            if(side.sqrMagnitude<.001f) side=Vector3.Cross(eye,Vector3.right);
+            source=eye*.68f+side.normalized*.7332f;
+        }
+        var across=Vector3.Cross(source,Mathf.Abs(source.y)<.9f?Vector3.up:Vector3.right).normalized;
+        var along=Vector3.Cross(source,across);
+        float power=(1-age)*(1-.42f*Mathf.Sin(age*14));
+        float reach=.22f+.98f*Mathf.SmoothStep(0,1,age*2.5f);
+        float width=Mathf.Clamp(z*.005f,.035f,.16f);
+        Glow(frame.MultiplyPoint3x4(source),width*11,new Color(.14f,.68f,1,power*.87f));
+
+        Vector3 Arc(Vector3 start,Vector3 dir,float length,float seed,int steps,bool fork)
+        {
+            var joint=start;
+            var bend=Vector3.Cross(start,dir).normalized;
+            var axis=frame.MultiplyVector(bend).normalized;
+            for(int k=0;k<=steps;k++)
+            {
+                float t=k/(float)steps;
+                float jitter=Mathf.Sin(k*8.71f+seed+Mathf.Floor(age*7)*1.21f)*.047f
+                             +Mathf.Sin(k*4.05f+seed*3.7f)*.041f;
+                jitter*=Mathf.Min(1,length*1.37f);
+                float a=length*t;
+                var n=(start*Mathf.Cos(a)+dir*Mathf.Sin(a)+bend*(k==0?0:jitter)).normalized;
+                if(k==4) joint=n;
+                var pos=frame.MultiplyPoint3x4(n);
+                float opacity=power*(1-t*t)*Mathf.InverseLerp(.38f,.56f,Vector3.Dot(n,eye));
+                float radius=width*(fork?.68f:1.12f)*(1-.49f*t);
+                Pair(pos,axis*(radius*3.8f),new Color(.024f,.29f,1,opacity*.53f),0,0,k>0,2);
+                Pair(pos,axis*radius,new Color(.34f,.96f,1,opacity*1.35f),0,0,k>0,2);
+            }
+            return joint;
+        }
+        int count=player?5:3;
+        for(int j=0;j<count;j++)
+        {
+            float angle=j*(2*Mathf.PI/count)+source.y*2+.31f;
+            var dir=across*Mathf.Cos(angle)+along*Mathf.Sin(angle);
+            float length=reach*(1-.23f*(j%3));
+            var start=Arc(source,dir,length,1.7f*j,13,false);
+            if(!player || j%2==1) continue;
+            var fork=Vector3.ProjectOnPlane(dir+Vector3.Cross(source,dir)*1.26f,start).normalized;
+            Arc(start,fork,length*.44f,j+2,7,true);
+        }
     }
 
     // 実際の飛行距離を使うと一瞬でカメラを追い越すため、機体を基準に二筋の螺旋を引く。

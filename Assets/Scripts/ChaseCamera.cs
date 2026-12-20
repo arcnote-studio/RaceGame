@@ -5,7 +5,7 @@ public class ChaseCamera : MonoBehaviour
     public HoverShip ship;
     public GameBootstrap game;
     Camera cam;
-    float camYaw,camPitch,boostAmt;
+    float camYaw,camPitch,boostAmt,guardView;
     float courseFar;
     FlightGuide guide;
     Mesh previewHull;
@@ -187,6 +187,10 @@ public class ChaseCamera : MonoBehaviour
         // 4:3 に近いほど機体と左右の操作ボタンの間が狭くなる。照準を保ちつつ後ろへ引く。
         float narrow=Mathf.InverseLerp(16f/9,4f/3,cam.aspect);
         float distance=8.24f+.1f*sn+boostAmt*.78f+3.05f*narrow+surge*1.74f;
+        // 減速時にも球の下端まで収める。狭い画面ですでに引いた距離は重ねない。
+        guardView=Mathf.Lerp(guardView,ship.BarrierActive?1:0,1-Mathf.Exp(-(ship.BarrierActive?12:6)*dt));
+        float frameGuard=guardView*(1-narrow)*(1-boostAmt);
+        distance+=frameGuard*(2.06f+.86f*(1-sn));
         // 台地を出たら機体を軸に少し上から追い、射線を画面内に保ったまま砂丘を見渡す。
         if(track.CourseId==Track.Dunes)
         {
@@ -201,7 +205,7 @@ public class ChaseCamera : MonoBehaviour
                        Mathf.SmoothStep(0,1,Mathf.InverseLerp(.608f,.548f,a));
             dir=Quaternion.AngleAxis(13*view,Vector3.Cross(up,dir))*dir;
         }
-        Vector3 pos=center-dir*distance+up*(2.78f+.34f*boostAmt+.59f*narrow+.48f*surge);
+        Vector3 pos=center-dir*distance+up*(2.78f+.34f*boostAmt+.59f*narrow+.48f*surge-.26f*frameGuard);
         Vector3 look=center+dir*32+up*.10f;
 
         float shake=boostAmt*.04f+ship.Impact*.36f;

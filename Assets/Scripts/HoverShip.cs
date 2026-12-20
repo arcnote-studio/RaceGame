@@ -141,9 +141,6 @@ public partial class HoverShip : MonoBehaviour
     public bool BarrierActive { get; private set; }
     bool requireBarrierRelease;
     public bool BarrierReady => Energy>0 && !BoostOverheated && !requireBarrierRelease;
-    public bool ReleaseBarrier => requireBarrierRelease && !BoostOverheated;
-    float blockedAt=-1,baseBlockAt=-1;
-    public bool Deflected => BarrierActive && Time.time-blockedAt<.18f;
     public const float AlertWindow=.72f;
     float threatUntil=-1, arrival;
     int threatFrame=-1;
@@ -176,19 +173,24 @@ public partial class HoverShip : MonoBehaviour
             if (!weapon.Missile) ricochetAt=Time.time;
             return true;
         }
+        if (RocketActive)
+        {
+            shield.Contact(approach);
+            return true;
+        }
         if (!BarrierActive || Vector3.Dot(approach,MoveDir)<=0) return false;
         bool continuous=weapon==WeaponSpec.Beam;
         // ビームを防ぎ続けている間は演出を更新し、実績には最初の1回だけ加算。
         if (!continuous || Time.frameCount-lastBeamBlockFrame>1) Blocks++;
         if (continuous) lastBeamBlockFrame=Time.frameCount;
-        blockedAt=Time.time;
+        shield.Contact(approach);
         return true;
     }
     // 基地からは上下・正面からも飛来。後方攻撃専用の実績には加算しない。
-    bool BlockBattery()
+    bool BlockBattery(Vector3 approach)
     {
-        if(!BarrierActive) return false;
-        baseBlockAt=blockedAt=Time.time;
+        if(!BarrierActive && !RocketActive) return false;
+        shield.Contact(approach);
         return true;
     }
     // 残量があれば短押し1回分で再始動。使い切った時だけ満充電までロックする。
@@ -230,8 +232,9 @@ public partial class HoverShip : MonoBehaviour
     float pitchVisual;
     Airframe model;
     internal MeshFilter Body => model.Body;
-    internal void DrawRollWake(ShotTrails trails, bool player)
+    internal void DrawProtection(ShotTrails trails, bool player)
     {
+        shield?.DrawArcs(trails,player);
         if (model.Rolling) trails.RollWake(transform, model, player);
         float age=Time.time-ricochetAt;
         if (model.Rolling && age<.14f) trails.Ricochet(transform,model,age);
@@ -763,7 +766,6 @@ public partial class HoverShip : MonoBehaviour
         transform.rotation = Quaternion.LookRotation(bodyDir, shipUp) * Quaternion.Euler(OnWall ? 0 : -pitchVisual * 6f, 0f, roll);
 
         model.Drive(Speed/maxSpeed, Boosting, Braking || Drifting,ThrustPulse);
-        if (shield != null) shield.Draw(RocketFraction,BarrierActive,
-            Mathf.Clamp01(1-(Time.time-blockedAt)/.18f),Time.time-baseBlockAt<.18f);
+        shield?.Draw(RocketFraction,BarrierActive);
     }
 }

@@ -81,15 +81,15 @@ public partial class HoverShip
             float impact=shot.start+roundTime;
             if(airTime<impact) break;
             firstLive++;
-            if(salvoHit || RocketActive || RollGuard) continue;
+            if(salvoHit || RollGuard) continue;
             float t=Mathf.Clamp01((impact-last)/dt);
             var xy=Vector2.Lerp(previous,new Vector2(X,Y),t);
             float dz=Mathf.Lerp(from,Progress,t)-shot.station;
             const float radius=14,reach=24;
             if(dz*dz/(reach*reach)+(xy-shot.xy).sqrMagnitude/(radius*radius)>1) continue;
             // 一斉射の重なりで耐久を一気に奪わない。被弾後も残りの弾は描画する。
-            salvoHit=true;
-            if(BlockBattery()) continue;
+            if(!RocketActive) salvoHit=true;
+            if(BlockBattery(shot.burst-shot.origin)) continue;
             Impacts++;
             ObstacleImpact(groundFire?12:10,groundFire?.105f:.09f,new Vector2(-incomingSite.side,0));
             if(Recovering) return;
