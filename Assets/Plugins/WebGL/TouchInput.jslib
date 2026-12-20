@@ -36,7 +36,7 @@ mergeInto(LibraryManager.library, {
       window.addEventListener('pageshow',back);
       document.addEventListener('visibilitychange',visible);
       ctx.addEventListener('statechange',state);
-      var inputs = ['pointerdown','touchend','keydown'];
+      var inputs = ['pointerdown','touchend'];
       inputs.forEach(function (key) { window.addEventListener(key,unlock,true); });
       Module.deinitializers.push(function () {
         window.removeEventListener('blur',away);
@@ -60,7 +60,7 @@ mergeInto(LibraryManager.library, {
 
   RG_InitTouch: function () {
     if (window.__rgTouch) return;
-    var st = { touches: {}, byIdent: {}, serial: 0, enter: false };
+    var st = { touches: {}, byIdent: {}, serial: 0 };
     window.__rgTouch = st;
     var canvas = document.querySelector('#unity-canvas') || Module.canvas;
     // 画面回転中は CSS の表示領域と Unity の描画バッファが別々のフレームで変わる。
@@ -166,23 +166,10 @@ mergeInto(LibraryManager.library, {
     }
     window.addEventListener(pointer ? 'pointerup' : 'mouseup', mouseUp, opt);
     window.addEventListener('pointercancel', mouseUp, opt);
-    function clear() { st.touches = {}; st.byIdent = {}; st.enter = false; }
+    function clear() { st.touches = {}; st.byIdent = {}; }
     window.addEventListener('blur', clear);
     window.addEventListener('pagehide', clear);
     document.addEventListener('visibilitychange', function () { if (document.hidden) clear(); });
-    // Enter キー。日本語入力がオンだと Unity に Enter が届かないことがあるため、キーの位置（code）で受け取る
-    window.addEventListener('keydown', function (e) {
-      if (e.repeat) return;
-      if (e.code === 'Enter' || e.code === 'NumpadEnter' || e.key === 'Enter') st.enter = true;
-    }, true);
-  },
-
-  // Enter が押されていたら1を返して記録を消す
-  RG_TakeEnter: function () {
-    var st = window.__rgTouch;
-    if (!st || !st.enter) return 0;
-    st.enter = false;
-    return 1;
   },
 
   // 1フレーム内で終わったタップでも押下と解放の両座標を渡す。

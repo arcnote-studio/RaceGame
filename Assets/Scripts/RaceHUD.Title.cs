@@ -82,7 +82,7 @@ public partial class RaceHUD
             : new Rect(i==1 ? x : x+w-half,.794f*Unit,half,.096f*Unit);
     }
 
-    void HandleTitle(int delta, bool accept)
+    void HandleTitle()
     {
         // Wait for the first actual frame. A slow WebGL startup must not skip the join.
         if (titleDrawn && titleAge<1)
@@ -92,10 +92,9 @@ public partial class RaceHUD
             if (before<ClashTime && titleAge>=ClashTime) game.Sound.TitleImpact();
         }
         int n = TitleLabels.Length;
-        cursor = (cursor+delta+n)%n;
         for (int i=0;i<n;i++)
         {
-            if (Hit(TitleButton(i)) || (accept && i==cursor))
+            if (Hit(TitleButton(i)))
             {
                 Open(i==0 ? Page.Difficulty : i==1 ? Page.Options : Page.Guide);
                 return;
@@ -144,7 +143,7 @@ public partial class RaceHUD
         {
             Rect r=TitleButton(i);
             bool pressed=menuHeld && r.Contains(menuOrigin);
-            bool focus=menuHeld ? pressed : cursor==i;
+            bool focus=menuHeld ? pressed : i==0;
             Color edge=focus ? new Color(1,.95f,.64f) : new Color(.32f,.9f,1);
             Color ink=focus ? new Color(.016f,.06f,.15f) : Color.white;
             float bevel=r.height*.13f;

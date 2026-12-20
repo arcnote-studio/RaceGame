@@ -28,7 +28,7 @@ public partial class RaceHUD
     void HandleOptions()
     {
 #if UNITY_ANDROID && !UNITY_EDITOR && SGR_ANDROID_ADS
-        if (Hit(TabRect(2)) || (controlsTab && Input.GetKeyDown(KeyCode.Tab)))
+        if (Hit(TabRect(2)))
         {
             privacyTab=true;
 #if SGR_GOOGLE_PLAY
@@ -41,7 +41,7 @@ public partial class RaceHUD
         }
         if (privacyTab)
         {
-            if (Hit(TabRect(0)) || Hit(TabRect(1)) || Input.GetKeyDown(KeyCode.Tab))
+            if (Hit(TabRect(0)) || Hit(TabRect(1)))
             {
                 controlsTab=Hit(TabRect(1));
                 privacyTab=false;
@@ -56,7 +56,7 @@ public partial class RaceHUD
             return;
         }
 #endif
-        if (Hit(TabRect(controlsTab?0:1)) || Input.GetKeyDown(KeyCode.Tab))
+        if (Hit(TabRect(controlsTab?0:1)))
         {
             controlsTab = !controlsTab;
             game.Sound.Click();

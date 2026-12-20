@@ -48,7 +48,7 @@ public partial class HoverShip : MonoBehaviour
 
     // レース用
     [HideInInspector] public ShipControl input;   // CPU はここに操作を入れる
-    [HideInInspector] public bool usePlayerInput; // true ならタッチ・キーボードの操作で動く
+    [HideInInspector] public bool usePlayerInput; // true なら画面の操作で動く
     [HideInInspector] public ShipSpec spec;
     [HideInInspector] public float speedMul = 1f; // CPU の速さの調整（離れすぎないように）
     [HideInInspector] public float slip;          // スリップストリーム（前の機体の真後ろ）0～1

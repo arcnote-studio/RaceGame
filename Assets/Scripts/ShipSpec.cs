@@ -1,6 +1,6 @@
 using UnityEngine;
 
-// 機体の操作入力（プレイヤーはタッチ・キーボードから、CPU は AIPilot が入れる）
+// 機体の操作入力（プレイヤーは画面操作から、CPU は AIPilot が入れる）
 public struct ShipControl
 {
     public float steer, lift;
@@ -80,21 +80,21 @@ public sealed class ShipSpec
 
     public static readonly ShipSpec[] All =
     {
-        new(HullType.NovaA, "NOVA-A", "万能型", "速さ・加速・旋回　標準",
+        new(HullType.NovaA, "NOVA-A", "万能型", "バランス重視",
             100, 100, 100, 100, 100, WeaponSpec.Rapid, new Color(.97f, .13f, .09f)),
-        new(HullType.NovaB, "NOVA-B", "加速型", "加速1位　／　ブースト短め",
+        new(HullType.NovaB, "NOVA-B", "加速型", "高加速・短時間ブースト",
             100, 116, 96, 106, 91, WeaponSpec.Wide, new Color(.2f, .45f, 1f)),
-        new(HullType.BoltA, "BOLT-A", "直線型", "耐久8位　／　ブースト最短",
+        new(HullType.BoltA, "BOLT-A", "狙撃型", "長射程・軽装甲",
             100, 94, 92, 85, 84, WeaponSpec.Long, new Color(1f, .85f, .15f)),
-        new(HullType.BoltB, "BOLT-B", "高速型", "最高速1位　／　耐久低め",
+        new(HullType.BoltB, "BOLT-B", "高速型", "最高速重視・軽装甲",
             104, 99, 93, 88, 98, WeaponSpec.Rail, new Color(1f, .5f, .1f)),
-        new(HullType.WispA, "WISP-A", "旋回型", "旋回1位　／　加速2位",
+        new(HullType.WispA, "WISP-A", "旋回型", "軽快な旋回・高加速",
             101, 106, 118, 92, 96, WeaponSpec.Spread, new Color(.3f, 1f, .45f)),
-        new(HullType.WispB, "WISP-B", "持続型", "ブースト最長　／　耐久7位",
+        new(HullType.WispB, "WISP-B", "持続型", "長時間ブースト・軽装甲",
             102, 96, 108, 87, 130, WeaponSpec.Beam, new Color(.65f, 1f, .2f)),
-        new(HullType.TitanA, "TITAN-A", "重装型", "耐久1位　／　旋回8位",
+        new(HullType.TitanA, "TITAN-A", "重装型", "高耐久・旋回は重め",
             100, 92, 90, 125, 112, WeaponSpec.Heavy, new Color(.11f, .82f, 1f)),
-        new(HullType.TitanB, "TITAN-B", "重装型", "耐久2位　／　加速8位",
+        new(HullType.TitanB, "TITAN-B", "重装型", "高耐久・加速は控えめ",
             100, 89, 94, 114, 103, WeaponSpec.Surge, new Color(.85f, .3f, 1f)),
     };
 }

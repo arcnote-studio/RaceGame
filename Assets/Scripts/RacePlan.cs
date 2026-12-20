@@ -60,7 +60,7 @@ public sealed partial class RacePlan
     public static Mode ClassMode(int index) => index==4 ? Mode.Master : (Mode)((int)Mode.Cruise+index);
     public int ClassIndex => mode==Mode.Master ? 4 : (int)mode-(int)Mode.Cruise;
     public const int MaxRounds = 5;
-    public static readonly string[] Names = { "シングル", "セットＡ", "セットＢ", "自由にえらぶ" };
+    public static readonly string[] Names = { "シングル", "セットＡ", "セットＢ", "カスタムレース" };
     public static readonly int[][] Sets = { new[]{0, 1}, new[]{1, 0, 2} };
 
     readonly int[] route;

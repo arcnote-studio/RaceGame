@@ -18,8 +18,6 @@ public partial class Track
 
         public Vector2 Across => new(-bypass.y,bypass.x);
         public Vector2 Outside => bypass*(bypass.y==0?54:48);
-        public string Cue => bypass.x>0 ? "左  加速　／　右  通過" : bypass.x<0 ? "左  通過　／　右  加速" :
-                             bypass.y>0 ? "上  通過　／　下  加速" : "上  加速　／　下  通過";
 
         // 岩橋の両端は地面まで下ろす。稜線と岬の先端には緩い起伏をつける。
         public float Edge(float cross)
