@@ -697,7 +697,8 @@ public partial class HoverShip : MonoBehaviour
         if(!hitObstacle) CheckGate(from,previous);
         if(track.CourseId==Track.Night)
         {
-            PassBattery(from,dt);
+            ScanPatrol();
+            PassBattery(from,previous,dt);
             if(Recovering) return;
         }
         CheckRepair(from,previous);

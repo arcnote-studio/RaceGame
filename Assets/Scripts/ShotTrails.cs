@@ -166,84 +166,124 @@ public sealed class ShotTrails : MonoBehaviour
         Pair(b,edge*widthEnd,c,1,0,true);
     }
 
-    internal void Interceptor(Vector3 origin,Vector3 goal,float t,bool missile,bool player)
+    internal void Interceptor(Vector3 origin,Vector3 goal,float t,bool player)
     {
         Vector3 path=goal-origin;
-        Vector3 Arc(float f)=>origin+path*f+Vector3.up*((missile?107:28)*f*(1-f));
+        Vector3 Arc(float f)=>origin+path*f+Vector3.up*(107*f*(1-f));
         var tip=Arc(t);
         float z=Depth(tip);
         if(z<1 || z>1000) return;
         float size=Mathf.Clamp(z*.012f,.58f,3.5f);
         var fire=new Color(1,.18f,.025f,player?1:.58f);
         if(t<.16f) Glow(origin,15*(1-t/.16f),fire);
-        if(missile)
+        for(int k=0;k<=9;k++)
         {
-            for(int k=0;k<=9;k++)
-            {
-                float f=k/9f;
-                var p=Arc(Mathf.Max(0,t-(1-f)*.59f));
-                var edge=Vector3.Cross(p-view.position,path).normalized;
-                Pair(p,edge*(5-4*f),new Color(.82f,.87f,1,f*(player?.69f:.38f)),f,1,k!=0);
-            }
+            float f=k/9f;
+            var p=Arc(Mathf.Max(0,t-(1-f)*.59f));
+            var edge=Vector3.Cross(p-view.position,path).normalized;
+            Pair(p,edge*(5-4*f),new Color(.82f,.87f,1,f*(player?.69f:.38f)),f,1,k!=0);
         }
         var tail=Arc(Mathf.Max(0,t-.14f));
         Line(tail,tip,size*.37f,size,fire,.05f);
         Glow(tip,size*3.7f,fire);
-        if(!missile)
+    }
+
+    // 弾ごとの発光と破裂も機体の軌跡と一緒に描画する。
+    internal void Flak(Vector3 origin,Vector3 end,float age,float duration,int index,bool player,bool high)
+    {
+        float f=age/duration;
+        float strength=player?1:.43f;
+        if(f<1)
         {
-            var side=Vector3.Cross(path,Vector3.up).normalized*(1-t)*6;
-            Line(tail+side,tip+side,size*.16f,size*.69f,fire,.16f);
-            Line(tail-side,tip-side,size*.16f,size*.69f,fire,.16f);
+            var path=end-origin;
+            // 火線を空に立ち上げる。曳光の先端ほど明るく、弾ごとに尾の長さが違う。
+            float arc=high?226:36;
+            Vector3 Spot(float u)=>origin+path*u+Vector3.up*(arc*u*(1-u));
+            var tip=Spot(f);
+            float z=Depth(tip);
+            if(z<3 || z>1350) return;
+            float scale=Mathf.Clamp(.0054f*z,.26f,4.9f);
+            var tail=Spot(Mathf.Max(0,f-(high?.155f:.21f)+index%3*.014f));
+            var hot=new Color(1,.137f,.012f,strength);
+            var glow=new Color(1,.213f,.025f,.43f*strength);
+            Line(tail,tip,scale*.25f,scale*1.64f,glow,.07f);
+            Line(Vector3.Lerp(tail,tip,.25f),tip,scale*.27f,scale*.69f,hot,.19f);
+            Glow(tip,scale*2.25f,new Color(1,.58f,.075f,strength));
+            if(f<.1f && Depth(origin)>2 && index%2==0)
+                Glow(origin,(high?58:29)*(1-f*10),hot);
+            return;
+        }
+        float t=age-duration;
+        float depth=Depth(end);
+        if(depth<7 || depth>930 || t>.55f) return;
+        if(!player && t>.19f) return;
+        float r=Mathf.Min(depth*.094f,high?24:13);
+        float opacity=player?.88f:.3f;
+        var center=end+Vector3.up*(11*t);
+        var puff=new Color(.098f,.084f,.14f,opacity*.73f*(1-t/.55f));
+        var x=view.right*r*(.53f+t*1.47f);
+        var y=view.up*r*(.79f+t*.73f);
+        Pair(center-y,x,puff,-1,3,false);
+        Pair(center+y,x,puff,1,3,true);
+        if(t>.29f) return;
+        float a=1-t/.29f;
+        Glow(center,r*(1+t*2),new Color(1,.24f,.035f,opacity*a));
+        if(!player) return;
+        var color=new Color(1,.32f,.03f,a*.95f);
+        for(int j=0;j<5;j++)
+        {
+            float angle=j*2.4f+index*1.93f;
+            var axis=view.right*Mathf.Cos(angle)+view.up*Mathf.Sin(angle);
+            var p=center+axis*r*(.12f+t*(2.8f+j*.45f));
+            Line(p-axis*(r*.28f),p,r*.016f,r*.042f,color,.1f);
         }
     }
 
-    // 探照灯の軸を機体の照明と共有。手前の一灯だけが追い、ほかは独立して滑走路を掃く。
+    // 追尾表示を使わず、レースの判定に使う光円錐と同じ角度で描画する。
     void SweepLights(Track track,HoverShip player)
     {
         var eye=player.transform.position;
-        float nearest=600;
+        float best=0;
         Vector4 tower=Vector4.zero,axis=Vector4.zero;
         foreach(var lamp in track.Patrol)
         {
             var p=lamp.pos;
             float distance=Vector3.Distance(eye,p);
-            if(distance>1440 || Depth(p)<-90) continue;
-            float phase=Time.time*.96f+lamp.s*.07f;
-            float ahead=lamp.s-track.Wrap(player.Progress);
-            float lockOn=Mathf.SmoothStep(0,1,Mathf.InverseLerp(482,265,ahead))*
-                         Mathf.SmoothStep(0,1,Mathf.InverseLerp(8,130,ahead));
-            Vector3 aim=track.Point(lamp.s-145+Mathf.Sin(phase)*125,Mathf.Cos(phase*.74f)*97,0);
-            aim.y=Mathf.Min(aim.y,p.y*.36f);
-            aim=Vector3.Lerp(aim,eye,lockOn);
-            Vector3 dir=(aim-p).normalized;
-            if(dir.y>-.015f) continue;
-            float len=Mathf.Min(780,(p.y-.52f)/-dir.y);
+            if(distance>1640) continue;
+            float light=lamp.Exposure(eye);
+            var dir=lamp.axis;
+            float len=lamp.length;
             var end=p+dir*len;
-            var edge=Vector3.Cross(dir,p-view.position).normalized;
-            float alpha=.16f*Mathf.InverseLerp(1440,605,distance);
-            Color c=new(.54f,.79f,1,alpha);
-            Glow(p,19,new Color(.62f,.8f,1,alpha*5));
-            // 照射軸がカメラを横切るとき、手前の光幕が画面を覆わないように消す。
-            for(int j=0;j<=10;j++)
+            if(light>best)
             {
-                float t=j*.1f;
+                best=light;
+                tower=new Vector4(p.x,p.y,p.z,1);
+                axis=new Vector4(dir.x,dir.y,dir.z,lamp.Spread);
+            }
+            if(Depth(p)<-30 && Depth(end)<-30) continue;
+            var edge=Vector3.Cross(dir,p-view.position).normalized;
+            float alpha=.32f*Mathf.InverseLerp(1640,670,distance);
+            Color c=Color.Lerp(new Color(.43f,.69f,1),new Color(1,.56f,.21f),light);
+            if(Depth(p)>3)
+            {
+                Glow(p,27,new Color(.64f,.83f,1,alpha*2.6f));
+                Line(p-view.right*27,p+view.right*27,.35f,1.05f,new Color(.75f,.93f,1,.64f),.1f);
+            }
+            for(int j=0;j<=12;j++)
+            {
+                float t=j/12f;
                 Vector3 center=Vector3.Lerp(p,end,t);
-                c.a=alpha*(1-.58f*t)*Mathf.SmoothStep(0,1,Mathf.InverseLerp(1,98,Depth(center)));
-                Pair(center,edge*(2+len*t*.096f),c,t,5,j!=0);
+                c.a=alpha*(1-.54f*t)*Mathf.SmoothStep(0,1,Mathf.InverseLerp(3,102,Depth(center)));
+                if(dir.y>0) c.a*=Mathf.InverseLerp(1,.6f,t);
+                Pair(center,edge*(2+len*t*lamp.Spread),c,t,5,j!=0);
             }
             if(end.y<1)
             {
-                var dx=Vector3.Cross(dir,Vector3.up).normalized*(len*.105f);
-                var dz=Vector3.Cross(dx,Vector3.up)/Mathf.Max(.25f,-dir.y);
-                c.a=alpha*1.8f;
+                var dx=Vector3.Cross(dir,Vector3.up).normalized*(2+len*lamp.Spread);
+                var dz=Vector3.Cross(dx,Vector3.up)/Mathf.Max(.22f,-dir.y);
+                c.a=alpha*1.7f;
                 Pair(end-dz,dx,c,-1,6,false);
                 Pair(end+dz,dx,c,1,6,true);
-            }
-            if(distance<nearest && ahead>0)
-            {
-                nearest=distance;
-                tower=new Vector4(p.x,p.y,p.z,1);
-                axis=dir;
             }
         }
         RaceArt.Shell.SetVector("_Tower",tower);

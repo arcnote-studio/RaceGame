@@ -22,14 +22,22 @@ public partial class Track
     {
         internal const float Lead=194;
         internal readonly float s,side,height;
-        internal readonly bool missile;
+        internal readonly bool missile,barrage;
         internal readonly Vector2 gate;
-        internal float Range=>missile?268:207;
-        internal float Flight=>missile?1.29f:.98f;
-        internal Battery(float at,int sign,float elevation,Vector2? ring=null)
+        internal float Range=>missile?268:barrage?342:249;
+        internal float Flight=>missile?1.29f:barrage?1.42f:1.07f;
+        internal Battery(float at,int sign,float elevation,Vector2? ring=null,bool ground=false)
         {
             s=at; side=sign; height=elevation;
-            missile=ring.HasValue; gate=ring.GetValueOrDefault();
+            barrage=ground; missile=ring.HasValue; gate=ring.GetValueOrDefault();
+        }
+        internal Vector3 GroundMount(Track track,float bank)
+        {
+            track.Frame(s,out var p,out var f,out var r,out _);
+            f.y=0;
+            p+=f.normalized*402+r*(bank*218);
+            p.y=height;
+            return p;
         }
         internal Vector3 Mount(Track track)
         {
@@ -44,15 +52,17 @@ public partial class Track
     }
     internal static readonly Battery[] Batteries={
         new(1170,-1,155), new(2610,1,19,new Vector2(-32,3)),
-        new(3710,1,126), new(5660,-1,18), new(7760,-1,93,new Vector2(35,-14)),
-        new(9000,1,426), new(12300,1,143,new Vector2(-34,-4)),
+        new(3710,1,126), new(5660,-1,18), new(7000,1,36,ground:true),
+        new(7760,-1,93,new Vector2(35,-14)),
+        new(8530,-1,35,ground:true), new(9420,1,31,ground:true),
+        new(10370,-1,33,ground:true), new(12300,1,143,new Vector2(-34,-4)),
         new(13840,-1,154), new(15420,-1,21,new Vector2(38,0))
     };
 }
 
 public partial class HoverShip
 {
-    // 一機につき一射。低速で足踏みしても同じ砲座が二度撃つことはない。
+    // 一か所につき一斉射。減速中でも同じ砲座を二度作動させない。
     Track.Battery incomingSite;
     float flight, intercept, reaction;
     Vector2 aimXY;
@@ -68,10 +78,16 @@ public partial class HoverShip
             outrun=true;
     }
 
-    void PassBattery(float from,float dt)
+    void PassBattery(float from,Vector2 previous,float dt)
     {
         burstAge+=dt;
-        if(!controlEnabled || Progress>=FinishDistance) { incomingSite=null; return; }
+        if(!controlEnabled || Progress>=FinishDistance) { incomingSite=null; shellCount=0; return; }
+        if(shellCount>0)
+        {
+            UpdateFlak(from,previous,dt);
+            if(Recovering) return;
+            if(shellCount>0 && airTime>shells[shellCount-1].start+roundTime+.55f) shellCount=0;
+        }
         if(incomingSite==null)
         {
             float local=track.Wrap(from);
@@ -94,15 +110,17 @@ public partial class HoverShip
             float gap=gun.s-track.Wrap(Progress);
             if(gap>gun.Range) return;
             launched=true;
-            muzzleAt=gun.Mount(track);
+            if(!gun.barrage) muzzleAt=gun.Mount(track);
             // 対空砲は発射後に照準を変えない。高速域では機体の方が先に抜けられる。
             intercept=Progress+Mathf.Min(Speed,maxSpeed)*gun.Flight;
             aimXY=pos+Vector2.ClampMagnitude(new Vector2(Mathf.Sin(Yaw),Mathf.Sin(Pitch))*(Speed*.28f),11);
             flight=0;
+            if(!gun.missile) LaunchFlak(gun);
             return;
         }
         flight+=dt;
-        if(gun.missile && !outrun && flight<gun.Flight*.78f)
+        if(!gun.missile) return;
+        if(!outrun && flight<gun.Flight*.78f)
             aimXY=Vector2.MoveTowards(aimXY,pos,dt*9f);
         if(flight<gun.Flight) return;
 
@@ -111,11 +129,10 @@ public partial class HoverShip
         burstAge=0;
         // 加速でも横・上下移動でも外せる。リング通過後は直ちに追尾を失う。
         float dz=Mathf.Lerp(Progress,from,Mathf.Clamp01((flight-gun.Flight)/dt))-intercept;
-        float radius=gun.missile?17:14;
-        float reach=gun.missile?31:24;
+        const float radius=17,reach=31;
         if(outrun || dz*dz/(reach*reach)+(pos-aimXY).sqrMagnitude/(radius*radius)>1 ||
            RocketActive || RollGuard || Recovering) return;
-        ObstacleImpact(gun.missile?14:8,gun.missile?.13f:.075f,new Vector2(-gun.side,0));
+        ObstacleImpact(14,.13f,new Vector2(-gun.side,0));
     }
 
     internal bool AvoidBattery(ref float x,ref float y,float skill)
@@ -139,8 +156,9 @@ public partial class HoverShip
     internal void DrawBattery(ShotTrails trails,bool player)
     {
         if(burstAge<.34f) trails.MissileBurst(burstAt,Vector3.up*9,burstAge,1);
-        if(incomingSite==null || !launched || Recovering) return;
+        if(shellCount>0) DrawFlak(trails,player);
+        if(!MissileAlert || !launched || Recovering) return;
         trails.Interceptor(muzzleAt,track.Point(intercept,aimXY.x,aimXY.y),
-            Mathf.Clamp01(flight/incomingSite.Flight),MissileAlert,player);
+            Mathf.Clamp01(flight/incomingSite.Flight),player);
     }
 }

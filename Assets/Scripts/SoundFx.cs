@@ -13,6 +13,7 @@ public class SoundFx : MonoBehaviour
     AudioSource engine, wind, boost, skid, oneShot;
     CrystalEcho echo;
     AudioClip hitClip, beepLow, beepHigh, lapClip, driftBoostClip;
+    int lastSweep, lastSalvo, lastReport, lastImpact;
     int lastHits, lastDriftBoosts, lastCount = -1, lastLap;
     AudioSource radio, music;
     AudioClip[] signals;
@@ -731,7 +732,17 @@ public class SoundFx : MonoBehaviour
             EmphasizeImpact(true);
             PlayBlast(.88f);
         }
-        if (ship.Recovering) { wasBoosting=false; wasHot=ship.BoostOverheated; return; }
+        if (ship.Recovering) { lastImpact=ship.Impacts; wasBoosting=false; wasHot=ship.BoostOverheated; return; }
+        if(game.track.CourseId==Track.Night && !game.player.finished)
+        {
+            // プレイヤーに向かう各斉射の砲声を束ねる。敵機ごと、弾ごとには再生しない。
+            if(lastSweep!=ship.LightEntries) oneShot.PlayOneShot(beepHigh,.32f);
+            if(lastSalvo!=ship.Salvos) oneShot.PlayOneShot(explodeClip,.26f);
+            else if(lastReport!=ship.Reports) oneShot.PlayOneShot(rivalBurstClip,.30f);
+            if(lastImpact!=ship.Impacts) PlayBlast(.62f);
+            lastSalvo=ship.Salvos; lastReport=ship.Reports;
+            lastSweep=ship.LightEntries; lastImpact=ship.Impacts;
+        }
         if (ship.RepairPasses != lastRepairs)
         {
             lastRepairs=ship.RepairPasses;

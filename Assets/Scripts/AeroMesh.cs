@@ -35,6 +35,7 @@ public static class RaceArt
             Track.NeonBayId or Track.Dragon => "BayAfterglow",
             Track.AbyssId => "BlueReef",
             Track.Dunes => "DuneHorizon",
+            Track.Night => "RaidHorizon",
             Track.JadeRiftId or Track.Glacier or Track.Dam or Track.Split => "IceRange",
             2 or Track.HelixId or Track.StardockId or Track.MeteorId or Track.Core or Track.Infinity => "StellarDust",
             Track.CaveId or Track.Caldera => null,

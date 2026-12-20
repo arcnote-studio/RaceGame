@@ -1,10 +1,5 @@
 using UnityEngine;
 
-public partial class Track
-{
-    internal readonly System.Collections.Generic.List<(float s,Vector3 pos)> Patrol=new();
-}
-
 // 高度0の滑走路を基準に建設。砲座と灯具だけがコースの射撃位置を参照する。
 sealed class NightBase
 {
@@ -23,7 +18,9 @@ sealed class NightBase
     NightBase(Track track,Transform parent)
     {
         path=track;
-        m=new LandscapeBatch(RaceArt.CourseMaterial("NightBase"),parent);
+        var skin=RaceArt.CourseMaterial("NightBase");
+        skin.SetTexture("_BlastDoor",Resources.Load<Texture2D>("BlastDoor"));
+        m=new LandscapeBatch(skin,parent);
         bulbs=new ScenicLights(parent);
     }
 
@@ -68,7 +65,11 @@ sealed class NightBase
         Hangar(11790,11990);
         Portal(15760,210,true);
 
-        foreach(var b in Track.Batteries) Tower(b.s,b.side,b.height,b);
+        foreach(var b in Track.Batteries)
+        {
+            if(b.barrage) { GunDeck(b,1); GunDeck(b,-1); }
+            else Tower(b.s,b.side,b.height,b);
+        }
         Tower(530,1,134);
         Tower(1580,1,170);
         Tower(2140,-1,135);
@@ -85,7 +86,7 @@ sealed class NightBase
         for(int i=0;i<320;i++)
         {
             float a=i*Mathf.PI/160;
-            float ridge=132+Mathf.PerlinNoise(i*.092f,1.21f)*615+rng.Next(0,75);
+            float ridge=27+Mathf.PerlinNoise(i*.092f,1.21f)*128+rng.Next(0,32);
             Vector3 offset=new Vector3(Mathf.Cos(a),0,Mathf.Sin(a))*rng.Next(3870,4050);
             ring[i]=new Vector3(center.x,ridge,center.z)+offset;
         }
@@ -158,7 +159,12 @@ sealed class NightBase
                 var up=Vector3.up*h;
                 m.Face(a+right*x+up,b+end*x+up,b+end*(x+w)+up,a+right*(x+w)+up,color);
             }
-            Band(-102,204,0,Deck);
+            Band(-102,204,0,new Color32(38,49,68,100));
+            int uv=m.uvs.Count-4;
+            m.uvs[uv]=new Vector2(-102,i);
+            m.uvs[uv+1]=new Vector2(-102,i+1);
+            m.uvs[uv+2]=new Vector2(102,i+1);
+            m.uvs[uv+3]=new Vector2(102,i);
             Set((s+far)*.5f);
             Box(0,.17f,0,1.8f,.16f,17,Paint);
             for(int side=-1;side<=1;side+=2)
@@ -186,9 +192,15 @@ sealed class NightBase
                     Box(0,h-5,0,124,5,116,i%3==0?Windows:Glass);
                     Box(0,h+2,0,128,4,122,Black);
                     Box(0,h+6,0,62,8,98,Edge);
+                    Door(0,0,-58,114,h-7);
+                    for(int sign=-1;sign<=1;sign+=2)
+                    {
+                        Box(sign*54,h*.45f,-60,4,h*.9f,5,Edge);
+                        Beacon(sign*47,h-4,-60,Warm);
+                    }
                     for(int j=0;j<3;j++)
                     {
-                        Box(-side*62,h*.36f,j*32-32,3,h*.67f,27,Black);
+                        Door(-side*62,0,j*32-32,29,h*.69f,true);
                         Box(-side*64,h*.7f,j*32-32,2,1,21,Warm);
                     }
                     Beacon(-side*61,h+5,-56,Red);
@@ -237,6 +249,7 @@ sealed class NightBase
             }
             for(float x=169;x<span+106;x+=52)
             {
+                Door(sign*(x+25),1,-28,47,clear+18);
                 Box(sign*x,clear*.5f,0,10,clear+32,74,Black);
                 Box(sign*x,clear*.45f,-39,11,clear*.82f,9,Edge,-sign*3);
                 Beacon(sign*x,clear+18,0,Red);
@@ -259,7 +272,7 @@ sealed class NightBase
             {
                 Box(side*115,54,0,15,108,dz+2,Hull);
                 Box(side*107,73,0,3,11,dz+1,Windows);
-                Box(side*106,24,0,6,46,dz-5,Black);
+                Door(side*103,1,0,dz-4,47,true);
                 Box(side*104,50,0,7,3,dz-6,Blue);
                 Box(side*104,54,-dz/2,7,108,8,Edge);
                 Box(side*91,94,-dz/2,7,42,8,Edge,-side*46);
@@ -271,6 +284,43 @@ sealed class NightBase
             if(i%6==5) Flush("Hangar");
         }
         Flush("Hangar");
+    }
+
+    void Door(float x,float y,float z,float width,float height,bool flank=false)
+    {
+        var dx=flank?Vector3.forward:Vector3.right;
+        var a=P(x,y,z);
+        var top=Vector3.up*height;
+        var edge=q*dx*width*.5f;
+        m.Face(a-edge,a-edge+top,a+edge+top,a+edge,new Color32(250,250,250,68));
+    }
+
+    // 高空から見える二基一組の砲座。曳光弾の始点と同じ座標を使用。
+    void GunDeck(Track.Battery b,float bank)
+    {
+        var muzzle=b.GroundMount(path,bank);
+        o=muzzle; o.y=0;
+        var target=path.Point(b.s,0,0);
+        q=Quaternion.LookRotation(Vector3.ProjectOnPlane(target-muzzle,Vector3.up));
+        float h=muzzle.y;
+        Box(0,3,0,102,7,85,Hull);
+        Box(0,9,0,76,6,63,Edge);
+        Box(0,15,0,49,8,41,Black);
+        Box(0,20,0,28,7,26,Hull);
+        for(int side=-1;side<=1;side+=2)
+        {
+            Box(side*37,9,0,3,7,60,Brass);
+            Box(side*25,6,41,36,2,2,Warm);
+            Beacon(side*38,13,28,Red,22);
+            Box(side*6,h-6,-7,4,4,21,Edge,0,-39);
+            Box(side*6,h-1,-2,5,6,7,Black,0,-39);
+        }
+        if(bank==b.side)
+        {
+            var lamp=P(25,16,24);
+            Beacon(25,16,24,White,28);
+            path.Patrol.Add(new Track.Searchlight(path,b.s,lamp,true,b.Range+34));
+        }
     }
 
     void Tower(float s,float side,float height,Track.Battery weapon=null)
@@ -285,6 +335,13 @@ sealed class NightBase
         }
         if(height>60)
         {
+            Door(0,0,-16,25,(deck-24)*.5f);
+            Door(0,(deck-24)*.5f,-16,25,(deck-24)*.5f);
+            for(int i=1;i<5;i++)
+            {
+                Box(0,i*deck*.19f,0,35,2,38,Edge);
+                Box(0,i*deck*.19f+1,-20,24,.9f,1,i%2==0?Warm:Blue);
+            }
             Box(0,deck-18,0,49,9,47,Hull);
             Box(0,deck-9,0,44,10,43,Glass);
             Box(0,deck-3,0,51,4,52,Black);
@@ -292,7 +349,7 @@ sealed class NightBase
             Box(side*19,deck+33,15,3,5,18,Hull);
             Beacon(side*19,deck+41,15,Red,22);
             var lamp=P(-side*16,deck+4,-19);
-            path.Patrol.Add((s,lamp));
+            path.Patrol.Add(new Track.Searchlight(path,s,lamp,false,weapon!=null && !weapon.missile ? weapon.Range+34:205));
             Box(-side*16,deck+2,-19,10,7,10,Black);
             Beacon(-side*16,deck+4,-19,White,23);
         }

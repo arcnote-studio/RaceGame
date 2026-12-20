@@ -45,7 +45,8 @@ Shader "RaceGame/FlightTrail"
                 if(i.uv.z>4.5)
                 {
                     half radius=i.uv.z>5.5 ? length(i.uv.xy) : x;
-                    half beam=1-smoothstep(.14h,1.0h,radius);
+                    half beam=1-smoothstep(.35h,1.0h,radius);
+                    beam+=.24h*(1-smoothstep(.015h,.092h,abs(radius-.82h)));
                     return half4(tint*a*beam,0);
                 }
                 if (i.uv.z>3.5)

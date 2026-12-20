@@ -197,9 +197,9 @@ public class ChaseCamera : MonoBehaviour
         if(track.CourseId==Track.Night)
         {
             float a=track.Wrap(ship.Progress)/track.Length;
-            float view=Mathf.SmoothStep(0,1,Mathf.InverseLerp(.431f,.474f,a))*
-                       Mathf.SmoothStep(0,1,Mathf.InverseLerp(.583f,.545f,a));
-            dir=Quaternion.AngleAxis(8*view,Vector3.Cross(up,dir))*dir;
+            float view=Mathf.SmoothStep(0,1,Mathf.InverseLerp(.355f,.419f,a))*
+                       Mathf.SmoothStep(0,1,Mathf.InverseLerp(.608f,.548f,a));
+            dir=Quaternion.AngleAxis(13*view,Vector3.Cross(up,dir))*dir;
         }
         Vector3 pos=center-dir*distance+up*(2.78f+.34f*boostAmt+.59f*narrow+.48f*surge);
         Vector3 look=center+dir*32+up*.10f;

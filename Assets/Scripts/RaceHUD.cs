@@ -612,6 +612,16 @@ public partial class RaceHUD : MonoBehaviour
         float u=Unit;
         var plate=new Rect(Screen.width*.5f-.266f*u,.21f*u,.532f*u,.065f*u);
         var center=TextAnchor.MiddleCenter;
+        if(track.CourseId==Track.Night && (ship.SpotlightOn || ship.LightClear))
+        {
+            bool lit=ship.SpotlightOn;
+            var tint=lit ? new Color(1,.65f,.16f) : Frost;
+            var tag=new Rect(Screen.width*.5f-.228f*u,.144f*u,.456f*u,.054f*u);
+            GuidePlate(tag);
+            Fill(new Rect(tag.x,tag.y,3,tag.height),tint);
+            Fill(new Rect(tag.xMax-3,tag.y,3,tag.height),tint);
+            Label(tag,lit ? "ライト照射中" : ship.BrokeLight ? "照射解除" : "ライト回避",.032f,center,tint,true);
+        }
         if(Time.time<ship.ObstacleUntil)
         {
             GuidePlate(plate);
@@ -623,7 +633,8 @@ public partial class RaceHUD : MonoBehaviour
             plate.width=.69f*u;
             plate.center=new Vector2(Screen.width*.5f,plate.center.y);
             GuidePlate(plate);
-            Label(plate,ship.MissileAlert ? "ミサイル　加速で回避" : "対空砲　左右に回避",.033f,center,Lemon,true);
+            Label(plate,ship.MissileAlert ? "ミサイル　加速で回避" :
+                ship.FlakWarning ? "地上砲火　左右に回避" : "対空砲　左右に回避",.033f,center,Lemon,true);
             return;
         }
         if(track.ForkAt(ship.Progress,out var fork,620) && fork.distance<55)
@@ -1012,6 +1023,13 @@ public partial class RaceHUD : MonoBehaviour
         var right=TextAnchor.MiddleRight;
         var middle=TextAnchor.MiddleCenter;
         if (ship.Recovering) { DrawMap(ship); DrawRecovery(ship); return; }
+        if(ship.SpotlightOn && !me.finished)
+        {
+            var gold=new Color(1,.63f,.13f,.66f);
+            Fill(new Rect(0,0,w,.008f*u),gold);
+            Fill(new Rect(0,0,.009f*u,h),gold);
+            Fill(new Rect(w-.009f*u,0,.009f*u,h),gold);
+        }
         if(ship.HitFlash>0 && ship.WeaponFlash<=0)
         {
             var c=new Color(1,.07f,.025f,.58f*ship.HitFlash);

@@ -100,17 +100,13 @@ Shader "RaceGame/Stratosphere"
                 half3 clouds=lerp(b,a,smoothstep(0.0,0.046,u));
                 if(_Route>28.5)
                 {
-                    half3 sky=RouteSky(clouds,n,_Route);
-                    half3 nightCloud=VistaStrip(u,.38+n.y*.89,.7);
-                    sky=lerp(sky,sky*.52+half3(.036,.048,.118)*nightCloud*nightCloud,
-                        1-smoothstep(.17,.62,abs(n.y)));
-                    sky=lerp(Horizon(_Route),sky,smoothstep(-.15,.028,n.y));
+                    float y=.292+n.y*1.18+min(.081,_WorldSpaceCameraPos.y*.00021);
+                    half3 panorama=VistaStrip(u*2+.106,y,.25);
+                    half3 night=lerp(panorama*1.14,half3(.002,.004,.022),smoothstep(.87,1.1,y));
                     float d=length(n-normalize(float3(.32,.194,1)));
-                    half moon=1-smoothstep(.038,.041,d);
-                    sky+=half3(.54,.77,.98)*(.3*exp(-d*11)+moon*(.74+.3*clouds.r));
-                    float3 cell=floor(n*618);
-                    half star=step(.997,frac(sin(dot(cell,float3(67.3,193.9,31.5)))*415.7));
-                    return half4(sky+star*smoothstep(.15,.5,n.y)*.48,1);
+                    half moon=1-smoothstep(.034,.036,d);
+                    night+=half3(.57,.78,1)*(.18*exp(-d*15)+moon*(.66+.33*clouds.r));
+                    return half4(night,1);
                 }
                 half3 rgb=clouds;
                 if(abs(_Route-21)<.5 || abs(_Route-11)<.5) rgb=StardockSky(n,clouds);

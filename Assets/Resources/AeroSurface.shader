@@ -123,8 +123,8 @@ Shader "RaceGame/AeroSurface"
                 {
                     float3 ray=i.pos-_Tower.xyz;
                     float t=dot(ray,_Cone.xyz);
-                    half light=(1-smoothstep(.04,.106,length(ray-_Cone.xyz*t)/max(1,t)))*_Tower.w;
-                    rgb=rgb*half3(.43,.55,.83)+half3(.44,.68,.93)*light*(.36+.7*saturate(dot(n,-_Cone.xyz))+rim*.35);
+                    half light=(1-smoothstep(.60,1.04,length(ray-_Cone.xyz*t)/max(1,2+t*_Cone.w)))*_Tower.w;
+                    rgb=rgb*half3(.43,.55,.83)+half3(1.38,1.02,.48)*light*(.36+.7*saturate(dot(n,-_Cone.xyz))+rim*.35);
                 }
                 if (_CavernShade>0 && mode<.85)
                 {
