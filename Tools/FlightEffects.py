@@ -6,7 +6,7 @@ import wave
 
 import numpy as np
 import soundfile as sf
-from scipy.signal import resample_poly
+from scipy.signal import butter, resample_poly, sosfilt
 
 RATE = 48000
 OUT = Path("Assets/Resources/RaceAudio")
@@ -221,6 +221,16 @@ def impacts():
         ("OpenGameArt/metal_falling_01.wav", 0, 3, .88, 100),
         ("OpenGameArt/rapid_clangs_01.wav", 0, 56, .86, 60),
     ], attack_ms=.75, fade_ms=100)
+
+    # S27: play this layer alongside Contact only on non-lethal, non-missile hits.
+    # The clip includes the same WebGL guard plus the delay, independent of frame rate.
+    t = clock(.305)
+    burst = .96*sample(t, "explosionCrunch_000", 1.20) + .36*sample(t, "mechanical_explosion", 1.30)
+    burst = sosfilt(butter(2, 42, "highpass", fs=RATE, output="sos"), burst)
+    burst *= np.minimum(1, t/.001) * np.minimum(1, (.305-t)/.140)
+    burst[-1] = 0
+    burst *= .315 / np.max(np.abs(burst))
+    sf.write(OUT / "ContactBurst.wav", np.pad(burst, (round((.014+.108)*RATE), 0)), RATE, subtype="PCM_16")
 
     # Destruction: the initial hit is played by the game. Leave room for it.
     t = clock(.635)
@@ -494,6 +504,8 @@ def audition(path):
     play(.55,"Break",.82)
     for at in (1.6,1.89,2.18):
         play(at,"Contact",.97 if at<2 else .68)
+        if at < 2:
+            play(at,"ContactBurst",.97)
     play(2.18,"Blast",1)
     play(4.48,"HullHit",.63)
     play(5.08,"Crash",.78)
