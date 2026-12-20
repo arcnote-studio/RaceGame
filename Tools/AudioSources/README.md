@@ -44,20 +44,17 @@ bart の録音を使用しています。各配布ページで [CC0 1.0](https:/
 
 ## 2026年12月20日　NOVA-A 機関銃の連射
 
-S14〜S16は次の2点を使用します。いずれも配布ページで [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/deed.ja) を確認しました。原音をそのまま保存し、ハッシュはSHA-256の先頭16桁です。
+S14〜S16には下記3点を使用しています。配布元の [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/deed.ja) 表記を確認し、SFX Freeで配布されたMP3を `Freesound` に保存しました。ハッシュは各ファイルのSHA-256先頭16桁です。
 
-| 出典 | 原音 | ハッシュ | 保存名 |
+| 作者と原音 | 配布ページ | ハッシュ | 保存名 |
 | --- | --- | --- | --- |
-| [lensflare8642 / M16 gun 3 round burst](https://freesound.org/people/lensflare8642/sounds/145206/) | [SFX Freeで配布のMP3](https://sfxfree.com/sound/fs-145206-rifle-burst-and-single-shot) | b2b4dc45cd832bb9 | Freesound/M16_145206.mp3 |
-| [kurt / Gunshots](https://opengameart.org/content/gunshots) | 22 Magnum.wav | 132a491a1e52c300 | OpenGameArt/22 Magnum.wav |
+| [alienbomb / heavy.burst.wav](https://freesound.org/people/alienbomb/sounds/39071/) | [Heavy Machine Gun Burst](https://sfxfree.com/sound/fs-39071-heavy-machine-gun-burst) | 74b7e108e9d6b8d9 | HeavyBurst_39071.mp3 |
+| [Sheyvan / Impact: Metal 1](https://freesound.org/people/Sheyvan/sounds/475221/) | [Heavy Metal Door Slam](https://sfxfree.com/sound/fs-475221-heavy-metal-door-slam) | 34bdc3c5ead33c55 | MetalImpact_475221.mp3 |
+| [vestibule-door / Industrial Press](https://freesound.org/people/vestibule-door/sounds/668993/) | [Heavy Industrial Metal Press](https://sfxfree.com/sound/fs-668993-heavy-industrial-metal-press) | 95f5031f276b6fb5 | MetalPress_668993.mp3 |
 
-| 番号 | M16の開始位置 | 22 Magnumの開始位置 | 収録先 |
-| --- | ---: | ---: | --- |
-| S14 | 181 ms | 234 ms | ShotRAPID.wav |
-| S15 | 1409 ms | 935 ms | RapidB.wav |
-| S16 | 5097 ms | 1657 ms | RapidC.wav |
+`Tools/FlightEffects.py` の `rapid_fire` で48 kHzモノラルに変換し、重機関銃の2、116、226 ms地点から別々の発射音を取り出します。速度は0.86倍。同時に金属の衝撃音（13 ms地点）、6 ms遅れてプレスの打音（336 ms地点）を0.80倍速で重ねます。先頭14 msはWebGL用の無音、実音は42 msです。
 
-`Tools/FlightEffects.py` の `rapid_fire` で原音を48 kHzモノラルに変換し、上表の各位置から46 msを使用。低い打音と鋭い立ち上がりの比率を変えて重ねます。3発の頭を強くし、末尾を減衰させて次の発射との重なりを抑えています。WebGLの冒頭保護用14 msを加え、各60 ms。ゲームでは50 ms間隔で3音を順に再生します。
+ゲームは50 msごとに ShotRAPID、RapidB、RapidC の順で発射します。持続的な連射で3発ごとの強弱が出ないよう、各発の50 msあたりの実効値を0.171にそろえました。
 
 ## 単独の素材を使用する6点
 

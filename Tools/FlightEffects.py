@@ -255,36 +255,37 @@ def impacts():
 
 
 def rapid_fire():
-    """One attack per trigger. Keep each tail inside the 50 ms firing interval."""
-    def recording(path):
-        raw, sr = sf.read(SOURCES / path, always_2d=True)
+    """Keep three distinct attacks at the same level, one per 50 ms trigger."""
+    def recording(name):
+        raw, sr = sf.read(SOURCES / "Freesound" / name, always_2d=True)
         return resample_poly(raw.mean(axis=1), RATE, sr)
 
-    rifle = recording("Freesound/M16_145206.mp3")
-    snap = recording("OpenGameArt/22 Magnum.wav")
-    lead = round(.014 * RATE)  # WebGL AAC guard, common to all three rounds
-    length = round(.046 * RATE)
+    fire = recording("HeavyBurst_39071.mp3")
+    press = recording("MetalPress_668993.mp3")
+    metal = recording("MetalImpact_475221.mp3")
+    lead = round(.014 * RATE)  # AAC attack guard, shared by all rounds
+    length = round(.042 * RATE)
     period = round(.050 * RATE)
 
-    def strike(source, offset_ms, hold_ms):
+    def strike(source, offset_ms, speed, hold_ms, decay, delay_ms=0):
+        # Leave a short gap before the next shot, including the in-game pitch variation.
         start = round(offset_ms * RATE / 1000)
-        clip = source[start:start + length].copy()
+        delay = round(delay_ms * RATE / 1000)
         hold = round(hold_ms * RATE / 1000)
-        clip[:18] *= np.linspace(0, 1, 18)
-        clip[hold:] *= np.cos(np.linspace(0, np.pi / 2, length - hold)) ** 3.2
-        return clip / np.max(np.abs(clip))
+        times = start + np.arange(length - delay) * speed
+        clip = np.interp(times, np.arange(len(source)), source)
+        clip[:20] *= np.linspace(0, 1, 20)
+        clip[hold:] *= np.cos(np.linspace(0, np.pi / 2, len(clip) - hold)) ** decay
+        return np.pad(clip / np.max(np.abs(clip)), (delay, 0))
 
-    # Cue, source offsets in ms, relative levels, RMS over one firing period.
-    for cue, r_ms, s_ms, low, high, rms in [
-        ("ShotRAPID", 181, 234, .68, .63, .190),
-        ("RapidB",   1409, 935, .31, .87, .104),
-        ("RapidC",   5097, 1657, .34, .91, .137),
-    ]:
-        x = low * strike(rifle, r_ms, 9) + high * strike(snap, s_ms, 5)
-        # Remove DC from these very short excerpts without a discontinuity at either end.
-        window = np.hanning(length)
+    # The steel impact is simultaneous with the blast. The press returns 6 ms later.
+    action = .68 * strike(metal, 13, .80, 5, 4)
+    action += .87 * strike(press, 336, .80, 4, 3.5, delay_ms=6)
+    window = np.hanning(length)
+    for cue, start in [("ShotRAPID", 2), ("RapidB", 116), ("RapidC", 226)]:
+        x = .98 * strike(fire, start, .86, 6, 4) + action
         x -= window * (x.sum() / window.sum())
-        x *= min(rms / np.sqrt(np.sum(x*x) / period), .9 / np.max(np.abs(x)))
+        x *= min(.171 / np.sqrt(np.dot(x, x) / period), .89 / np.max(np.abs(x)))
         pcm = np.pad(x, (lead, 0))
         sf.write(OUT / (cue + ".wav"), pcm, RATE, subtype="PCM_16")
         print(f"{cue:14} {len(pcm)*1000/RATE:4.0f} ms   NOVA-A")
