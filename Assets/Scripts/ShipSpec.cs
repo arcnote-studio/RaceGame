@@ -53,18 +53,24 @@ public sealed class ShipSpec
 {
     public readonly HullType hull;
     public readonly string name, role, traits;
+    internal const float BaseMax = 155f * Track.Pace, BaseBoostMax = 225f * Track.Pace;
+    public readonly float maxSpeed, boostMaxSpeed;
     // NOVA-A を 100 とした指数。装甲は被弾時の失速を抑え、容量はブーストの持続時間に効く。
     public readonly int speed, accel, handling, armor, capacity;
     public readonly WeaponSpec Weapon;
     public readonly Color color;
 
-    ShipSpec(HullType hull, string name, string role, string traits, int sp, int ac, int ha, int ar, int energy, WeaponSpec weapon, Color c)
+    ShipSpec(HullType hull, string name, string role, string traits, int sp, int ac, int ha, int ar, int energy, WeaponSpec weapon, Color c,
+             int normalOffsetKmh = 0)
     {
         this.hull = hull;
         this.name = name;
         this.role = role;
         this.traits = traits;
-        speed = sp;
+        // 通常最高速だけをkm/h単位で微調整。表示用の指数は調整後の速度から求める。
+        maxSpeed = BaseMax * (sp / 100f) + normalOffsetKmh / 3.6f;
+        boostMaxSpeed = BaseBoostMax * (sp / 100f);
+        speed = Mathf.RoundToInt(100f * maxSpeed / BaseMax);
         accel = ac;
         handling = ha;
         armor = ar;
@@ -79,9 +85,9 @@ public sealed class ShipSpec
             100, 100, 100, 100, 100, WeaponSpec.Rapid, new Color(.97f, .13f, .09f)),
         new(HullType.NovaB, "NOVA-B", "加速型", "加速1位　／　ブースト短め",
             100, 116, 96, 106, 91, WeaponSpec.Wide, new Color(.2f, .45f, 1f)),
-        new(HullType.BoltA, "BOLT-A", "直線型", "最高速同率1位　／　ブースト最短",
-            104, 94, 92, 90, 84, WeaponSpec.Long, new Color(1f, .85f, .15f)),
-        new(HullType.BoltB, "BOLT-B", "高速型", "最高速同率1位　／　耐久低め",
+        new(HullType.BoltA, "BOLT-A", "直線型", "最高速2位　／　ブースト最短",
+            104, 94, 92, 90, 84, WeaponSpec.Long, new Color(1f, .85f, .15f), normalOffsetKmh: -5),
+        new(HullType.BoltB, "BOLT-B", "高速型", "最高速1位　／　耐久低め",
             104, 99, 93, 88, 98, WeaponSpec.Rail, new Color(1f, .5f, .1f)),
         new(HullType.WispA, "WISP-A", "旋回型", "旋回1位　／　最高速低め",
             98, 106, 118, 92, 96, WeaponSpec.Spread, new Color(.3f, 1f, .45f)),

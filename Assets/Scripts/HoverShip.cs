@@ -14,8 +14,8 @@ using UnityEngine;
 public partial class HoverShip : MonoBehaviour
 {
     [Header("速度 (m/s)  ※ 1 m/s = 3.6 km/h")]
-    public float maxSpeed = BaseMax;       // 基準機で約642 km/h
-    public float boostMaxSpeed = BaseBoostMax;  // 基準機で約932 km/h
+    public float maxSpeed = ShipSpec.BaseMax;       // 基準機で約642 km/h
+    public float boostMaxSpeed = ShipSpec.BaseBoostMax;  // 基準機で約932 km/h
     public float accelRate = 0.45f;
     public float brakePower = 150f * Track.Pace;     // ブレーキの強さ（m/s を1秒で減らす量）
 
@@ -79,7 +79,7 @@ public partial class HoverShip : MonoBehaviour
     }
 
     // 基準機の値（特性の割合をかける元）
-    const float BaseMax = 155f * Track.Pace, BaseBoostMax = 225f * Track.Pace, BaseAccel = 0.45f, BaseTurn = 1.5f, BasePitch = 1.2f;
+    const float BaseAccel = 0.45f, BaseTurn = 1.5f, BasePitch = 1.2f;
     const float SlipBonus = 0.08f;   // スリップストリーム中は最高速が8%上がる
     const float HitSlow = 2.2f * Track.Pace;      // 被弾1ダメージあたりの失速（m/s、装甲100のとき）
 
@@ -233,9 +233,9 @@ public partial class HoverShip : MonoBehaviour
     public void ApplySpec(ShipSpec s,bool isPlayer)
     {
         spec = s;
-        float sp = s.speed / 100f, ac = s.accel / 100f, ha = s.handling / 100f;
-        maxSpeed = BaseMax * sp;
-        boostMaxSpeed = BaseBoostMax * sp;
+        float ac = s.accel / 100f, ha = s.handling / 100f;
+        maxSpeed = s.maxSpeed;
+        boostMaxSpeed = s.boostMaxSpeed;
         accelRate = BaseAccel * ac;
         turnRate = BaseTurn * ha;
         pitchRate = BasePitch * ha;
