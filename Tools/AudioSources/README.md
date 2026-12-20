@@ -35,17 +35,17 @@ S25（的・Tag.wav）には bart の録音を使用しています。各配布�
 | [33 metal clang sounds from cast iron pans](https://opengameart.org/content/33-metal-clang-sounds-cast-iron-pans) | cast iron clangs - Marker #11.wav | 19d6b9dd9fafe8dc | iron11.wav |
 | 同上 | cast iron clangs - Marker #15.wav | 0027ddf1b4d3e2c3 | iron15.wav |
 
-S27（敵機・Contact.wav）には Freesound で CC0 1.0 と明記された次の録音を使用しています。公開されている高音質の試聴用MP3から、SoundFileで各チャンネルの平均を取り、SciPyの `resample_poly` で48 kHzに変換。表の開始位置から300 msのみを24 bitモノラルで `Freesound` に保存しました。ハッシュは切り出し前のMP3のSHA-256先頭16桁です。
+S27（敵機・Contact.wav）は下記のCC0音源を使用しています。SoundFileで各チャンネルの平均を取り、SciPyの `resample_poly` で48 kHzに変換。表の区間を原速の24 bitモノラルで `OpenGameArt` に保存しました。ハッシュは配布ファイルの展開後、切り出し前のSHA-256先頭16桁です。
 
-| 作者と配布元 | 素材 | 開始位置 | ハッシュ | 保存名 |
+| 作者と配布元 | 録音 | 開始位置と長さ | ハッシュ | 保存名 |
 | --- | --- | --- | --- | --- |
-| [dslrguide / Metal Hit 2](https://freesound.org/people/dslrguide/sounds/321482/) | 金属製の手押し車を叩く音 | 179 ms | b518e6e80eadfb2e | 321482.wav |
-| [Lunardrive / Metal Door Slam](https://freesound.org/people/Lunardrive/sounds/48980/) | 工業用の金属扉が閉まる音 | 83 ms | 7a798e55207d20dd | 48980.wav |
-| [SamsterBirdies / Scrap metal dropping](https://freesound.org/people/SamsterBirdies/sounds/587443/) | 金属片がコンクリートに落ちる音 | 2528 ms | 81f7685390fe1e17 | 587443.wav |
+| [bart / Metal clang sounds](https://opengameart.org/content/metal-clang-sounds) | clang - Marker #6.wav | 59 msから638 ms | d600a5e3c93b0ea8 | clang06.wav |
+| [rubberduck / 75 CC0 breaking, falling, hit sfx](https://opengameart.org/content/75-cc0-breaking-falling-hit-sfx) | bfh1_metal_falling_01.ogg | 170 msから635 ms | 7071a56807c7ccf3 | metal_falling_01.wav |
+| [Black Lodge Games / 27 Metal Audio Samples](https://opengameart.org/content/27-metal-audio-samples-sfx) | rapid_clangs_01_44k_32bit_stereo.wav | 143 msから350 ms | ed822a8a1ee7a257 | rapid_clangs_01.wav |
 
 - S25（的・Tag.wav）は鉄の打音に鋳鉄の衝突を重ね、68 ms後に短い跳ね返りを入れた229 msの音です。
-- S27は金属への一撃と扉の重い衝突に、32 ms後に金属片が跳ねる音を重ねた313 msの音です。各録音の先頭2 msをフェードインします。
-- `FlightEffects.py` の `metal_impact` は原音の速度を維持し、先頭14 msをWebGL用の無音、末尾25 msをフェードにします。音量と時刻は `impacts` で指定します。
+- S27は低い打撃に3 ms後から金属の跳ね返りを重ね、56 ms後から連続する金属の響きを60％の速さで再生します。各録音の先頭0.75 msをフェードインし、最後の100 msで音量を下げます。全長は652 msです。自機が敵機に連続して命中させた場合、直前の命中から250 ms以内は間隔に応じて次の命中音を抑えます。
+- `FlightEffects.py` の `metal_impact` は先頭14 msをWebGL用の無音にします。素材の速度、音量、時刻とフェードの長さは `impacts` で指定しています。
 
 ## 2026年12月20日　NOVA-A 機関砲の連射
 

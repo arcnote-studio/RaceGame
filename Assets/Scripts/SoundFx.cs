@@ -69,6 +69,7 @@ public class SoundFx : MonoBehaviour
         rapidActive=false;
         lockUntil=0;
         hitDuckUntil=0;
+        lastRivalImpact=-1f;
         impactMix=0;
         blastUntil=0;
         menu.Stop();
@@ -222,6 +223,7 @@ public class SoundFx : MonoBehaviour
     const float SharedHeadroom=.76f;
     float RaceLockVolume => LockVolume*(1-.33f*impactMix)*(Time.time<duckUntil ? SharedHeadroom : 1);
     float hitDuckUntil, blastUntil, impactMix;
+    float lastRivalImpact=-1f;
     int hitFrame=-1, blastFrame=-1, breakFrame=-1;
     AudioClip[] shots;
     AudioClip targetHitClip, breakClip, explodeClip, dryClip, gateClip, readyClip;
@@ -355,6 +357,12 @@ public class SoundFx : MonoBehaviour
         {
             hitFrame=Time.frameCount;
             float gain=(hit.OnShip ? .97f : .86f)*(hit.destroyed ? .70f : 1f);
+            if (hit.OnShip)
+            {
+                // 直前の金属音の余韻が残る連続命中時だけ、次の一撃を抑える。
+                gain*=Mathf.Lerp(.25f,1f,(Time.time-lastRivalImpact)/.25f);
+                lastRivalImpact=Time.time;
+            }
             contact.PlayOneShot(hit.OnShip ? shipHitClip : targetHitClip,gain*ImpactRoom);
             if (!hit.destroyed) echo?.Impact(hit.OnShip ? shipHitClip : targetHitClip,gain*ImpactRoom);
         }

@@ -186,14 +186,14 @@ def plate(t, pitch, decay):
                for r,g in ((1,.68),(1.51,.43),(2.32,.32),(3.82,.25),(5.43,.12)))
 
 
-def metal_impact(cue, duration_ms, peak, strikes, attack_ms=0):
-    """Mix recorded hits at natural pitch. Retain the 14 ms WebGL attack guard."""
+def metal_impact(cue, duration_ms, peak, strikes, attack_ms=0, fade_ms=25):
+    """Mix recorded hits with a 14 ms WebGL attack guard."""
     samples = np.zeros(round(duration_ms * RATE / 1000))
-    for source, trim_ms, delay_ms, gain in strikes:
+    for source, trim_ms, delay_ms, gain, speed_pct in strikes:
         raw, sr = sf.read(SOURCES / source, always_2d=True)
         start = round((14 + delay_ms) * RATE / 1000)
         trim = round(trim_ms * sr / 1000)
-        mono = resample_poly(raw[trim:].mean(axis=1), RATE, sr)
+        mono = resample_poly(raw[trim:].mean(axis=1), RATE * 100, sr * speed_pct)
         layer = mono[:len(samples) - start]
         if len(layer) != len(samples) - start:
             raise ValueError(f"Recording too short for {cue}: {source}")
@@ -201,7 +201,7 @@ def metal_impact(cue, duration_ms, peak, strikes, attack_ms=0):
             ramp = round(attack_ms * RATE / 1000)
             layer[:ramp] *= np.linspace(0, 1, ramp)
         samples[start:] += layer * (gain / np.max(np.abs(layer)))
-    fade = round(.025 * RATE)
+    fade = round(fade_ms * RATE / 1000)
     samples[-fade:] *= np.linspace(1, 0, fade)
     samples *= peak / np.max(np.abs(samples))
     sf.write(OUT / (cue + ".wav"), samples, RATE, subtype="PCM_16")
@@ -209,18 +209,18 @@ def metal_impact(cue, duration_ms, peak, strikes, attack_ms=0):
 
 
 def impacts():
-    # Recording, start in recording (ms), delay from impact (ms), relative peak.
+    # Recording, trim (ms), delay (ms), relative peak, playback speed (%).
     metal_impact("Tag", 229, .79, [
-        ("OpenGameArt/clang03.wav", 0, 0, .74),
-        ("OpenGameArt/iron11.wav", 0, 0, 1.0),
-        ("OpenGameArt/iron15.wav", 0, 68, .64),
+        ("OpenGameArt/clang03.wav", 0, 0, .74, 100),
+        ("OpenGameArt/iron11.wav", 0, 0, 1.0, 100),
+        ("OpenGameArt/iron15.wav", 0, 68, .64, 100),
     ])
-    # Short steel hit, low door slam and a delayed rattle of loose metal.
-    metal_impact("Contact", 313, .735, [
-        ("Freesound/321482.wav", 0, 0, 1.0),
-        ("Freesound/48980.wav", 0, 0, 1.07),
-        ("Freesound/587443.wav", 0, 32, 1.0),
-    ], attack_ms=2)
+    # Let the loose metal settle and the second clang ring past the first hit.
+    metal_impact("Contact", 652, .65, [
+        ("OpenGameArt/clang06.wav", 0, 0, 1.0, 100),
+        ("OpenGameArt/metal_falling_01.wav", 0, 3, .88, 100),
+        ("OpenGameArt/rapid_clangs_01.wav", 0, 56, .86, 60),
+    ], attack_ms=.75, fade_ms=100)
 
     # Destruction: the initial hit is played by the game. Leave room for it.
     t = clock(.635)
