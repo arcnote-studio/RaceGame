@@ -19,6 +19,7 @@ public sealed partial class Airframe
 
     readonly MeshRenderer hull, jets;
     readonly MeshFilter hullFilter, jetFilter;
+    internal MeshFilter Body => hullFilter;
     readonly MaterialPropertyBlock paint = new MaterialPropertyBlock();
     readonly MaterialPropertyBlock shellPaint = new MaterialPropertyBlock();
     static readonly int Heat = Shader.PropertyToID("_ImpactHeat");

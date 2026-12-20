@@ -217,6 +217,7 @@ public partial class HoverShip : MonoBehaviour
     public float ArcFactor => OnWall ? 1 : 1/(1-Mathf.Clamp(track.CurvatureH(Progress)*X,-.34f,.38f));
     float pitchVisual;
     Airframe model;
+    internal MeshFilter Body => model.Body;
     internal void DrawRollWake(ShotTrails trails, bool player)
     {
         if (model.Rolling) trails.RollWake(transform, model, player);

@@ -1,10 +1,6 @@
-// 結晶上の反射点からの距離。鏡面とその像を横切る光を同じ位置で計算する。
-half3 CrystalSheen(float3 offset, float4 sweep, half strength)
+// 光の帯の位置は結晶の表面と反射方向だけで決まる。
+half CrystalSheen(float3 surfacePos, half3 reflected)
 {
-    half falloff=saturate(1-dot(offset,offset)*.000105);
-    half x=dot(offset,sweep.xyz)+sweep.w;
-    half band=saturate(1-abs(x)*1.6);
-    half rim=saturate(1-abs(x-.78)*11);
-    half3 light=half3(.025,.075,.16)+half3(.16,.42,.64)*(band*band+.38*rim);
-    return light*(strength*falloff*falloff);
+    float facet=dot(surfacePos,float3(.023,.028,.011))+reflected.x*5;
+    return abs(frac(facet*.19)-.5);
 }
