@@ -505,6 +505,8 @@ public class GameBootstrap : MonoBehaviour
         {
             var racer=order[i];
             racer.position=i+1;
+            // 得点順位やCPUの速度補正とは別に、全難易度で自機とCPUに同じ回復補正を使う。
+            racer.ship.RechargeAssist = racer.finished ? 0f : Mathf.InverseLerp(3, ShipCount, racer.position);
             if(racer.ai!=null) racer.ai.place=racer.position;
         }
     }

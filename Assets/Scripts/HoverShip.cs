@@ -36,6 +36,8 @@ public partial class HoverShip : MonoBehaviour
     public float boostDrain = 30f;
     public float regen = 12f;
     public float regenDelay = 0.6f;
+    internal float RechargeAssist { get; set; } // 1〜3位は0、4位から段階的に増えて8位で1
+    float BoostRegenRate => regen * (1f + .20f * RechargeAssist);
 
     [Header("チューブ（磁力で壁に張り付く）")]
     public float rideGap = .54f;
@@ -198,7 +200,7 @@ public partial class HoverShip : MonoBehaviour
     float StartEnergy => Mathf.Min(maxEnergy, boostDrain * TapDuration);
     public bool BoostReady => !BoostOverheated && Energy > 0f && (manualBoost || Energy >= StartEnergy);
     public float BoostRecoverySeconds => BoostReady ? 0f : Mathf.Max(0, regenWait) +
-        Mathf.Max(0, (BoostOverheated ? maxEnergy : StartEnergy) - Energy) / regen;
+        Mathf.Max(0, (BoostOverheated ? maxEnergy : StartEnergy) - Energy) / BoostRegenRate;
     public float SteerVisual { get; private set; }
     public float Impact { get; private set; }
     public float KmH => Speed * 3.6f;
@@ -418,7 +420,7 @@ public partial class HoverShip : MonoBehaviour
             regenWait -= wait;
             dt -= wait;
         }
-        Energy = Mathf.Min(maxEnergy, Energy + regen * dt);
+        Energy = Mathf.Min(maxEnergy, Energy + BoostRegenRate * dt);
         if (Energy >= maxEnergy) BoostOverheated = false;
     }
 

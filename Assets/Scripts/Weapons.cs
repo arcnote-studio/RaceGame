@@ -362,8 +362,9 @@ public partial class MainCannon : MonoBehaviour
     float cooldown, gunWait;
     bool side, bufferedShot;
     public float ShotFlash { get; private set; }
+    float GunRegenRate => gunRegen * (1f + .10f * ship.RechargeAssist);
     public float RecoverySeconds => !Overheated ? 0f :
-        Mathf.Max(0f, gunWait) + Mathf.Max(0f, RestartEnergy - GunEnergy) / Mathf.Max(.01f, gunRegen);
+        Mathf.Max(0f, gunWait) + Mathf.Max(0f, RestartEnergy - GunEnergy) / Mathf.Max(.01f, GunRegenRate);
 
     const int MeshPool = 36;
     const float ShotLifetime = 1.4f;
@@ -453,7 +454,7 @@ public partial class MainCannon : MonoBehaviour
     {
         ShotFlash=Mathf.MoveTowards(ShotFlash,0,dt*9);
         gunWait-=dt;
-        if (gunWait<=0) GunEnergy=Mathf.Min(MaxGunEnergy,GunEnergy+gunRegen*dt);
+        if (gunWait<=0) GunEnergy=Mathf.Min(MaxGunEnergy,GunEnergy+GunRegenRate*dt);
         if (Overheated && GunEnergy>=RestartEnergy) Overheated=false;
         if (ship.Recovering || owner.finished)
         {
