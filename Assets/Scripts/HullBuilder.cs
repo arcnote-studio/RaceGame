@@ -38,7 +38,8 @@ internal sealed class HullBuilder
         var jets = RaceArt.Own(h.plume.ToMesh(type + " thrust"));
         jets.SetUVs(1, h.flow);
         jets.SetUVs(2, h.flare);
-        jets.bounds = new Bounds(new Vector3(0,0,-2), new Vector3(14,7,19));
+        // 頂点シェーダーが広げるターボ点火直後の外縁まで描画範囲に含める。
+        jets.bounds = new Bounds(new Vector3(0,0,-4), new Vector3(30,8,22));
         return new Airframe.Design(h.m.Bake(type.ToString()), jets, color, h.m.RightTip());
     }
 

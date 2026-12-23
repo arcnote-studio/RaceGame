@@ -305,7 +305,7 @@ public sealed class RaceBursts : MonoBehaviour
         float amount=ship.ThrustPulse;
         if(amount<=.001f) return;
         float t=ship.LaunchAge;
-        Color tint=ship.DriftTurboActive ? new Color(.92f,.032f,1) : ship.GateActive ? Gold : Ice;
+        Color tint=ship.DriftTurboActive ? ship.ExhaustColor.linear : ship.GateActive ? Gold : Ice;
         for(int i=0;i<44;i++)
         {
             float a=i*2.39996f;

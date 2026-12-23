@@ -1090,7 +1090,7 @@ public partial class RaceHUD : MonoBehaviour
         var thumb=p+touchStick*StickRange;
         Icon(4,new Vector2(thumb.x,h-thumb.y),u*.106f,.85f);
         Pad(0,FireCenter,FireR,ShipInput.Fire || gun.ShotFlash>.35f,!gun.Overheated);
-        Color turboTint=new Color(1,.47f,.94f);
+        Color turboTint=Color.Lerp(ship.ExhaustColor,Color.white,.36f);
         Pad(1,BoostCenter,BoostR,ShipInput.Boost || ship.BoostButtonActive,ship.BoostReady && !ship.DriftTurboActive);
         Label(BoostLabelRect,"BOOST",.03f,middle,ship.BoostOverheated ? hot : ship.DriftTurboActive ? turboTint :
             !ship.BoostReady || ship.BoostButtonActive ? Lemon : Color.white,true);

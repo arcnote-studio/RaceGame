@@ -28,9 +28,11 @@ public sealed partial class Airframe
     static readonly int PanelTint = Shader.PropertyToID("_PanelTint");
     static readonly int Length = Shader.PropertyToID("_Length");
     static readonly int Turbo = Shader.PropertyToID("_DriftTurbo");
+    static readonly int TurboBurst = Shader.PropertyToID("_TurboBurst");
     static readonly int Reverse = Shader.PropertyToID("_Reverse");
     internal const float RollDuration = .67f;
     internal const float WakeDuration = .15f;
+    internal Color ExhaustColor { get; private set; }
     internal Vector3 WingTip { get; private set; }
     float rollStart = -1f, turn, lift;
     internal bool Rolling => rollStart >= 0;
@@ -74,7 +76,8 @@ public sealed partial class Airframe
         shellPaint.SetVector(PanelTint,colors.panel);
         shellPaint.SetColor(Tint,colors.stripe);
         hull.SetPropertyBlock(shellPaint);
-        paint.SetColor(Tint,RaceArt.Fleet[spec.hull].glow);
+        ExhaustColor=RaceArt.Fleet[spec.hull].glow;
+        paint.SetColor(Tint,ExhaustColor);
     }
 
     // 塗装と噴射光の設定を残し、被弾した機体の外装だけを発光させる。
@@ -153,6 +156,7 @@ public sealed partial class Airframe
         float length = brake ? .36f : 1.42f + speed * 2.08f + (boost ? 1.78f : 0f) + surge*2.2f;
         paint.SetFloat(Length, length+turbo*1.4f);
         paint.SetFloat(Turbo,turbo);
+        paint.SetFloat(TurboBurst,turbo*surge);
         paint.SetFloat(Reverse, brake ? 1f : 0f);
         jets.SetPropertyBlock(paint);
     }

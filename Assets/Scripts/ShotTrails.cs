@@ -125,7 +125,7 @@ public sealed class ShotTrails : MonoBehaviour
         }
     }
 
-    // 翼端から2色の細い光跡を伸ばす。遠い相手は噴射口の色だけで示す。
+    // 翼端から噴射口と同色の細い光跡を伸ばす。遠い相手は噴射口の色だけで示す。
     internal void DriftWake(HoverShip ship,Vector3 tip,bool player)
     {
         var tr=ship.transform;
@@ -133,18 +133,20 @@ public sealed class ShotTrails : MonoBehaviour
         if (depth<4 || depth>220 || (!player && depth<=10)) return;
         float weight=ship.DriftTurboLight*(player ? 1 : .66f*Mathf.InverseLerp(220,100,depth));
         float length=Mathf.Min(9,depth*.69f)*Mathf.Clamp01(ship.LaunchAge*12);
+        // 頂点色は噴射材質の _Tint と同じリニア色で渡す。
+        Color color=ship.ExhaustColor.linear;
         int steps=player?8:4;
         for(int side=-1;side<=1;side+=2)
         {
             Vector3 root=tr.TransformPoint(new Vector3(side*tip.x,tip.y,tip.z));
             Vector3 axis=tr.right*side;
-            Glow(root,.36f,new Color(1,.025f,.68f,weight));
+            color.a=weight;
+            Glow(root,.36f,color);
             for(int i=0;i<=steps;i++)
             {
                 float u=i/(float)steps;
                 Vector3 p=root-ship.MoveDir*(u*length)+axis*(.35f*u*u);
-                float fade=weight*(1-u);
-                var color=new Color(1-.66f*u,.025f,.5f+.5f*u,fade);
+                color.a=weight*(1-u);
                 Pair(p,axis*(.21f-.12f*u),color,u,0,i>0);
             }
         }
