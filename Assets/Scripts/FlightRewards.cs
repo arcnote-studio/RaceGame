@@ -16,7 +16,7 @@ internal static class FlightRewards
         public bool Available => FlightLog.EarnedCount>=required || FlightLog.Unlocked>=required;
     }
 
-    internal static readonly Choice[] Paints = { new("標準"), new("ナイト",10), new("フレア",30), new("クラウン",50) };
+    internal static readonly Choice[] Paints = { new("標準"), new("ナイト",10), new("フレア",30), new("クラウン",FlightLog.Awards.Length) };
     internal static readonly Choice[] Voices = { new("標準"), new("男性",20,"Male"), new("ポップ",40,"Pop") };
     const string VoiceKey="flight.announcer";
     static string PaintKey(HullType hull) => "flight.paint."+(int)hull;

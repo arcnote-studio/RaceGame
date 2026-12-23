@@ -29,7 +29,7 @@ public static class FlightLog
         new(9,1,"一番乗り","走行1位でゴール"),
         new(10,1,"二冠","走行・得点ともに1位"),
         new(11,1,"逆転勝利","走行2位以下で得点1位"),
-        new(12,1,"大逆転","着順より得点順位が3つ以上上",3),
+        new(12,1,"大逆転","走行4着以下で得点1位"),
         new(51,1,"先頭の常連","通算50回、走行1位でゴール",50),
         new(52,1,"最速の翼","通算100回、走行1位でゴール",100),
         new(53,1,"勝利の常連","通算50回、得点1位",50),
@@ -136,7 +136,7 @@ public static class FlightLog
         Array.Resize(ref data.medals,data.scores.Length);
         Array.Resize(ref data.ships,ShipSpec.All.Length*Levels);
         Array.Resize(ref data.values,Goals.Length-1);
-        if (data.revision==0) UpgradeLegacy();
+        if (data.revision<2) UpgradeLegacy();
         // 旧シングルには機体・着順の情報がないため、点数で確認できる条件だけ引き継ぐ。
         for (int i=0;i<data.scores.Length;i++)
         {
@@ -149,15 +149,26 @@ public static class FlightLog
     // 旧版は達成値で記録が止まる。残っている数値だけを移し、解放済み特典は維持する。
     static void UpgradeLegacy()
     {
-        int[] oldGoals={
+        // A01から保存番号順。旧50件版と、A13を除いた54件版の解放数を条件変更前に復元。
+        bool original=data.revision==0;
+        int[] oldGoals=original ? new int[] {
             1,10,50,6,24,8, 1,1,1,1,1,3, 8000,12000,16000,100000,4,24,
             1,10,100,1,3,20, 1,10,3,1,1,1, 1,1,1,1,4,1,
             1,30,6000,1,12,40, 500,8,3,1,1,1, 1,30
+        } : new int[] {
+            1,10,50,6,24,8, 1,1,1,1,1,3, 0,12000,16000,100000,8,24,
+            1,10,1000,1,3,100, 1,30,3,1,1,1, 1,1,1,1,4,1,
+            1,30,6000,1,12,40, 500,8,3,1,1,1, 1,30, 50,100,50,100,1000000
         };
         int count=0;
-        for(int i=0;i<oldGoals.Length;i++) if(data.values[i]>=oldGoals[i]) count++;
-        data.unlocked=count/10*10;
-        data.revision=1;
+        for(int i=0;i<oldGoals.Length;i++)
+            if(oldGoals[i]>0 && data.values[i]>=oldGoals[i]) count++;
+        data.unlocked=Math.Max(data.unlocked,count/10*10);
+        if(data.unlocked>=50) data.unlocked=54; // 旧条件で解放済みのクラウン
+        // 以前の順位差だけでは得点1位を確認できない。「伏兵」の獲得記録は新条件を満たす。
+        data.values[12-1]=Saved(48)>0 ? 1 : 0;
+        data.revision=2;
+        if(!original) return;
         // 機体別ベストから再計算する。旧版の同条件の進捗も引き継ぐ。
         data.values[17-1]=Saved(44);
         Best(21,Saved(43));
@@ -221,7 +232,7 @@ public static class FlightLog
         if (place==1) { Best(8,1); Add(53); Add(54); }
         if (player.finishPos==1) { Best(9,1); Add(51); Add(52); }
         if (place==1) Best(player.finishPos==1?10:11,1);
-        Best(12,player.finishPos-place);
+        if (player.finishPos>=4 && place==1) Best(12,1);
         PersonalBest(player.Score);
         Add(16,player.Score); Add(55,player.Score);
 
