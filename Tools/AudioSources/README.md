@@ -70,15 +70,16 @@ DOD_103592374の1024×576、1769k版の第1音声を先頭からFFmpegで48 kHz�
 
 | 番号 | 用途 | 出典 | ファイル名 | ハッシュ | 先頭カット | 収録時間 | 収録先 |
 | --- | --- | --- | --- | --- | ---: | ---: | --- |
-| S08 | 滝の水しぶき | [rubberduck / 40 Water, Splash & Slime SFX](https://opengameart.org/content/40-cc0-water-splash-slime-sfx) | splash_08.ogg | fd4c9c8fbfe4ac73 | 17 ms | 680 ms | Spray.wav |
+| S08 | 滝の水しぶき | [Joseph SARDIN / BigSoundBank, Splash, Big #3](https://bigsoundbank.com/splash-big-3-s1521.html) | BigSoundBank/1521.flac | f73dbea09e51d713 | 407 ms | 1,066 ms | Spray.wav |
 | S20 | 拡散弾 | [Kenney / sci-fi-sounds](https://kenney.nl/assets/sci-fi-sounds) | laserSmall_003.ogg | cfa4391ca280933f | 0 ms | 302 ms | ShotWIDE.wav |
 | S21 | ビーム起動 | [Kenney / sci-fi-sounds](https://kenney.nl/assets/sci-fi-sounds) | laserRetro_002.ogg | df6112dc4eba5444 | 0 ms | 269 ms | BeamStart.wav |
 | S24 | 高威力弾 | [Kenney / sci-fi-sounds](https://kenney.nl/assets/sci-fi-sounds) | laserLarge_001.ogg | e678aca631495b7d | 0 ms | 310 ms | ShotSURGE.wav |
 | S28 | 自機の被弾 | [rubberduck / 75 CC0 breaking, falling, hit sfx](https://opengameart.org/content/75-cc0-breaking-falling-hit-sfx) | bfh1_metal_falling_02.ogg | e40e73a05a9b1ae7 | 18 ms | 588 ms | HullHit.wav |
 | S32 | 空撃ち | [SpringySpringo / Gun reload sounds](https://opengameart.org/content/gun-reload-sounds) | shotguncock_0.wav | 33e007321ba83301 | 78 ms | 304 ms | Dry.wav |
 
-`Tools/FlightEffects.py` の `use_recording` で1点ずつモノラル化し、音程と再生速度を保って48 kHz・16 bitに変換します。WebGL版で冒頭の約12 msが弱くなるため、収録時間には先頭の無音14 msを含めています。使用箇所の音量を調整し、末尾10 msをフェードします。別の音を合成したり重ねたりする処理はありません。
+`Tools/FlightEffects.py` の `use_recording` でS08以外の5点をモノラル化し、音程と再生速度を保って48 kHz・16 bitに変換します。WebGL版で冒頭の約12 msが弱くなるため、収録時間には先頭の無音14 msを含めています。使用箇所の音量を調整し、末尾10 msをフェードします。別の音を合成したり重ねたりする処理はありません。
 
+- S08は同じスクリプトの waterfall() で再生成できます。[原音](https://bigsoundbank.com/UPLOAD/flac/1521.flac) は48 kHz・24 bitモノラルのCC0録音です。水に物が当たる最初の衝撃を外し、155 Hzのハイパスフィルターと音量調整で水流から余韻までをつなぎました。音程・速度は原音のままです。ゲーム内では効果音の設定に0.66を掛け、1周につき1回再生します。
 - S21の起動音に続くS22の照射ループは変更していません。
 - S28は金属が落ちて何度もぶつかる音です。rubberduckの `sfx_breaking_and_falling.zip` に収録されています。
 - S32はSpringySpringoのエアソフトガン録音のうち、機構が動いて戻る箇所を使います。

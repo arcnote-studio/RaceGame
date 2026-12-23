@@ -23,6 +23,18 @@ Shader "RaceGame/Spark"
             }
             half4 frag(V i):SV_Target
             {
+                // 滝の飛沫。水煙は縁をぼかし、細かな粒には丸い先端と水色の透けを残す。
+                if (i.uv.y < -1.5h)
+                {
+                    bool mist=i.uv.y < -4.5h;
+                    half2 p=i.uv+half2(0,mist?6:3);
+                    half r2=dot(p,p);
+                    half soft=saturate(1-r2);
+                    half bead=(1-smoothstep(.36h,1.h,r2))*(.64h+.34h*p.y);
+                    half alpha=i.color.a*(mist ? soft*soft : bead);
+                    half gleam=smoothstep(.08h,.57h,p.y-.32h*p.x);
+                    return half4(lerp(i.color.rgb,half3(1,1,1),gleam)*alpha,alpha);
+                }
                 // 被弾時の周辺光。四隅を濃く、内側に向かって滑らかに透明にする。
                 if (i.uv.y>1.5h)
                 {

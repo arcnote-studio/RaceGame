@@ -332,18 +332,61 @@ public sealed class RaceBursts : MonoBehaviour
         }
     }
 
-    // 水の幕をくぐった後は、細かいしぶきが画面の外へ流れる。
+    int fallsLap;
+    float fallsStart=-1;
+
+    // 通過したフレームで一度だけ鳴らす。高速飛行中も同じ長さの飛沫を残す。
     void Spray(float distance)
     {
-        if(distance< -8 || distance>88) return;
-        float wet=Mathf.SmoothStep(0,1,(distance+8)/16)*(1-Mathf.SmoothStep(0,1,distance/88));
-        for(int i=0;i<42;i++)
+        if (distance>=0 && distance<48 && fallsLap!=game.lap)
         {
-            float a=i*2.39996f;
-            float reach=.36f+.64f*Mathf.Repeat(i*.431f,1)+.006f*distance;
-            var axis=view.right*Mathf.Cos(a)*1.45f+view.up*Mathf.Sin(a);
-            var p=view.position+view.forward*3+axis*(2.1f*reach);
-            Ray(p-axis*.3f+view.up*.08f,p,.032f,new Color(.57f,.88f,1),wet*.62f);
+            fallsLap=game.lap;
+            fallsStart=Time.time;
+            game.Sound.PlayWaterfall();
+        }
+        float age=Time.time-fallsStart;
+        if (age>=.68f) return;
+
+        var right=view.right;
+        var up=view.up;
+        var forward=view.forward;
+        var root=game.ship.transform.position;
+        float depth=Vector3.Dot(root-view.position,forward);
+        // 両翼の外側から水煙と水滴。機体の移動に対して後ろに流れ、上がった粒は弧を描いて落ちる。
+        for (int i=0;i<156;i++)
+        {
+            bool mist=i<32;
+            float side=(i&1)==0 ? -1 : 1;
+            float size=Mathf.Repeat(.7548777f*i+.35f,1);
+            float arc=Mathf.Repeat(.5698403f*i+.15f,1);
+            float speed=Mathf.Repeat(.3247179f*i+.74f,1);
+            float delay=Mathf.Repeat(.4142136f*i,1)*(mist?.076f:.14f);
+            float t=age-delay;
+            float life=mist?.16f+.13f*size:.29f+.24f*speed;
+            if(t<0 || t>=life) continue;
+            float f=t/life;
+            float drag=1/(1+1.9f*t);
+            var launch=new Vector2(side*(8+speed*19),-5+arc*24);
+            var offset=new Vector2(side*(1.14f+.83f*size),.22f*(arc-.5f))+launch*(t*drag);
+            offset.y-=11*t*t;
+            var center=root+right*offset.x+up*offset.y-forward*(depth*(.07f+.58f*f));
+            var dir=(launch*(drag*drag)-Vector2.up*(22*t)).normalized;
+            float radius=mist ? .29f+.29f*size+1.8f*t : (.025f+.093f*size*size)*(1-.43f*f);
+            float length=mist ? radius*1.54f : radius*(1.26f+(1-f)*(1.4f+speed*2.6f));
+            var axis=(right*dir.x+up*dir.y)*length;
+            var edge=(up*dir.x-right*dir.y)*radius;
+            float fade=Mathf.Clamp01(1.3f*(1-f))*Mathf.Clamp01((t+.01f)*47);
+            var color=new Color(.52f+.31f*arc,.85f+.13f*arc,1,fade*(mist?.38f:.92f));
+            // 同じメッシュ内で負のUVを水専用に使う。粒ごとのオブジェクトは作らない。
+            int start=points.Count;
+            points.Add(center-axis-edge); points.Add(center-axis+edge);
+            points.Add(center+axis+edge); points.Add(center+axis-edge);
+            float v=mist ? -6 : -3;
+            coords.Add(new Vector2(-1,v-1)); coords.Add(new Vector2(1,v-1));
+            coords.Add(new Vector2(1,v+1)); coords.Add(new Vector2(-1,v+1));
+            for (int j=0;j<4;j++) colors.Add(color);
+            triangles.Add(start); triangles.Add(start+1); triangles.Add(start+2);
+            triangles.Add(start); triangles.Add(start+2); triangles.Add(start+3);
         }
     }
 
@@ -437,7 +480,7 @@ public sealed class RaceBursts : MonoBehaviour
             foreach (var item in strikes) if (item.end>Time.time) Impact(item);
             Passage(game.ship);
             Thrust(game.ship);
-            Spray(game.track.DistancePastFalls(game.ship.Progress));
+            if (game.track.CourseId==Track.JadeRiftId) Spray(game.track.DistancePastFalls(game.ship.Progress));
         }
         if(game.phase==GameBootstrap.Phase.Race)
         {

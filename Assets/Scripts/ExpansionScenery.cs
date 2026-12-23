@@ -37,7 +37,8 @@ sealed partial class ExpansionScenery
         var bounds=t.GetBounds();
         var c=bounds.center;
         c.y=ground;
-        if(id!=Garden && id!=Core && id!=Storm)
+        if(id==Coral) mesh.Lagoon(ground);
+        else if(id!=Garden && id!=Core && id!=Storm)
         {
             Vector3 w=R*(bounds.extents.x+2500),d=F*(bounds.extents.z+2500);
             mesh.Face(c-w-d,c-w+d,c+w+d,c+w-d,new Color32(255,255,255,Water));

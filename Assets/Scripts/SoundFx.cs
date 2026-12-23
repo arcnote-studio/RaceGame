@@ -214,7 +214,7 @@ public class SoundFx : MonoBehaviour
     }
     bool wasBoosting, wasHot;
     float thrustMix, shotUntil, ignitionUntil;
-    int lastGate, lastWaterLap;
+    int lastGate;
     AudioSource thrust;
     AudioClip burnClip, sprayClip;
     AudioSource gunSrc, contact, rivalBurst, lockTone;
@@ -345,6 +345,12 @@ public class SoundFx : MonoBehaviour
         contact.PlayOneShot(explodeClip,gain*ImpactRoom);
         echo?.Impact(explodeClip,gain*ImpactRoom);
         blastUntil=Time.time+.38f;
+    }
+
+    internal void PlayWaterfall()
+    {
+        if (!Blocked && !game.Paused && !game.ChangingScene && FxGain>0)
+            oneShot.PlayOneShot(sprayClip,.66f);
     }
 
     void PlayMissileBurst()
@@ -759,12 +765,6 @@ public class SoundFx : MonoBehaviour
             lastGate = ship.GatePasses;
             Ignite(gate,pitch);
             if(gate && ship.LastGateSuper && FxGain>0) oneShot.PlayOneShot(burnClip,.45f);
-        }
-        float spray=game.track.DistancePastFalls(ship.Progress);
-        if(spray>=0 && spray<48 && lastWaterLap!=game.lap)
-        {
-            lastWaterLap=game.lap;
-            oneShot.PlayOneShot(sprayClip,.8f);
         }
         if (ship.BoostOverheated != wasHot)
         {

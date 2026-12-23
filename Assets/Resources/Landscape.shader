@@ -37,8 +37,21 @@ Shader "RaceGame/Landscape"
             {
                 Varyings o;
                 o.world=TransformObjectToWorld(v.pos.xyz);
-                o.clip=TransformWorldToHClip(o.world);
                 o.normal=TransformObjectToWorldNormal(v.normal);
+                if(abs(_Route-14)<.5 && v.color.a>.7h && v.color.a<.9h)
+                {
+                    // 格子だけをカメラに追従させ、波の位相はワールド座標で固定する。
+                    o.world.xz+=floor(_WorldSpaceCameraPos.xz/8)*8;
+                    float2 delta=o.world.xz-_WorldSpaceCameraPos.xz;
+                    float nearSea=1-smoothstep(165,307,length(delta));
+                    float3 kx=float3(.082,-.053,.181), kz=float3(.042,.141,-.091);
+                    float3 phase=o.world.x*kx+o.world.z*kz-_Time.y*float3(.95,1.22,1.43);
+                    float3 height=float3(.52,.26,.10)*nearSea;
+                    float3 slope=height*cos(phase);
+                    o.world.y+=dot(height,sin(phase));
+                    o.normal=normalize(float3(-dot(kx,slope),1,-dot(kz,slope)));
+                }
+                o.clip=TransformWorldToHClip(o.world);
                 o.uv=v.uv;
                 o.color=v.color;
                 return o;
@@ -134,7 +147,7 @@ Shader "RaceGame/Landscape"
                 return lerp(lerp(variation(grid),variation(grid+float2(1,0)),f.x),
                     lerp(variation(grid+float2(0,1)),variation(grid+1),f.x),f.y);
             }
-            half3 river(float3 w,half3 v)
+            half3 river(float3 w,half3 v,half3 n)
             {
                 float t=_Time.y;
                 float2 drift=float2(.31*t,-.175*t);
@@ -183,6 +196,15 @@ Shader "RaceGame/Landscape"
                     sea+=half3(1,.91,.73)*glitter*(.21+3.5*pow(saturate(shine),12));
                     half3 sky=VistaStrip(Longitude(-v)*2+_Route*.177+(wave-.5)*.031,.39+.84*v.y+swell*.051,2);
                     sea+=half3(.104,.34,.27)*smoothstep(.56,.84,reflection)*swell;
+                    if(abs(_Route-14)<.5)
+                    {
+                        // 波の斜面で空の映り込みを変え、波頭には途切れた白い反射を走らせる。
+                        float face=dot(n.xz,float2(.82,-.57));
+                        float crest=smoothstep(.018,.084,face+.035*(wave-.5));
+                        sea*=1+1.86*face;
+                        sea+=half3(.44,.78,.83)*crest*smoothstep(.37,.84,.65*wave+.35*swell);
+                        fresnel=pow(1-saturate(dot(v,n)),3);
+                    }
                     water=lerp(sea,sky*.8,.074+.72*fresnel);
                 }
                 else
@@ -233,7 +255,7 @@ Shader "RaceGame/Landscape"
                     col+=half3(.68,.36,.29)*sky*(.06+.51*shine);
                 }
                 else if(i.color.a<.7) col=stone(i.world,n);
-                else if(i.color.a<.9) col=river(i.world,v);
+                else if(i.color.a<.9) col=river(i.world,v,n);
                 else
                 {
                     half grains=SAMPLE_TEXTURE2D(_Gneiss,sampler_Gneiss,PanelUV(i.world,n)*.024).g;

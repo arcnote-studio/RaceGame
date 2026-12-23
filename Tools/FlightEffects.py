@@ -443,6 +443,19 @@ def interface():
     save("TitleHit",tail(x,1685,.58,.32),.73,2.01)
 
 
+def waterfall():
+    """JADE RIFT. One continuous splash, retaining the pitch and rate of the recording."""
+    raw, sr = sf.read(SOURCES / "BigSoundBank/1521.flac")
+    assert sr == RATE and raw.ndim == 1
+    # Skip the stone's initial thud. Ride the quieter rush up to the second crest.
+    t = clock(1.066)
+    start = round(.407 * RATE)
+    water = sosfilt(butter(2, 155, btype="highpass", fs=RATE, output="sos"), raw[start:start+len(t)])
+    water *= np.interp(t, [0, .005, .09, .21, .31, .38, .48, .61, .79, 1.066],
+                          [0, 1.1, 1.4, 2.35, 2.65, 2.4, 1.30, 1.14, .84, 0])
+    save_attack("Spray", water, .76, 1.86)
+
+
 def flight():
     # A soft jet bed. All noise fields and their modulations wrap at the same length.
     for i, (name, duration, low, mid, top, peak) in enumerate([
@@ -482,7 +495,7 @@ def flight():
     x += .23*later(band(t,1703,161,1270)*env(t,.022,.091),.083)
     save("Ignition",tail(x,1704,.22,.21),.78,2.75)
 
-    use_recording("Spray", "OpenGameArt/splash_08.ogg", 680, 0.93, trim_ms=17)
+    waterfall()
 
 
 def audition(path):
@@ -533,7 +546,7 @@ def audition(path):
     play(26.03,"Burn",.42,1.56,True)
     play(27.63,"Brake",.26,1.07,True)
     play(28.76,"Ignition",.60)
-    play(29.79,"Spray",.80)
+    play(29.79,"Spray",.66)
     play(30.98,"Gate",.94)
     for at,name,gain in [(32.45,"TitleHit",.85),(34,"Select",.32),(34.51,"Accept",.32),
                          (35.33,"Count",.24),(36.33,"Count",.24),(37.33,"Count",.24),

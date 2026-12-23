@@ -35,6 +35,26 @@ sealed class LandscapeBatch : MeshBuilder
         Flush("Water");
     }
 
+    // CORAL REEFだけ、カメラ周辺を8m間隔で分割。最外周は水平線まで伸ばす。
+    public void Lagoon(float height)
+    {
+        const int extent=41, stride=extent*2+1;
+        static float Offset(int n) => Mathf.Abs(n)==extent ? n*200 : n*8;
+        for (int z=-extent;z<=extent;z++)
+        for (int x=-extent;x<=extent;x++)
+        {
+            int i=verts.Count;
+            verts.Add(new Vector3(Offset(x),height,Offset(z)));
+            normals.Add(Vector3.up);
+            colors.Add(new Color32(255,255,255,Water));
+            uvs.Add(Vector2.zero);
+            if (x==-extent || z==-extent) continue;
+            tris.Add(i-stride-1); tris.Add(i-1); tris.Add(i);
+            tris.Add(i-stride-1); tris.Add(i); tris.Add(i-stride);
+        }
+        Flush("Lagoon");
+    }
+
     public void Face(Vector3 a,Vector3 b,Vector3 c,Vector3 d,Color32 color)
     {
         AddQuad(a,b,c,d,Vector3.Cross(b-a,d-a).normalized);
