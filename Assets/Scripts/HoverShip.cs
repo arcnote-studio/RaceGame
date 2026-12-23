@@ -30,7 +30,9 @@ public partial class HoverShip : MonoBehaviour
     public float driftSideBonus = 1.3f; // ドリフト中は機首が速く回る
     public float driftBrakeScale = .175f; // 通常のバリア減速の17.5%
     public float driftExitBoost = 80f / 3.6f; // km/h → m/s
-    const float DriftChargeTime = .30f;
+    internal const float DriftChargeTime = .30f;
+    internal const float DriftTurboCost = 15f;
+    internal const float DriftTurboDuration = 1.5f;
     const float DriftBrakeGrace = .15f;
 
     [Header("ブースト・バリア共通エネルギー")]
@@ -95,7 +97,7 @@ public partial class HoverShip : MonoBehaviour
     public float Energy { get; private set; }
     bool manualBoost;
     internal bool BoostButtonActive => manualBoost || RocketActive;
-    public bool Boosting => BoostButtonActive || GateActive;
+    public bool Boosting => BoostButtonActive || GateActive || DriftTurboActive;
     // 実際に点火した時だけ、カメラ・噴射・風圧を同じタイミングで動かす。
     float launchTime=-1;
     public float LaunchAge => Time.time-launchTime;
@@ -119,7 +121,7 @@ public partial class HoverShip : MonoBehaviour
     public bool GateActive => Time.time < gateEnd;
     internal float RingRemaining => lastWasRing ? Mathf.Max(0,gateEnd-Time.time) : 0;
     internal bool BoostStacked => manualBoost && lastWasRing && GateActive;
-    internal bool AutoBoostOnly => RocketActive || (GateActive && !lastWasRing);
+    internal bool AutoBoostOnly => RocketActive || DriftTurboActive || (GateActive && !lastWasRing);
     public bool SuperActive => GateActive && Time.time < superEnd;
     public bool LastGateSuper { get; private set; }
     public float GatePitch { get; private set; } = 1f;
@@ -230,7 +232,13 @@ public partial class HoverShip : MonoBehaviour
     float apexUntil=-1;
     public bool ApexQueued => Time.time<apexUntil;
     public int ApexPasses { get; private set; }
-    public float DriftExitUntil { get; private set; }
+    // 中断しても元の終了までは再点火しない。バリアの防御入力は常に受け付ける。
+    public float DriftExitUntil { get; private set; } = -1;
+    float driftTurn, driftTurboSpeed;
+    bool waitDriftRelease;
+    internal bool DriftLocked => Time.time<DriftExitUntil || waitDriftRelease;
+    internal bool DriftTurboActive => driftTurboSpeed>0 && Time.time<DriftExitUntil;
+    internal float DriftTurboLight => DriftTurboActive ? Mathf.Clamp01((DriftExitUntil-Time.time)/.22f) : 0;
 
     // 旋回半径が小さいほど中心線の同じ角度を短い距離で回れる。
     // 極小半径やコース外の異常値で進行が発散しないよう、倍率を制限する。
@@ -241,6 +249,7 @@ public partial class HoverShip : MonoBehaviour
     internal void DrawProtection(ShotTrails trails, bool player)
     {
         shield?.DrawArcs(trails,player);
+        if (DriftTurboActive) trails.DriftWake(this,model.WingTip,player);
         if (model.Rolling) trails.RollWake(transform, model, player);
         float age=Time.time-ricochetAt;
         if (model.Rolling && age<.14f) trails.Ricochet(transform,model,age);
@@ -274,6 +283,7 @@ public partial class HoverShip : MonoBehaviour
         threatUntil=-1;
         manualBoost = false;
         launchTime=Time.time;
+        driftTurboSpeed=0;
         rocketLength = duration;
         rocketEnd = Time.time + duration;
         Speed = Mathf.Max(Speed, boostMaxSpeed * .43f);
@@ -364,6 +374,7 @@ public partial class HoverShip : MonoBehaviour
     void UpdateBoost(float dt)
     {
         if (BarrierActive || !controlEnabled) rocketEnd = gateEnd = -1f;
+        if (BarrierActive || !controlEnabled || Progress>=FinishDistance) driftTurboSpeed=0;
         // ロケット発進と都市の加速レーンは自動噴射のみ。リング中は通常どおり入力を受ける。
         if (BarrierActive || AutoBoostOnly || BoostOverheated)
         {
@@ -402,20 +413,29 @@ public partial class HoverShip : MonoBehaviour
         boostTapLeft = Mathf.Max(0, boostTapLeft - dt);
     }
 
+    void SpendEnergy(float amount)
+    {
+        Energy=Mathf.Max(0,Energy-amount);
+        regenWait=regenDelay;
+        if (Energy>.0001f) return;
+        Energy=boostTapLeft=0;
+        BoostOverheated=true;
+        requireBarrierRelease=BarrierActive;
+        BarrierActive=manualBoost=queuedBoost=false;
+    }
+
     void UpdateEnergy(float dt)
     {
+        // ターボは成功時の定額払い。噴射中の二重消費と自然回復を止める。
         if (RocketActive) return;
+        if (DriftTurboActive)
+        {
+            regenWait=Mathf.Max(0,regenWait-dt);
+            return;
+        }
         if (manualBoost || BarrierActive)
         {
-            Energy = Mathf.Max(0, Energy - boostDrain * dt);
-            regenWait = regenDelay;
-            if (Energy <= .0001f)
-            {
-                Energy = boostTapLeft = 0;
-                BoostOverheated = true;
-                requireBarrierRelease=BarrierActive;
-                BarrierActive = manualBoost = queuedBoost = false;
-            }
+            SpendEnergy(boostDrain*dt);
             return;
         }
         if (regenWait > 0)
@@ -448,6 +468,7 @@ public partial class HoverShip : MonoBehaviour
 
     void IgniteGate(bool extended=false, bool ring=true)
     {
+        driftTurboSpeed=0; // リングの加速に切り替え、倍率を合算しない。
         apexUntil=-1;
         // 赤から隣の黄色列へ移っても、加速中に実際に拾ったリングをつなぐ。
         bool linked=ring && lastWasRing && GateActive;
@@ -479,17 +500,19 @@ public partial class HoverShip : MonoBehaviour
 
     void UpdateDrift(float steer,float dt)
     {
-        if (!controlEnabled || BoostOverheated || Speed<40f || Progress>=FinishDistance)
+        if (!input.barrier) waitDriftRelease=false;
+        else if (Time.time<DriftExitUntil) waitDriftRelease=true;
+        if (DriftLocked || !controlEnabled || BoostOverheated || Speed<40f || Progress>=FinishDistance)
         {
             Drifting=driftReady=false;
             driftGrace=0;
             return;
         }
-        if (!Drifting && BarrierActive && Mathf.Abs(steer)>.6f && Speed>60f)
+        if (!Drifting && !driftReady && BarrierActive && Mathf.Abs(steer)>.6f && Speed>60f)
         {
             Drifting=true;
             driftDir=Mathf.Sign(steer);
-            driftTime=driftArc=0;
+            driftTime=driftArc=driftTurn=0;
             driftEntry=Speed;
         }
         if (Drifting)
@@ -498,38 +521,49 @@ public partial class HoverShip : MonoBehaviour
             {
                 driftTime+=dt;
                 float k=track.CurvatureH(Progress);
-                if (!OnWall && k*X>.10f && k*steer>0)
-                    driftArc+=Mathf.Abs(k)*Speed*dt;
+                if (!OnWall && k*steer>0)
+                {
+                    float angle=Mathf.Abs(k)*Speed*dt;
+                    driftTurn+=angle;
+                    if (k*X>.10f) driftArc+=angle;
+                }
                 return;
             }
             // スティックが先に戻っても成立を保持し、指を離す時間差による急減速を防ぐ。
+            driftReady |= DriftCharged || CleanDrift;
             Drifting=false;
-            driftReady |= driftTime+.00001f>=DriftChargeTime || CleanDrift;
             driftGrace=driftReady ? DriftBrakeGrace : 0;
         }
         if (BarrierActive) return;
-        if (driftReady && !Boosting) ExitDrift();
+        if (driftReady && !Boosting && Energy+.0001f>=DriftTurboCost) ExitDrift();
         driftReady=false;
         driftGrace=0;
     }
 
+    internal bool DriftCharged => Drifting && driftTime+.00001f>=DriftChargeTime;
     bool CleanDrift => driftArc>.24f && Mathf.Abs(Yaw)<.39f && driftEntry>Speed;
+
+    // 衝突したまま離しても追加消費しない。既に点火した場合は再点火の制限だけ残す。
+    void InterruptDrift()
+    {
+        if (Drifting || driftReady) waitDriftRelease=true;
+        Drifting=driftReady=false;
+        driftGrace=driftTurboSpeed=0;
+    }
 
     void ExitDrift()
     {
-        // 短い操作を繰り返しても最高速に上乗せし続けない。加速中からの進入で速度を下げない。
-        float limit=Mathf.Max(maxSpeed+driftExitBoost,driftEntry);
-        float target=Mathf.Min(Speed+driftExitBoost,limit);
-        if (CleanDrift)
-        {
-            // 内側で機首を出口に合わせた場合は、従来の回復と通常の加速のうち大きい方を使う。
-            float exit=Speed+Mathf.Min(driftEntry-Speed,54f)*Mathf.Lerp(.86f,1,Mathf.Clamp01(driftArc));
-            if (Time.time>DriftExitUntil+1.6f && exit<maxSpeed*1.12f)
-                exit=Mathf.Min(maxSpeed*1.12f,exit+maxSpeed*.12f*Mathf.Clamp01(driftArc*2));
-            target=Mathf.Max(target,exit);
-            DriftExitUntil=Time.time+.57f;
-        }
-        Speed=Mathf.Max(Speed,target);
+        // 直線の切り返しは小さく、実際に曲がった角度とイン側の走行で伸ばす。
+        float bend=Mathf.SmoothStep(0,1,Mathf.InverseLerp(.012f,.055f,driftTurn));
+        float bonus=CleanDrift ? 1f : 0f;
+        float peak=boostMaxSpeed*(1.09f+.11f*bonus)*speedMul;
+        float target=Mathf.Lerp(maxSpeed+driftExitBoost,peak,bend);
+        if (target<=Speed) return;
+        driftTurboSpeed=target;
+        DriftExitUntil=Time.time+DriftTurboDuration;
+        launchTime=Time.time;
+        SpendEnergy(DriftTurboCost);
+        Speed=Mathf.Max(Speed,Mathf.Min(Speed+driftExitBoost,driftTurboSpeed));
         DriftBoosts++;
     }
 
@@ -543,6 +577,16 @@ public partial class HoverShip : MonoBehaviour
             return;
         }
         if (!controlEnabled) return;
+        if (DriftTurboActive)
+        {
+            // 終端は巡航へ滑らかに戻す。ターボが切れた後に高速を何秒も持ち越さない。
+            float weight=Mathf.SmoothStep(0,1,(DriftExitUntil-Time.time)/.30f);
+            float targetSpeed=Mathf.Lerp(Mathf.Min(maxSpeed*speedMul*1.15f,driftTurboSpeed),driftTurboSpeed,weight);
+            if (Speed<targetSpeed || weight<1)
+                Speed=Mathf.Lerp(Speed,targetSpeed,1-Mathf.Exp(-12f*dt));
+            else Speed=Mathf.MoveTowards(Speed,targetSpeed,22f*Track.Pace*dt);
+            return;
+        }
         float target = TargetSpeed;
         if (Speed < target)
         {
@@ -727,6 +771,7 @@ public partial class HoverShip : MonoBehaviour
                     Speed *= 1f - Mathf.Clamp01(o * o * 0.6f);
                     if (o > 0.25f)
                     {
+                        InterruptDrift();
                         WallHits++; Impact = Mathf.Clamp01(o * 1.5f);
                         if(track.CourseId==Track.HighriseId && Mathf.Abs(n.x)>.8f && TubeAmount<.05f && Time.time>=wallSafe)
                         {
@@ -805,7 +850,7 @@ public partial class HoverShip : MonoBehaviour
         ShipUp = shipUp;
         transform.rotation = Quaternion.LookRotation(bodyDir, shipUp) * Quaternion.Euler(OnWall ? 0 : -pitchVisual * 6f, 0f, roll);
 
-        model.Drive(Speed/maxSpeed, Boosting, Braking || Drifting,ThrustPulse);
+        model.Drive(Speed/maxSpeed, Boosting, Braking || Drifting,ThrustPulse,DriftTurboLight);
         shield?.Draw(RocketFraction,BarrierActive);
     }
 }

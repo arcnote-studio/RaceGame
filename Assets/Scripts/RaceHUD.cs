@@ -1090,8 +1090,9 @@ public partial class RaceHUD : MonoBehaviour
         var thumb=p+touchStick*StickRange;
         Icon(4,new Vector2(thumb.x,h-thumb.y),u*.106f,.85f);
         Pad(0,FireCenter,FireR,ShipInput.Fire || gun.ShotFlash>.35f,!gun.Overheated);
-        Pad(1,BoostCenter,BoostR,ShipInput.Boost || ship.BoostButtonActive,ship.BoostReady);
-        Label(BoostLabelRect,"BOOST",.03f,middle,ship.BoostOverheated ? hot :
+        Color turboTint=new Color(1,.47f,.94f);
+        Pad(1,BoostCenter,BoostR,ShipInput.Boost || ship.BoostButtonActive,ship.BoostReady && !ship.DriftTurboActive);
+        Label(BoostLabelRect,"BOOST",.03f,middle,ship.BoostOverheated ? hot : ship.DriftTurboActive ? turboTint :
             !ship.BoostReady || ship.BoostButtonActive ? Lemon : Color.white,true);
         Pad(2,BarrierCenter,BarrierR,ship.BarrierActive,ship.BarrierReady);
         Label(BarrierLabelRect,"BARRIER",.029f,middle,ship.BarrierActive ? Frost : !ship.BarrierReady ? hot : ship.Incoming || ship.BaseWarning ? Lemon : Color.white,true);
@@ -1110,7 +1111,7 @@ public partial class RaceHUD : MonoBehaviour
         // 横幅の狭いタブレットでも BARRIER の文字とゲージが重ならない位置に寄せる。
         float gaugeCenter = Mathf.Min(w*.5f, BarrierLabelRect.xMin-u*.325f);
         Meter(gaugeCenter-u*.314f,ship.Energy/ship.maxEnergy,"ENERGY",
-            ship.BoostOverheated ? hot : !ship.BoostReady || ship.Boosting ? Lemon : Frost);
+            ship.BoostOverheated ? hot : ship.DriftTurboActive ? turboTint : !ship.BoostReady || ship.Boosting ? Lemon : Frost);
         Meter(gaugeCenter+u*.012f,gun.GunEnergy/MainCannon.MaxGunEnergy,gun.Overheated?"HOT":"GUN",gun.Overheated?new Color(1,.37f,.19f):Lemon);
     }
 

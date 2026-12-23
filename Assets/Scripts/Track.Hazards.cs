@@ -158,6 +158,7 @@ public partial class HoverShip
         RemoveOutward(-away);
         Speed*=1-loss;
         driftArc=driftEntry=0;
+        InterruptDrift();
         HitFlash=1; Impact=.77f;
         ObstacleDamage=damage;
         ObstacleUntil=Time.time+.88f;

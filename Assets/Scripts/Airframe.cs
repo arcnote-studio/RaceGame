@@ -27,6 +27,7 @@ public sealed partial class Airframe
     static readonly int Tint = Shader.PropertyToID("_Tint");
     static readonly int PanelTint = Shader.PropertyToID("_PanelTint");
     static readonly int Length = Shader.PropertyToID("_Length");
+    static readonly int Turbo = Shader.PropertyToID("_DriftTurbo");
     static readonly int Reverse = Shader.PropertyToID("_Reverse");
     internal const float RollDuration = .67f;
     internal const float WakeDuration = .15f;
@@ -136,7 +137,7 @@ public sealed partial class Airframe
         Pose(Vector3.zero, Quaternion.identity);
     }
 
-    public void Drive(float speed, bool boost, bool brake, float surge=0)
+    public void Drive(float speed, bool boost, bool brake, float surge=0, float turbo=0)
     {
         if (Rolling)
         {
@@ -150,7 +151,8 @@ public sealed partial class Airframe
             }
         }
         float length = brake ? .36f : 1.42f + speed * 2.08f + (boost ? 1.78f : 0f) + surge*2.2f;
-        paint.SetFloat(Length, length);
+        paint.SetFloat(Length, length+turbo*1.4f);
+        paint.SetFloat(Turbo,turbo);
         paint.SetFloat(Reverse, brake ? 1f : 0f);
         jets.SetPropertyBlock(paint);
     }

@@ -86,6 +86,7 @@ public partial class HoverShip
         DriftAngle = SteerVisual = pitchVisual = driftTime = driftGrace = boostTapLeft = 0;
         CurveYawRate = CurvePitchRate = 0;
         queuedBoost = Drifting = driftReady = Braking = manualBoost = OnWall = false;
+        driftTurboSpeed=0; DriftExitUntil=-1; waitDriftRelease=false;
         BarrierActive=requireBarrierRelease=false;
         threatUntil=-1;
         shield?.Draw(0,false);

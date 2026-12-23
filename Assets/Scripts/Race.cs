@@ -79,6 +79,7 @@ public class AIPilot : MonoBehaviour
     float boostTimer, boostCooldown;
     float burst, fireWait = 1f;
     float reactAt, barrierUntil, nextDefense;
+    float driftSteer, nextDrift, driftDeadline;
 
     internal void Launch(CpuSettings cpu)
     {
@@ -233,6 +234,52 @@ public class AIPilot : MonoBehaviour
                                           Mathf.Abs(t.CurvatureV(at))/ship.pitchRate);
     }
 
+    // カーブ入口だけ深く切り、成立までは必要な分だけ操舵。加速・消費の判定は自機と共通。
+    bool TryDrift(float bend,bool blocked)
+    {
+        float now=Time.time;
+        if (blocked || ship.DriftLocked || ship.Boosting || !ship.BarrierReady || ship.OnWall ||
+            ship.ApexQueued || ship.Progress<0 || ship.Speed<95)
+        {
+            driftSteer=0;
+            return false;
+        }
+        if (now>driftDeadline) driftSteer=0;
+        if (driftSteer!=0)
+        {
+            if (ship.DriftCharged || bend*driftSteer<=0 || ship.Yaw*driftSteer>.32f)
+            {
+                driftSteer=0;
+                return false;
+            }
+            ship.input.steer=driftSteer*Mathf.Clamp(ship.input.steer*driftSteer/ship.driftSideBonus,.32f,1);
+            return true;
+        }
+
+        var difficulty=game.Plan.difficulty;
+        if (difficulty==RaceDifficulty.Easy || now<nextDrift || ship.Drifting || ship.TubeAmount>.1f ||
+            ship.Speed<112 || ship.Speed>ship.maxSpeed*(difficulty==RaceDifficulty.VeryHard?1.14f:1.07f) ||
+            ship.Energy<HoverShip.DriftTurboCost+ship.boostDrain*(HoverShip.DriftChargeTime+.05f)+14) return false;
+
+        float demand=difficulty==RaceDifficulty.VeryHard?.17f:difficulty==RaceDifficulty.Hard?.25f:.35f;
+        if(Mathf.Abs(bend)<demand || Mathf.Abs(bend)>.76f || Mathf.Abs(ship.Yaw)>.3f ||
+           Mathf.Abs(ship.Pitch)>.32f || ship.input.steer*Mathf.Sign(bend)<.12f) return false;
+        var track=ship.track;
+        float p=ship.Progress;
+        Vector2 bd=track.FlightBounds(p,ship.Y,out float center);
+        if (Track.BoundsRatio(new Vector2(ship.X,ship.Y-center),bd,track.BoundsPower(p))>.64f ||
+            (aimIndex>=0 && aimPlane-p<ship.Speed*1.05f) || track.CurvatureH(p+48)*bend<=0 ||
+            track.RideWeight(p+220)>0 || TurnDemand(100)>.88f || TurnDemand(230)>.85f ||
+            track.NearFeature(p,360,0,out _,out _) || track.NextMeteor(p,360,out _)!=null) return false;
+
+        float rest=difficulty==RaceDifficulty.VeryHard?6f:difficulty==RaceDifficulty.Hard?11f:18f;
+        nextDrift=now+rest;
+        driftDeadline=now+HoverShip.DriftChargeTime+.15f;
+        driftSteer=Mathf.Sign(bend);
+        ship.input.steer=driftSteer*.66f;
+        return true;
+    }
+
     bool UseBoost(float dt,float bend,bool hazard)
     {
         boostCooldown-=dt;
@@ -240,7 +287,7 @@ public class AIPilot : MonoBehaviour
         bool exit=wasTurning && Mathf.Abs(bend)<.54f;
         if(Mathf.Abs(bend)>.74f || ship.Drifting) wasTurning=true;
         else if(exit) wasTurning=false;
-        if(ship.input.barrier || ship.AutoBoostOnly || !ship.BoostReady ||
+        if(ship.input.barrier || ship.Drifting || ship.AutoBoostOnly || !ship.BoostReady ||
            hazard || (!ship.OnWall && Mathf.Abs(bend)>.92f))
         {
             boostTimer=0;
@@ -409,8 +456,10 @@ public class AIPilot : MonoBehaviour
         float bend=track.CurvatureH(ship.Progress+sp*.055f)*sp*ship.ArcFactor/ship.turnRate;
         bool corner=!ship.OnWall && !ship.RocketActive && !ship.ApexQueued && ship.Speed>95 &&
                     Mathf.Abs(bend)>1.01f && Mathf.Abs(ship.input.steer)>.62f && bend*ship.input.steer>0;
-        ship.input.barrier=ship.BarrierReady && (corner || Defend());
-        if(ship.input.barrier && !ship.OnWall && Mathf.Abs(ship.input.steer)>.60f)
+        bool guard=Defend();
+        bool drift=TryDrift(bend,guard || avoid || evade || forking || ship.Incoming || approachWall);
+        ship.input.barrier=ship.BarrierReady && (drift || guard || (corner && !ship.DriftLocked));
+        if(!drift && ship.input.barrier && !ship.OnWall && Mathf.Abs(ship.input.steer)>.60f)
             ship.input.steer=Mathf.Sign(ship.input.steer)*Mathf.Clamp(Mathf.Abs(bend)/ship.driftSideBonus,.64f,1);
 
         ship.input.boost=UseBoost(dt,bend,avoid);

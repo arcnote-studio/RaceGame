@@ -125,6 +125,31 @@ public sealed class ShotTrails : MonoBehaviour
         }
     }
 
+    // 翼端から2色の細い光跡を伸ばす。遠い相手は噴射口の色だけで示す。
+    internal void DriftWake(HoverShip ship,Vector3 tip,bool player)
+    {
+        var tr=ship.transform;
+        float depth=Depth(tr.position);
+        if (depth<4 || depth>220 || (!player && depth<=10)) return;
+        float weight=ship.DriftTurboLight*(player ? 1 : .66f*Mathf.InverseLerp(220,100,depth));
+        float length=Mathf.Min(9,depth*.69f)*Mathf.Clamp01(ship.LaunchAge*12);
+        int steps=player?8:4;
+        for(int side=-1;side<=1;side+=2)
+        {
+            Vector3 root=tr.TransformPoint(new Vector3(side*tip.x,tip.y,tip.z));
+            Vector3 axis=tr.right*side;
+            Glow(root,.36f,new Color(1,.025f,.68f,weight));
+            for(int i=0;i<=steps;i++)
+            {
+                float u=i/(float)steps;
+                Vector3 p=root-ship.MoveDir*(u*length)+axis*(.35f*u*u);
+                float fade=weight*(1-u);
+                var color=new Color(1-.66f*u,.025f,.5f+.5f*u,fade);
+                Pair(p,axis*(.21f-.12f*u),color,u,0,i>0);
+            }
+        }
+    }
+
     // 実際の飛行距離を使うと一瞬でカメラを追い越すため、機体を基準に二筋の螺旋を引く。
     internal void RollWake(Transform ship, Airframe model, bool player)
     {

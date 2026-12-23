@@ -674,7 +674,7 @@ public class SoundFx : MonoBehaviour
         lockTone.volume=RaceLockVolume;
         // 同時に鳴る銃声と点火音にだけ余裕を作る。単独時の音量は維持する。
         bool gate=ship.GatePasses!=lastGate;
-        bool ignite=gate || (ship.Boosting && !wasBoosting);
+        bool ignite=gate || (ship.Boosting && !ship.DriftTurboActive && !wasBoosting);
         // 通過時の音程を使う。赤の残り時間と、今くぐったリングの色は別。
         float pitch=gate ? ship.GatePitch : 1f;
         if(ignite) ignitionUntil=Time.time+(gate ? gateClip : burnClip).length/pitch;
