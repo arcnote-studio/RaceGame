@@ -27,9 +27,11 @@ public partial class HoverShip : MonoBehaviour
     public float wallAssist = 2.5f;     // 壁のすぐ近くで機首をコースの向きへ戻す強さ
 
     [Header("ドリフト（バリア＋左右いっぱい）")]
-    public float driftSideBonus = 1.8f; // ドリフト中は機首が速く回る
-    public float driftBrakeScale = 0.35f; // ドリフト中の減速は通常展開時の35%
-    public float driftExitBoost = 10f * Track.Pace;
+    public float driftSideBonus = 1.3f; // ドリフト中は機首が速く回る
+    public float driftBrakeScale = .175f; // 通常のバリア減速の17.5%
+    public float driftExitBoost = 80f / 3.6f; // km/h → m/s
+    const float DriftChargeTime = .30f;
+    const float DriftBrakeGrace = .15f;
 
     [Header("ブースト・バリア共通エネルギー")]
     public float maxEnergy = 100f;
@@ -223,6 +225,8 @@ public partial class HoverShip : MonoBehaviour
     float regenWait, boostTapLeft;
     bool queuedBoost;
     float driftDir, driftTime, driftEntry, driftArc;
+    bool driftReady;
+    float driftGrace;
     float apexUntil=-1;
     public bool ApexQueued => Time.time<apexUntil;
     public int ApexPasses { get; private set; }
@@ -473,11 +477,69 @@ public partial class HoverShip : MonoBehaviour
         Speed=Mathf.Max(Speed,linked ? TargetSpeed : .90f*boostMaxSpeed*speedMul);
     }
 
+    void UpdateDrift(float steer,float dt)
+    {
+        if (!controlEnabled || BoostOverheated || Speed<40f || Progress>=FinishDistance)
+        {
+            Drifting=driftReady=false;
+            driftGrace=0;
+            return;
+        }
+        if (!Drifting && BarrierActive && Mathf.Abs(steer)>.6f && Speed>60f)
+        {
+            Drifting=true;
+            driftDir=Mathf.Sign(steer);
+            driftTime=driftArc=0;
+            driftEntry=Speed;
+        }
+        if (Drifting)
+        {
+            if (BarrierActive && Mathf.Abs(steer)>=.3f)
+            {
+                driftTime+=dt;
+                float k=track.CurvatureH(Progress);
+                if (!OnWall && k*X>.10f && k*steer>0)
+                    driftArc+=Mathf.Abs(k)*Speed*dt;
+                return;
+            }
+            // スティックが先に戻っても成立を保持し、指を離す時間差による急減速を防ぐ。
+            Drifting=false;
+            driftReady |= driftTime+.00001f>=DriftChargeTime || CleanDrift;
+            driftGrace=driftReady ? DriftBrakeGrace : 0;
+        }
+        if (BarrierActive) return;
+        if (driftReady && !Boosting) ExitDrift();
+        driftReady=false;
+        driftGrace=0;
+    }
+
+    bool CleanDrift => driftArc>.24f && Mathf.Abs(Yaw)<.39f && driftEntry>Speed;
+
+    void ExitDrift()
+    {
+        // 短い操作を繰り返しても最高速に上乗せし続けない。加速中からの進入で速度を下げない。
+        float limit=Mathf.Max(maxSpeed+driftExitBoost,driftEntry);
+        float target=Mathf.Min(Speed+driftExitBoost,limit);
+        if (CleanDrift)
+        {
+            // 内側で機首を出口に合わせた場合は、従来の回復と通常の加速のうち大きい方を使う。
+            float exit=Speed+Mathf.Min(driftEntry-Speed,54f)*Mathf.Lerp(.86f,1,Mathf.Clamp01(driftArc));
+            if (Time.time>DriftExitUntil+1.6f && exit<maxSpeed*1.12f)
+                exit=Mathf.Min(maxSpeed*1.12f,exit+maxSpeed*.12f*Mathf.Clamp01(driftArc*2));
+            target=Mathf.Max(target,exit);
+            DriftExitUntil=Time.time+.57f;
+        }
+        Speed=Mathf.Max(Speed,target);
+        DriftBoosts++;
+    }
+
     void UpdateSpeed(float dt)
     {
         if (BarrierActive)
         {
-            Speed = Mathf.Max(0f, Speed - brakePower * (Drifting ? driftBrakeScale * (driftArc>0 ? .56f : 1) : 1f) * dt);
+            float scale=Drifting || driftGrace>0 ? driftBrakeScale * (driftArc>0 ? .56f : 1) : 1f;
+            driftGrace=Mathf.Max(0,driftGrace-dt);
+            Speed=Mathf.Max(0,Speed-brakePower*scale*dt);
             return;
         }
         if (!controlEnabled) return;
@@ -546,39 +608,7 @@ public partial class HoverShip : MonoBehaviour
         if (manualBoost && !wasActive) launchTime=Time.time;
         UpdateEnergy(dt);
 
-        // --- ドリフト（バリア＋左右いっぱい） ---
-        if (!Drifting && BarrierActive && Mathf.Abs(steer) > 0.6f && Speed > 60f)
-        {
-            Drifting = true;
-            driftDir = Mathf.Sign(steer);
-            driftTime = 0f;
-            driftEntry=Speed;
-            driftArc=0;
-        }
-        if (Drifting && (!BarrierActive || Mathf.Abs(steer) < 0.3f || Speed < 40f))
-        {
-            Drifting = false;
-            // 内側で機首を出口に合わせて離す。短い連打で同じカーブの加速を重ねない。
-            if (!BarrierActive && driftArc>.24f && Mathf.Abs(Yaw)<.39f && driftEntry>Speed && !Boosting)
-            {
-                Speed+=Mathf.Min(driftEntry-Speed,54f)*Mathf.Lerp(.86f,1,Mathf.Clamp01(driftArc));
-                if(Time.time>DriftExitUntil+1.6f && Speed<maxSpeed*1.12f)
-                    Speed=Mathf.Min(maxSpeed*1.12f,Speed+maxSpeed*.12f*Mathf.Clamp01(driftArc*2));
-                DriftExitUntil=Time.time+.57f;
-                if (Progress<FinishDistance) DriftBoosts++;
-            }
-            else if (driftTime > 0.8f && !BarrierActive && !Boosting) {
-                Speed += driftExitBoost;
-                if (Progress<FinishDistance) DriftBoosts++;
-            }
-        }
-        if (Drifting)
-        {
-            driftTime+=dt;
-            float k=track.CurvatureH(Progress);
-            if(!OnWall && k*X>.10f && k*steer>0)
-                driftArc+=Mathf.Abs(k)*Speed*dt;
-        }
+        UpdateDrift(steer,dt);
         Braking = BarrierActive && !Drifting;
 
         UpdateSpeed(dt);

@@ -83,9 +83,9 @@ public partial class HoverShip
         }
         input = default;
         Speed = slip = Yaw = Pitch = ControlRoll = entryAngle = 0;
-        DriftAngle = SteerVisual = pitchVisual = driftTime = boostTapLeft = 0;
+        DriftAngle = SteerVisual = pitchVisual = driftTime = driftGrace = boostTapLeft = 0;
         CurveYawRate = CurvePitchRate = 0;
-        queuedBoost = Drifting = Braking = manualBoost = OnWall = false;
+        queuedBoost = Drifting = driftReady = Braking = manualBoost = OnWall = false;
         BarrierActive=requireBarrierRelease=false;
         threatUntil=-1;
         shield?.Draw(0,false);
