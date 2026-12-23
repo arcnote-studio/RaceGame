@@ -100,7 +100,9 @@ public partial class HoverShip : MonoBehaviour
     public bool Boosting => BoostButtonActive || GateActive || DriftTurboActive;
     // 実際に点火した時だけ、カメラ・噴射・風圧を同じタイミングで動かす。
     float launchTime=-1;
+    float jetStart=-1; // リング通過やロケット発進では放射を再生しない。
     public float LaunchAge => Time.time-launchTime;
+    internal bool JetLaunch => jetStart>=0 && jetStart==launchTime;
     public float ThrustPulse
     {
         get
@@ -250,6 +252,7 @@ public partial class HoverShip : MonoBehaviour
     internal void DrawProtection(ShotTrails trails, bool player)
     {
         shield?.DrawArcs(trails,player);
+        if (model.Ignition>0) trails.IgnitionBurst(model,DriftTurboActive,player);
         if (DriftTurboActive) trails.DriftWake(this,model.WingTip,player);
         if (model.Rolling) trails.RollWake(transform, model, player);
         float age=Time.time-ricochetAt;
@@ -562,7 +565,7 @@ public partial class HoverShip : MonoBehaviour
         if (target<=Speed) return;
         driftTurboSpeed=target;
         DriftExitUntil=Time.time+DriftTurboDuration;
-        launchTime=Time.time;
+        launchTime=jetStart=Time.time;
         SpendEnergy(DriftTurboCost);
         Speed=Mathf.Max(Speed,Mathf.Min(Speed+driftExitBoost,driftTurboSpeed));
         DriftBoosts++;
@@ -650,7 +653,7 @@ public partial class HoverShip : MonoBehaviour
         if(ApexQueued && !BarrierActive && controlEnabled && !RocketActive) IgniteGate();
         bool wasActive=manualBoost;
         UpdateBoost(dt);
-        if (manualBoost && !wasActive) launchTime=Time.time;
+        if (manualBoost && !wasActive) launchTime=jetStart=Time.time;
         UpdateEnergy(dt);
 
         UpdateDrift(steer,dt);
@@ -851,7 +854,8 @@ public partial class HoverShip : MonoBehaviour
         ShipUp = shipUp;
         transform.rotation = Quaternion.LookRotation(bodyDir, shipUp) * Quaternion.Euler(OnWall ? 0 : -pitchVisual * 6f, 0f, roll);
 
-        model.Drive(Speed/maxSpeed, Boosting, Braking || Drifting,ThrustPulse,DriftTurboLight);
+        float jetAge=manualBoost || DriftTurboActive ? Time.time-jetStart : -1;
+        model.Drive(Speed/maxSpeed,Boosting,Braking || Drifting,ThrustPulse,DriftTurboLight,jetAge);
         shield?.Draw(RocketFraction,BarrierActive);
     }
 }

@@ -125,6 +125,43 @@ public sealed class ShotTrails : MonoBehaviour
         }
     }
 
+    // 各ノズルから短い光の筋を放射し、収束時は先端を機体後方へ引き込む。
+    internal void IgnitionBurst(Airframe model,bool turbo,bool player)
+    {
+        var tr=model.Body.transform;
+        float depth=Depth(tr.position);
+        if (depth<4 || depth>140 || (!player && depth<10)) return;
+        float pulse=model.Ignition;
+        float fade=pulse*(player?1:.58f*Mathf.InverseLerp(140,60,depth));
+        float reach=pulse*(turbo?5.1f:3.65f)*(player?1:.75f);
+        Color tint=model.ExhaustColor.linear;
+        int rays=player?(turbo?20:15):8;
+        foreach(var nozzle in model.Nozzles)
+        {
+            var root=tr.TransformPoint(nozzle);
+            tint.a=.83f*fade;
+            Glow(root-tr.forward*.2f,.88f*pulse,tint);
+            for(int i=0;i<rays;i++)
+            {
+                float angle=2.39996f*i+nozzle.x*.37f+nozzle.y;
+                float x=Mathf.Cos(angle), y=Mathf.Sin(angle);
+                // 内側の筋を短くし、多発機の中央や前方の視界を白く埋めない。
+                float outward=1+.36f*Mathf.Min(0,x*Mathf.Clamp(nozzle.x,-1,1));
+                var radial=tr.right*x + tr.up*(y*.59f);
+                float size=reach*outward*(1-.095f*(i%5));
+                var tail=tr.forward*(1.15f+2.1f*(1-pulse)+.22f*(i%4));
+                var edge=Vector3.Cross(view.forward,radial*size-tail).normalized;
+                float width=(i%3==0?.18f:.087f)*pulse;
+                tint.a=.5f*fade;
+                Pair(root,edge*width,tint,0,0,false);
+                tint.a=fade;
+                Pair(root+radial*(size*.37f)-tail*.29f,edge*width,tint,.37f,0,true);
+                tint.a=0;
+                Pair(root+radial*size-tail,edge*.006f,tint,1,0,true);
+            }
+        }
+    }
+
     // 翼端から噴射口と同色の細い光跡を伸ばす。遠い相手は噴射口の色だけで示す。
     internal void DriftWake(HoverShip ship,Vector3 tip,bool player)
     {

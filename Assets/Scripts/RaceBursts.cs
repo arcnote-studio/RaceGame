@@ -305,7 +305,7 @@ public sealed class RaceBursts : MonoBehaviour
         float amount=ship.ThrustPulse;
         if(amount<=.001f) return;
         float t=ship.LaunchAge;
-        Color tint=ship.DriftTurboActive ? ship.ExhaustColor.linear : ship.GateActive ? Gold : Ice;
+        Color tint=ship.JetLaunch ? ship.ExhaustColor.linear : ship.GateActive ? Gold : Ice;
         for(int i=0;i<44;i++)
         {
             float a=i*2.39996f;
@@ -318,7 +318,8 @@ public sealed class RaceBursts : MonoBehaviour
             Ray(p+view.forward*(2+3*k),p,.115f,i%4==0?Color.white:tint,.63f*intensity);
         }
         // 噴射で広がる一瞬の凝結雲。機体後端からカメラへ抜けるときに消える。
-        if(t>=.32f) return;
+        // 手動ブーストとドリフトはノズルで収束するため、外へ抜ける輪を重ねない。
+        if(ship.JetLaunch || t>=.32f) return;
         float r=1.48f+t*21;
         Vector3 c=ship.transform.position-ship.MoveDir*(2.6f+10*t);
         Vector3 prev=c+view.right*r;

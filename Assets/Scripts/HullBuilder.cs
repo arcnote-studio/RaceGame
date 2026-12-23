@@ -8,6 +8,7 @@ internal sealed class HullBuilder
 {
     readonly AeroMesh m = new AeroMesh();
     readonly MeshBuilder plume = new MeshBuilder();
+    readonly List<Vector3> nozzles = new List<Vector3>();
     readonly List<Vector3> flow = new List<Vector3>();
     readonly List<Vector3> flare = new List<Vector3>();
     // 外装パネルだけに材質番号40を割り当てる。鋼材・窓・発光部は共通色。
@@ -40,7 +41,7 @@ internal sealed class HullBuilder
         jets.SetUVs(2, h.flare);
         // 頂点シェーダーが広げるターボ点火直後の外縁まで描画範囲に含める。
         jets.bounds = new Bounds(new Vector3(0,0,-4), new Vector3(30,8,22));
-        return new Airframe.Design(h.m.Bake(type.ToString()), jets, color, h.m.RightTip());
+        return new Airframe.Design(h.m.Bake(type.ToString()), jets, color, h.m.RightTip(), h.nozzles.ToArray());
     }
 
     // パールの背面とチーム色の側面を分け、下側に濃い影色の外板を回す。
@@ -128,6 +129,7 @@ internal sealed class HullBuilder
     // 各噴射口の基点と伸長方向を分離。1つのシェーダーで推進・逆噴射を伸縮する。
     void Stream(Vector3 port, Vector3 direction, float rx, float ry)
     {
+        if(direction.z<0) nozzles.Add(port);
         for(int i=0; i<2; i++)
         {
             var axis = i==0 ? Vector3.right * rx : Vector3.up * ry;

@@ -6,7 +6,7 @@ Shader "RaceGame/Jet"
         _Length ("Length",Float) = 1
         _Reverse ("Reverse",Float) = 0
         _DriftTurbo ("Drift turbo",Range(0,1)) = 0
-        _TurboBurst ("Drift ignition",Range(0,1)) = 0
+        _JetBurst ("Boost ignition",Range(0,1)) = 0
     }
     SubShader
     {
@@ -22,7 +22,7 @@ Shader "RaceGame/Jet"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             CBUFFER_START(UnityPerMaterial)
                 half4 _Tint;
-                float _Length, _Reverse, _DriftTurbo, _TurboBurst;
+                float _Length, _Reverse, _DriftTurbo, _JetBurst;
             CBUFFER_END
             struct V { float4 p:SV_POSITION; float3 uv:TEXCOORD0; half reverse:TEXCOORD1; };
             V vert(float4 v:POSITION, float2 uv:TEXCOORD0, float3 flow:TEXCOORD1, float3 flare:TEXCOORD2)
@@ -34,17 +34,18 @@ Shader "RaceGame/Jet"
                 v.xyz += flow * uv.y * length * pulse;
                 // 噴射口は固定。後方へ行くほど中心線を外へ振り、横長の扇状に開く。
                 float turbo = _DriftTurbo * (1-o.reverse);
-                float distance = turbo * uv.y * length * abs(flow.z);
+                float burst = _JetBurst * (1-o.reverse);
+                float distance = uv.y * length * abs(flow.z);
                 float radius = flare.x + flare.y;
                 float2 axis = flare.xy / max(radius,.001);
-                // 点火の風圧と同時に扇が開き、約0.5秒で巡航時の幅に落ち着く。
-                float spread = distance * lerp(.13,.61+.22*_TurboBurst,axis.x);
+                // 瞬間的な膨らみが収束した後は、ドリフトだけ少し太い光芯を残す。
+                float spread = distance * (turbo*lerp(.045,.115,axis.x)+burst*lerp(.3,.62,axis.x));
                 float side = uv.x*2-1;
                 v.xy += side * axis * spread;
-                v.x += flare.z * distance * (.23+.075*_TurboBurst);
+                v.x += flare.z * distance * (.042*turbo+.11*burst);
                 o.p = TransformObjectToHClip(v.xyz);
                 // 台形の対角線で光芯が折れないよう、補間後に半幅で割る。
-                float width = lerp(1,radius,turbo) + spread;
+                float width = lerp(1,radius,max(turbo,burst)) + spread;
                 o.uv = float3(side*width,uv.y,width);
                 return o;
             }
@@ -61,7 +62,8 @@ Shader "RaceGame/Jet"
                 float core = saturate(1-x*6-y*1.35);
                 half3 col=_Tint.rgb*(pow(saturate(1-x),3)*1.15+core*2);
                 half3 glow=(col+core*core)*pow(1-y,1.3);
-                if (_DriftTurbo<=0) return half4(glow,0);
+                half strength=max(_DriftTurbo,_JetBurst);
+                if (strength<=0) return half4(glow,0);
 
                 // 白い光芯の両側に、機体固有の色で噴流と光の筋を重ねる。
                 half wave = .5 + .5*sin(26*y - 21*_Time.y - 4*x);
@@ -71,9 +73,9 @@ Shader "RaceGame/Jet"
                 half band = (1-smoothstep(.12,1,x))*(.78+.16*wave);
                 half spark = saturate(1-x*4-y*.4);
                 half3 tint = _Tint.rgb;
-                half3 fan = tint*band + (tint+.23)*streak + (1.7+.65*_TurboBurst)*spark*spark;
+                half3 fan = tint*band + (tint+.23)*streak + (1.7+.65*_JetBurst)*spark*spark;
                 half4 thrust = half4(fan,saturate(band*.92+streak*.44)) * (1-smoothstep(.46,1,y));
-                return lerp(half4(glow,0),thrust,_DriftTurbo);
+                return lerp(half4(glow,0),thrust,strength);
             }
             ENDHLSL
         }

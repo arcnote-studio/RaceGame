@@ -8,12 +8,14 @@ public sealed partial class Airframe
         public readonly Mesh body, exhaust;
         public readonly Color glow;
         public readonly Vector3 wingTip;
-        public Design(Mesh body, Mesh exhaust, Color glow, Vector3 wingTip)
+        public readonly Vector3[] nozzles;
+        public Design(Mesh body, Mesh exhaust, Color glow, Vector3 wingTip, Vector3[] nozzles)
         {
             this.body = body;
             this.exhaust = exhaust;
             this.glow = glow;
             this.wingTip = wingTip;
+            this.nozzles = nozzles;
         }
     }
 
@@ -28,10 +30,12 @@ public sealed partial class Airframe
     static readonly int PanelTint = Shader.PropertyToID("_PanelTint");
     static readonly int Length = Shader.PropertyToID("_Length");
     static readonly int Turbo = Shader.PropertyToID("_DriftTurbo");
-    static readonly int TurboBurst = Shader.PropertyToID("_TurboBurst");
+    static readonly int JetBurst = Shader.PropertyToID("_JetBurst");
     static readonly int Reverse = Shader.PropertyToID("_Reverse");
     internal const float RollDuration = .67f;
     internal const float WakeDuration = .15f;
+    internal Vector3[] Nozzles { get; private set; }
+    internal float Ignition { get; private set; }
     internal Color ExhaustColor { get; private set; }
     internal Vector3 WingTip { get; private set; }
     float rollStart = -1f, turn, lift;
@@ -93,6 +97,7 @@ public sealed partial class Airframe
     {
         Design design = RaceArt.Fleet[spec.hull];
         WingTip = design.wingTip;
+        Nozzles = design.nozzles;
         if (hullFilter.sharedMesh != design.body)
         {
             hull.name = design.body.name;
@@ -106,6 +111,7 @@ public sealed partial class Airframe
 
     public void SetEngines(bool enabled)
     {
+        if (!enabled) Ignition=0;
         if (!enabled && Rolling) EndRoll();
         if (enabled && !hull.enabled) hull.enabled=true;
         if (jets.enabled != enabled) jets.enabled = enabled;
@@ -140,7 +146,7 @@ public sealed partial class Airframe
         Pose(Vector3.zero, Quaternion.identity);
     }
 
-    public void Drive(float speed, bool boost, bool brake, float surge=0, float turbo=0)
+    public void Drive(float speed, bool boost, bool brake, float surge=0, float turbo=0, float jetAge=-1)
     {
         if (Rolling)
         {
@@ -154,9 +160,17 @@ public sealed partial class Airframe
             }
         }
         float length = brake ? .36f : 1.42f + speed * 2.08f + (boost ? 1.78f : 0f) + surge*2.2f;
-        paint.SetFloat(Length, length+turbo*1.4f);
+        // 初速やカメラとは独立。点火の放射を開いてから、後方への長い噴流にまとめる。
+        Ignition=0;
+        if (jetAge>=0 && boost && !brake)
+        {
+            float gather=Mathf.SmoothStep(0,1,(jetAge-.085f)/.135f);
+            Ignition=Mathf.SmoothStep(.22f,1,jetAge/.06f)*(1-gather);
+            length=Mathf.Lerp(1.65f,length+1.3f+turbo*1.6f,gather);
+        }
+        paint.SetFloat(Length,length);
         paint.SetFloat(Turbo,turbo);
-        paint.SetFloat(TurboBurst,turbo*surge);
+        paint.SetFloat(JetBurst,Ignition);
         paint.SetFloat(Reverse, brake ? 1f : 0f);
         jets.SetPropertyBlock(paint);
     }
