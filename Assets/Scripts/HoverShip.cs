@@ -160,10 +160,9 @@ public partial class HoverShip : MonoBehaviour
     public float TimeToContact => Incoming ? Mathf.Max(0,arrival-Time.time) : float.PositiveInfinity;
 
     // 飛行中の弾だけが通知する。複数の相手から届く警告は最も近い一発にまとめる。
-    public void AlertRear(float seconds, Vector3 approach)
+    internal void AlertIncoming(float seconds)
     {
-        if (seconds<=0 || seconds>AlertWindow || !controlEnabled || Recovering || RocketActive || RollCovers(seconds) ||
-            Vector3.Dot(approach,MoveDir)<=0) return;
+        if (seconds<=0 || seconds>AlertWindow || !controlEnabled || Recovering || RocketActive || RollCovers(seconds)) return;
         if (threatFrame!=Time.frameCount) arrival=Time.time+seconds;
         else arrival=Mathf.Min(arrival,Time.time+seconds);
         threatFrame=Time.frameCount;
@@ -175,7 +174,7 @@ public partial class HoverShip : MonoBehaviour
     float ricochetAt=-1;
     internal bool BlockWeapon(Vector3 approach, WeaponSpec weapon)
     {
-        // 全方向のロール防御は、後方バリアの実績には加算しない。
+        // ロールとロケットの自動防御は、手動バリアの実績には加算しない。
         if (RollGuard)
         {
             if (!weapon.Missile) ricochetAt=Time.time;
@@ -186,7 +185,8 @@ public partial class HoverShip : MonoBehaviour
             shield.Contact(approach);
             return true;
         }
-        if (!BarrierActive || Vector3.Dot(approach,MoveDir)<=0) return false;
+        // 手動バリアも全方向を防ぐ。着弾方向は球面の発光位置だけに使う。
+        if (!BarrierActive) return false;
         bool continuous=weapon==WeaponSpec.Beam;
         // ビームを防ぎ続けている間は演出を更新し、実績には最初の1回だけ加算。
         if (!continuous || Time.frameCount-lastBeamBlockFrame>1) Blocks++;
@@ -194,7 +194,7 @@ public partial class HoverShip : MonoBehaviour
         shield.Contact(approach);
         return true;
     }
-    // 基地からは上下・正面からも飛来。後方攻撃専用の実績には加算しない。
+    // 基地の砲撃は全方向を防ぐ。ライバルの攻撃を防ぐ実績には加算しない。
     bool BlockBattery(Vector3 approach)
     {
         if(!BarrierActive && !RocketActive) return false;

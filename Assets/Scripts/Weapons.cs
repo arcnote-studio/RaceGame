@@ -723,7 +723,7 @@ public partial class MainCannon : MonoBehaviour
             if (through) Apply(hit,weapon.damage,b-a);
             else if (k<best) { nearest=hit; best=k; }
         }
-        if (!nearest.Found && threatened!=null) threatened.AlertRear(soonest*horizon,b-a);
+        if (!nearest.Found && threatened!=null) threatened.AlertIncoming(soonest*horizon);
         return nearest;
     }
 

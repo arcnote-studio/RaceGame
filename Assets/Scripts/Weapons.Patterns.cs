@@ -191,7 +191,7 @@ public partial class MainCannon
             w.Sample(dt,w.recipient.Found?w.recipient.Point:w.end);
             if (w.age<w.duration)
             {
-                w.recipient.pilot?.ship.AlertRear(w.duration-w.age,w.end-w.start);
+                w.recipient.pilot?.ship.AlertIncoming(w.duration-w.age);
                 continue;
             }
             if (!w.recipient.Found) continue;
