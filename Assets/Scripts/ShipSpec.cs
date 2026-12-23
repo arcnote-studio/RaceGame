@@ -44,7 +44,7 @@ public sealed class WeaponSpec
     public static readonly WeaponSpec Spread = new("SPREAD", "拡散弾", "WIDE", .34f,.65f,10f,510,13,450,.92f,pellets:9);
     public static readonly WeaponSpec Heavy = new("CANNON", "爆発弾", "FLUX", .67f,4.2f,14f,695,8,630,2.4f);
     public static readonly WeaponSpec Beam = new("BEAM", "ビーム", "ECHO", .43f,2.875f,9f,0,12,560,1f);
-    public static readonly WeaponSpec Rail = new("RAIL", "レール砲", "FOCUS", .52f,3.6f,12f,0,3.5f,1000,1f);
+    public static readonly WeaponSpec Rail = new("RAIL", "レール砲", "FOCUS", .52f,3.6f,12f,0,8,1000,1f);
     public static readonly WeaponSpec Surge = new("SURGE", "高威力弾", "SURGE", .32f,3f,12f,410,7,525,2f);
 }
 
