@@ -256,12 +256,18 @@ public class AIPilot : MonoBehaviour
             return true;
         }
 
-        var difficulty=game.Plan.difficulty;
-        if (difficulty==RaceDifficulty.Easy || now<nextDrift || ship.Drifting || ship.TubeAmount>.1f ||
-            ship.Speed<112 || ship.Speed>ship.maxSpeed*(difficulty==RaceDifficulty.VeryHard?1.14f:1.07f) ||
+        if (now<nextDrift || ship.Drifting || ship.TubeAmount>.1f || ship.Speed<112 ||
             ship.Energy<HoverShip.DriftTurboCost+ship.boostDrain*(HoverShip.DriftChargeTime+.05f)+14) return false;
 
-        float demand=difficulty==RaceDifficulty.VeryHard?.17f:difficulty==RaceDifficulty.Hard?.25f:.35f;
+        // 初級でも安全なカーブなら仕掛ける。上級ほど緩いカーブや高速域も使う。
+        var (demand,entryLimit,rest)=game.Plan.difficulty switch
+        {
+            RaceDifficulty.Easy => (.25f,1.08f,44f),
+            RaceDifficulty.Normal => (.21f,1.11f,24f),
+            RaceDifficulty.Hard => (.16f,1.14f,10f),
+            _ => (.14f,1.18f,6f)
+        };
+        if(ship.Speed>ship.maxSpeed*entryLimit) return false;
         if(Mathf.Abs(bend)<demand || Mathf.Abs(bend)>.76f || Mathf.Abs(ship.Yaw)>.3f ||
            Mathf.Abs(ship.Pitch)>.32f || ship.input.steer*Mathf.Sign(bend)<.12f) return false;
         var track=ship.track;
@@ -272,7 +278,6 @@ public class AIPilot : MonoBehaviour
             track.RideWeight(p+220)>0 || TurnDemand(100)>.88f || TurnDemand(230)>.85f ||
             track.NearFeature(p,360,0,out _,out _) || track.NextMeteor(p,360,out _)!=null) return false;
 
-        float rest=difficulty==RaceDifficulty.VeryHard?6f:difficulty==RaceDifficulty.Hard?11f:18f;
         nextDrift=now+rest;
         driftDeadline=now+HoverShip.DriftChargeTime+.15f;
         driftSteer=Mathf.Sign(bend);

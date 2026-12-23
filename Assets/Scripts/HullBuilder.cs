@@ -9,6 +9,7 @@ internal sealed class HullBuilder
     readonly AeroMesh m = new AeroMesh();
     readonly MeshBuilder plume = new MeshBuilder();
     readonly List<Vector3> flow = new List<Vector3>();
+    readonly List<Vector3> flare = new List<Vector3>();
     // 外装パネルだけに材質番号40を割り当てる。鋼材・窓・発光部は共通色。
     static readonly Color32 Pearl = new Color32(235,241,250,40);
     static readonly Color32 Ceramic = new Color32(209,222,238,40);
@@ -36,6 +37,7 @@ internal sealed class HullBuilder
         }
         var jets = RaceArt.Own(h.plume.ToMesh(type + " thrust"));
         jets.SetUVs(1, h.flow);
+        jets.SetUVs(2, h.flare);
         jets.bounds = new Bounds(new Vector3(0,0,-2), new Vector3(14,7,19));
         return new Airframe.Design(h.m.Bake(type.ToString()), jets, color, h.m.RightTip());
     }
@@ -130,7 +132,13 @@ internal sealed class HullBuilder
             var axis = i==0 ? Vector3.right * rx : Vector3.up * ry;
             float taper = direction.z > 0 ? .12f : .75f;
             plume.AddQuad(port-axis,port-axis*taper,port+axis*taper,port+axis,Vector3.up);
-            for(int j=0;j<4;j++) flow.Add(direction);
+            // xy は各断面の半幅ベクトル、z は噴射口の左右位置。中央の噴射口は真後ろへ。
+            for(int j=0;j<4;j++)
+            {
+                flow.Add(direction);
+                var radius = axis * (j==1 || j==2 ? taper : 1);
+                flare.Add(new Vector3(radius.x,radius.y,Mathf.Clamp(port.x,-1,1)));
+            }
         }
     }
 

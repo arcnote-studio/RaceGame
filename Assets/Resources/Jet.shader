@@ -23,33 +23,55 @@ Shader "RaceGame/Jet"
                 half4 _Tint;
                 float _Length, _Reverse, _DriftTurbo;
             CBUFFER_END
-            struct V { float4 p:SV_POSITION; float2 uv:TEXCOORD0; half reverse:TEXCOORD1; };
-            V vert(float4 v:POSITION, float2 uv:TEXCOORD0, float3 flow:TEXCOORD1)
+            struct V { float4 p:SV_POSITION; float3 uv:TEXCOORD0; half reverse:TEXCOORD1; };
+            V vert(float4 v:POSITION, float2 uv:TEXCOORD0, float3 flow:TEXCOORD1, float3 flare:TEXCOORD2)
             {
                 V o;
                 o.reverse = step(0,flow.z);
                 float length = lerp(_Length,_Reverse,o.reverse);
                 float pulse = 1 + .04 * sin(_Time.y*43 + v.x);
                 v.xyz += flow * uv.y * length * pulse;
+                // 噴射口は固定。後方へ行くほど中心線を外へ振り、横長の扇状に開く。
+                float turbo = _DriftTurbo * (1-o.reverse);
+                float distance = turbo * uv.y * length * abs(flow.z);
+                float radius = flare.x + flare.y;
+                float2 axis = flare.xy / max(radius,.001);
+                float spread = distance * lerp(.12,.46,axis.x);
+                float side = uv.x*2-1;
+                v.xy += side * axis * spread;
+                v.x += flare.z * distance * .18;
                 o.p = TransformObjectToHClip(v.xyz);
-                o.uv = uv;
+                // 台形の対角線で光芯が折れないよう、補間後に半幅で割る。
+                float width = lerp(1,radius,turbo) + spread;
+                o.uv = float3(side*width,uv.y,width);
                 return o;
             }
             half4 frag(V i):SV_Target
             {
-                float x=abs(i.uv.x*2-1), y=saturate(i.uv.y);
+                float x=abs(i.uv.x/i.uv.z), y=saturate(i.uv.y);
+                if (i.reverse>.5)
+                {
+                    // 逆噴射は明るい雲の上でも赤い縁を残す。
+                    float a = (1-smoothstep(.15,1,x)) * (1-smoothstep(.55,1,y)) * _Reverse;
+                    half3 jet = lerp(half3(1,.012,.064),half3(1,.85,.72),saturate(1.5-4*x-y));
+                    return half4(jet*a,a);
+                }
                 float core = saturate(1-x*6-y*1.35);
                 half3 col=_Tint.rgb*(pow(saturate(1-x),3)*1.15+core*2);
                 half3 glow=(col+core*core)*pow(1-y,1.3);
-                // 逆噴射は明るい雲の上でも赤い縁を残し、中心だけ白く発光させる。
-                float a = (1-smoothstep(.15,1,x)) * (1-smoothstep(.55,1,y)) * _Reverse;
-                half3 jet = lerp(half3(1,.012,.064),half3(1,.85,.72),saturate(1.5-4*x-y));
-                // 空が明るいときも紫の輪郭が見えるよう、ターボ噴射の縁は半透明で描く。
-                half band = (1-smoothstep(.22,.89,x))*(1-smoothstep(.46,1,y));
-                half3 turbo = lerp(half3(1,.015,.45),half3(.31,.014,1),saturate(y*1.4+x*.47));
-                half spark = saturate(1-x*3-y*.68);
-                half4 thrust = lerp(half4(glow,0),half4((turbo+half3(.78,1.4,1)*spark*spark)*band,band*.88),_DriftTurbo);
-                return lerp(thrust,half4(jet*a,a),i.reverse);
+                if (_DriftTurbo<=0) return half4(glow,0);
+
+                // 白い光芯の両側に、ピンクから紫へ流れる噴流を重ねる。
+                half wave = .5 + .5*sin(26*y - 21*_Time.y - 4*x);
+                half ray = saturate(1-abs(x-.47-.045*wave)*14);
+                half rim = saturate(1-abs(x-.74+.035*wave)*22);
+                half streak = (ray*ray + .68*rim*rim) * (.25+.75*wave) * smoothstep(0,.16,y);
+                half band = (1-smoothstep(.12,1,x))*(.78+.16*wave);
+                half spark = saturate(1-x*4.5-y*.55);
+                half3 turbo = lerp(half3(1,.015,.45),half3(.31,.014,1),saturate(y*1.25+x*.62));
+                half3 fan = turbo*band + half3(1,.35,1)*streak + half3(.9,1.65,1)*spark*spark;
+                half4 thrust = half4(fan,saturate(band*.92+streak*.44)) * (1-smoothstep(.46,1,y));
+                return lerp(half4(glow,0),thrust,_DriftTurbo);
             }
             ENDHLSL
         }
