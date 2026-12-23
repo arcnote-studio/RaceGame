@@ -84,8 +84,22 @@ public partial class HoverShip
     public float PassageUntil { get; private set; }
     public int Charges { get; private set; }
 
+    // 1レース内で通った側を記録。HIGHRISEの3か所、SPLIT FALLSの2か所、NIGHT RAIDの格納庫の順。
+    public int RouteMask { get; private set; }
+    void MarkRoute(int fork,bool positive) => RouteMask|=1<<(2*fork+(positive?1:0));
+
     void PassFeature(float from,Vector2 previous)
     {
+        if (track.CourseId is Track.Split or Track.Night)
+        {
+            // 合流直前の側を採用。分岐途中の操舵や同じルートの周回では増やさない。
+            if (controlEnabled && from<FinishDistance)
+            {
+                int branch=track.Branch(from,previous.x,previous.y);
+                if (branch!=0 && Branch==0) MarkRoute(2+Mathf.Abs(branch),branch>0);
+            }
+            return;
+        }
         if(track.Features.Length==0) return;
         // 分岐の手前で自動的に横へ押し出さず、建物正面の通過時に一度だけ衝突を判定する。
         if(track.CourseId==Track.HighriseId && controlEnabled &&
@@ -117,6 +131,7 @@ public partial class HoverShip
         PassageUntil=Time.time+.84f;
         if(track.CourseId==Track.HighriseId)
         {
+            MarkRoute(entry.index,X>=0);
             if(Time.time<ObstacleUntil) return;
             if(Mathf.Sign(X)==entry.RushSide)
             {

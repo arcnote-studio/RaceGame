@@ -54,8 +54,10 @@ public static class FlightLog
         new(28,4,"切り返し","ドリフト後の加速に成功"),
         new(29,4,"イン攻め","カーブ内側の加速リングを通過"),
         new(30,4,"鉄壁","バリアで攻撃を防ぐ"),
+        new(56,4,"コーナーの覇者","HARD以上の1戦でドリフトターボ5回以上・走行1位"),
 
         new(36,5,"総合チャンピオン","クラス連戦で総合1位"),
+        new(58,5,"五冠王","全5クラスの連戦でそれぞれ総合1位",5),
 
         new(38,6,"全コース踏破","全30コースを完走",30),
         new(39,6,"宝石ハンター","PRISM SEAで的の得点6,000点",6000),
@@ -68,14 +70,16 @@ public static class FlightLog
         new(45,7,"整備いらず","回復リングの満タンボーナスを1レースで3回獲得",3),
         new(46,7,"攻防一体","1レースで3機撃墜し、バリアで3回防ぐ"),
         new(47,7,"無事帰還","HARD以上で撃墜されずに得点1位"),
+        new(57,7,"分岐探検家","HIGHRISE・SPLIT FALLS・NIGHT RAIDの全12ルート",12),
 
         new(49,8,"限界突破","VERY HARDのマスター6連戦で総合1位"),
-        new(50,8,"全空域制覇","VERY HARDで全30コースの金メダルを獲得",30)
+        new(50,8,"全空域制覇","VERY HARDで全30コースの金メダルを獲得",30),
+        new(59,8,"天空の覇者","全30コース・全4難易度で走行と得点が同時に1位",120)
     };
 
     public static readonly int[] GroupStart=new int[Groups.Length+1];
     public static int GroupSize(int group) => GroupStart[group+1]-GroupStart[group];
-    static readonly int[] Goals=new int[56]; // 添字は保存番号。0は使わない。
+    static readonly int[] Goals=new int[60]; // 添字は保存番号。0は使わない。
     static FlightLog()
     {
         foreach (var award in Awards)
@@ -92,6 +96,8 @@ public static class FlightLog
     {
         public int[] scores, medals, ships, values;
         public int revision, unlocked;
+        public int routes, classWins;
+        public bool[] doubleWins; // コース×難易度。金メダルだけでは走行1位を証明できない。
     }
     static Data data;
     static int Levels => CpuSettings.Levels.Length;
@@ -128,7 +134,9 @@ public static class FlightLog
         Array.Resize(ref data.scores,Track.Courses.Length*Levels);
         Array.Resize(ref data.medals,data.scores.Length);
         Array.Resize(ref data.ships,ShipSpec.All.Length*Levels);
+        Array.Resize(ref data.doubleWins,data.scores.Length);
         Array.Resize(ref data.values,Goals.Length-1);
+        bool from46=data.revision==3;
         if (data.revision<3) UpgradeLegacy();
         // 旧シングルには機体・着順の情報がないため、点数で確認できる条件だけ引き継ぐ。
         for (int i=0;i<data.scores.Length;i++)
@@ -137,6 +145,18 @@ public static class FlightLog
             PersonalBest(data.scores[i]);
         }
         Recount();
+        if (data.revision<4)
+        {
+            // 46件版には全達成と、旧条件で解放したクラウンの両方がある。
+            if (from46 && (data.unlocked>=46 || EarnedCount>=46)) data.unlocked=Awards.Length;
+            // 旧「総合チャンピオン」にはクラス名が残っていない。特定できるマスターだけを移行。
+            if (Saved(40)>0 || Saved(49)>0)
+            {
+                data.classWins|=1<<RacePlan.MasterClassIndex;
+                Best(58,1);
+            }
+            data.revision=4;
+        }
     }
 
     // 旧版は達成値で記録が止まる。残っている数値だけを移し、解放済み特典は維持する。
@@ -166,7 +186,6 @@ public static class FlightLog
         // 旧「伏兵」は現「大逆転」の条件を満たす。改訂1以前の順位差だけでは判定できない。
         if (!revised) data.values[12-1]=0;
         Best(12,Saved(48));
-        data.revision=3;
         if (!original)
         {
             Best(44,Saved(17));
@@ -202,6 +221,13 @@ public static class FlightLog
         return count;
     }
 
+    static int CountBits(int mask)
+    {
+        int count=0;
+        for(;mask!=0;mask&=mask-1) count++;
+        return count;
+    }
+
     static void Recount()
     {
         int courses=Qualified(data.scores,1);
@@ -233,6 +259,11 @@ public static class FlightLog
         if (place==1) { Best(8,1); Add(53); Add(54); }
         if (player.finishPos==1) { Best(9,1); Add(51); Add(52); }
         if (place==1) Best(player.finishPos==1?10:11,1);
+        if (place==1 && player.finishPos==1 && !data.doubleWins[c])
+        {
+            data.doubleWins[c]=true;
+            Add(59);
+        }
         if (player.finishPos>=4 && place==1) Best(12,1);
         PersonalBest(player.Score);
         Add(16,player.Score); Add(55,player.Score);
@@ -249,11 +280,18 @@ public static class FlightLog
         Add(43,player.targetsDestroyed);
         Best(45,s.FullHullPasses);
         if (player.Knockouts>=3 && s.Blocks>=3) Best(46,1);
-        if (place==1 && s.Losses==0 && (plan.difficulty is RaceDifficulty.Hard or RaceDifficulty.VeryHard))
-            Best(47,1);
+        if (plan.difficulty is RaceDifficulty.Hard or RaceDifficulty.VeryHard)
+        {
+            if (place==1 && s.Losses==0) Best(47,1);
+            if (player.finishPos==1 && s.DriftBoosts>=5) Best(56,1);
+        }
+        data.routes|=s.RouteMask;
+        Best(57,CountBits(data.routes));
         if (plan.ClassSeries && !plan.HasNext && overall==1)
         {
             Best(36,1);
+            data.classWins|=1<<plan.ClassIndex;
+            Best(58,CountBits(data.classWins));
             if (plan.mode==RacePlan.Mode.Master)
             {
                 Best(40,1);

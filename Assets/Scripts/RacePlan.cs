@@ -57,8 +57,9 @@ public sealed partial class RacePlan
     };
     public static readonly string[] Classes={"クルーズ","スラローム","テクニカル","エクストリーム","マスター"};
     // Practice の既存IDを含め保存番号を変えない。
-    public static Mode ClassMode(int index) => index==4 ? Mode.Master : (Mode)((int)Mode.Cruise+index);
-    public int ClassIndex => mode==Mode.Master ? 4 : (int)mode-(int)Mode.Cruise;
+    public const int MasterClassIndex=4;
+    public static Mode ClassMode(int index) => index==MasterClassIndex ? Mode.Master : (Mode)((int)Mode.Cruise+index);
+    public int ClassIndex => mode==Mode.Master ? MasterClassIndex : (int)mode-(int)Mode.Cruise;
     public const int MaxRounds = 5;
     public static readonly string[] Names = { "シングル", "セットＡ", "セットＢ", "カスタムレース" };
     public static readonly int[][] Sets = { new[]{0, 1}, new[]{1, 0, 2} };
