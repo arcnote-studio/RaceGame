@@ -7,86 +7,105 @@ public static class FlightLog
     public readonly struct Award
     {
         public readonly string name, condition;
-        public readonly int goal;
-        public Award(string name,string condition,int goal=1)
+        public readonly int id, group, goal;
+        public Award(int id,int group,string name,string condition,int goal=1)
         {
-            this.name=name; this.condition=condition; this.goal=goal;
+            this.id=id; this.group=group; this.name=name; this.condition=condition; this.goal=goal;
         }
     }
 
     public static readonly string[] Groups={"飛行","順位","得点","射撃","操縦","連戦","マスター","チャレンジ","最高難度"};
-    public const int PerGroup=6;
-    // 保存済みの番号と対応するので並べ替えない。
+    // 第1引数は保存用の固定番号（A01〜）。削除した番号は再利用しない。第2引数は表示ジャンル。
     public static readonly Award[] Awards={
-        new("初フライト","初めて完走"),
-        new("常連パイロット","通算10レース完走",10),
-        new("空のベテラン","通算50レース完走",50),
-        new("遠征隊","6コースを完走",6),
-        new("世界一周","24コースを完走",24),
-        new("乗りこなし","全8機で完走",8),
+        new(1,0,"初フライト","初めて完走"),
+        new(2,0,"常連パイロット","通算10レース完走",10),
+        new(3,0,"空のベテラン","通算50レース完走",50),
+        new(4,0,"遠征隊","6コースを完走",6),
+        new(5,0,"世界一周","24コースを完走",24),
+        new(6,0,"乗りこなし","全8機で完走",8),
 
-        new("表彰台","得点3位以内"),
-        new("得点王","得点1位"),
-        new("一番乗り","走行1位でゴール"),
-        new("二冠","走行・得点ともに1位"),
-        new("逆転勝利","走行2位以下で得点1位"),
-        new("大逆転","着順より得点順位が3つ以上上",3),
+        new(7,1,"表彰台","得点3位以内"),
+        new(8,1,"得点王","得点1位"),
+        new(9,1,"一番乗り","走行1位でゴール"),
+        new(10,1,"二冠","走行・得点ともに1位"),
+        new(11,1,"逆転勝利","走行2位以下で得点1位"),
+        new(12,1,"大逆転","着順より得点順位が3つ以上上",3),
+        new(51,1,"先頭の常連","通算50回、走行1位でゴール",50),
+        new(52,1,"最速の翼","通算100回、走行1位でゴール",100),
+        new(53,1,"勝利の常連","通算50回、得点1位",50),
+        new(54,1,"百勝のエース","通算100回、得点1位",100),
 
-        new("好スタート","1レースで8,000点",8000),
-        new("高得点","1レースで12,000点",12000),
-        new("スコアマスター","1レースで16,000点",16000),
-        new("十万点突破","通算100,000点",100000),
-        new("オールラウンダー","4機でそれぞれ10,000点",4),
-        new("メダルコレクター","24コースでメダル獲得",24),
+        new(14,2,"高得点","1レースで12,000点",12000),
+        new(15,2,"スコアマスター","1レースで16,000点",16000),
+        new(16,2,"十万点突破","通算100,000点",100000),
+        new(55,2,"百万点突破","通算1,000,000点",1000000),
+        new(17,2,"オールラウンダー","全8機でそれぞれ15,000点",8),
+        new(18,2,"メダルコレクター","24コースでメダル獲得",24),
 
-        new("最初の一撃","的を1個破壊"),
-        new("狙い撃ち","1レースで的を10個破壊",10),
-        new("百個突破","通算で的を100個破壊",100),
-        new("初撃墜","ライバルを1機撃墜"),
-        new("ハットトリック","1レースで3機撃墜",3),
-        new("エース","通算で20機撃墜",20),
+        new(19,3,"最初の一撃","的を1個破壊"),
+        new(20,3,"狙い撃ち","1レースで的を10個破壊",10),
+        new(21,3,"千個突破","通算で的を1,000個破壊",1000),
+        new(22,3,"初撃墜","ライバルを1機撃墜"),
+        new(23,3,"ハットトリック","1レースで3機撃墜",3),
+        new(24,3,"エース","通算で100機撃墜",100),
 
-        new("発進成功","ロケットスタートに成功"),
-        new("リング収集","1レースで加速リングを10回通過",10),
-        new("連続加速","加速リングを3連続で通過",3),
-        new("切り返し","ドリフト後の加速に成功"),
-        new("イン攻め","カーブ内側の加速リングを通過"),
-        new("鉄壁","後方バリアで攻撃を防ぐ"),
+        new(25,4,"発進成功","ロケットスタートに成功"),
+        new(26,4,"リング収集","1レースで加速リングを30回通過",30),
+        new(27,4,"連続加速","加速リングを3連続で通過",3),
+        new(28,4,"切り返し","ドリフト後の加速に成功"),
+        new(29,4,"イン攻め","カーブ内側の加速リングを通過"),
+        new(30,4,"鉄壁","バリアで攻撃を防ぐ"),
 
-        new("クルーズ制覇","クルーズ6連戦を完走"),
-        new("スラローム制覇","スラローム6連戦を完走"),
-        new("テクニカル制覇","テクニカル6連戦を完走"),
-        new("極限飛行","エクストリーム6連戦を完走"),
-        new("４クラス完走","４つの６連戦を完走",4),
-        new("総合チャンピオン","クラス連戦で総合1位"),
-        new("マスター制覇","マスター6連戦を完走"),
-        new("全コース踏破","全30コースを完走",30),
-        new("宝石ハンター","PRISM SEAで的の得点6,000点",6000),
-        new("マスター王者","マスター6連戦で総合1位"),
-        new("岩穴の達人","DUNE ARCHの1戦で岩穴のリングを12回通過",12),
-        new("壁を駆ける","INFINITY TUBEの1戦で加速リングを40回通過",40),
+        new(31,5,"クルーズ制覇","クルーズ6連戦を完走"),
+        new(32,5,"スラローム制覇","スラローム6連戦を完走"),
+        new(33,5,"テクニカル制覇","テクニカル6連戦を完走"),
+        new(34,5,"極限飛行","エクストリーム6連戦を完走"),
+        new(35,5,"４クラス完走","４つの６連戦を完走",4),
+        new(36,5,"総合チャンピオン","クラス連戦で総合1位"),
+        new(37,6,"マスター制覇","マスター6連戦を完走"),
+        new(38,6,"全コース踏破","全30コースを完走",30),
+        new(39,6,"宝石ハンター","PRISM SEAで的の得点6,000点",6000),
+        new(40,6,"マスター王者","マスター6連戦で総合1位"),
+        new(41,6,"岩穴の達人","DUNE ARCHの1戦で岩穴のリングを12回通過",12),
+        new(42,6,"壁を駆ける","INFINITY TUBEの1戦で加速リングを40回通過",40),
 
-        new("五百個突破","通算で的を500個破壊",500),
-        new("機体マスター","全8機でそれぞれ15,000点",8),
-        new("整備いらず","回復リングの満タンボーナスを1レースで3回獲得",3),
-        new("攻防一体","1レースで3機撃墜し、後方バリアで3回防ぐ"),
-        new("無事帰還","HARD以上で撃墜されずに得点1位"),
-        new("伏兵","HARD以上で4着以下から得点1位"),
+        new(43,7,"五百個突破","通算で的を500個破壊",500),
+        new(44,7,"機体マスター","全8機でそれぞれ15,000点",8),
+        new(45,7,"整備いらず","回復リングの満タンボーナスを1レースで3回獲得",3),
+        new(46,7,"攻防一体","1レースで3機撃墜し、バリアで3回防ぐ"),
+        new(47,7,"無事帰還","HARD以上で撃墜されずに得点1位"),
+        new(48,7,"伏兵","HARD以上で4着以下から得点1位"),
 
-        new("限界突破","VERY HARDのマスター6連戦で総合1位"),
-        new("全空域制覇","VERY HARDで全30コースの金メダルを獲得",30)
+        new(49,8,"限界突破","VERY HARDのマスター6連戦で総合1位"),
+        new(50,8,"全空域制覇","VERY HARDで全30コースの金メダルを獲得",30)
     };
+
+    public static readonly int[] GroupStart=new int[Groups.Length+1];
+    public static int GroupSize(int group) => GroupStart[group+1]-GroupStart[group];
+    static readonly int[] Goals=new int[56]; // 添字は保存番号。0は使わない。
+    static FlightLog()
+    {
+        foreach (var award in Awards)
+        {
+            Goals[award.id]=award.goal;
+            GroupStart[award.group+1]++;
+        }
+        for(int i=1;i<GroupStart.Length;i++) GroupStart[i]+=GroupStart[i-1];
+    }
 
     const string Key="flight.log.1";
     [Serializable]
     sealed class Data
     {
         public int[] scores, medals, ships, values;
+        public int revision, unlocked;
     }
     static Data data;
     static int Levels => CpuSettings.Levels.Length;
     static int Index(int id,RaceDifficulty difficulty) => id*Levels+(int)difficulty;
-    public static int Value(int i) => data.values[i];
+    static int Saved(int id) => data.values[id-1];
+    public static int Value(int i) => Saved(Awards[i].id);
+    public static int Unlocked => data.unlocked;
     public static bool Earned(int i) => Value(i)>=Awards[i].goal;
     public static int EarnedCount { get; private set; }
     public static int BestScore(int course,RaceDifficulty level) => data.scores[Index(course,level)];
@@ -110,15 +129,14 @@ public static class FlightLog
         // 追加前に獲得した全コース実績と、解放済みの報酬を維持する。
         int oldCount=(data.scores?.Length??0)/Levels;
         if((oldCount is 28 or 29) && data.values?.Length>37 && data.values[37]>=oldCount)
-            data.values[37]=Awards[37].goal;
+            data.values[37]=Goals[38];
         if(oldCount==29 && data.values?.Length>49 && data.values[49]>=29)
-            data.values[49]=Awards[49].goal;
+            data.values[49]=Goals[50];
         Array.Resize(ref data.scores,Track.Courses.Length*Levels);
         Array.Resize(ref data.medals,data.scores.Length);
         Array.Resize(ref data.ships,ShipSpec.All.Length*Levels);
-        Array.Resize(ref data.values,Awards.Length);
-        // 旧版で保存できた通算破壊数は100個まで。新しい累計にも引き継ぐ。
-        Best(42,Value(20));
+        Array.Resize(ref data.values,Goals.Length-1);
+        if (data.revision==0) UpgradeLegacy();
         // 旧シングルには機体・着順の情報がないため、点数で確認できる条件だけ引き継ぐ。
         for (int i=0;i<data.scores.Length;i++)
         {
@@ -128,12 +146,38 @@ public static class FlightLog
         Recount();
     }
 
-    static void Best(int i,int amount) => data.values[i]=Math.Max(Value(i),Math.Min(amount,Awards[i].goal));
-    static void Add(int i,int amount=1) => Best(i,Value(i)+amount);
+    // 旧版は達成値で記録が止まる。残っている数値だけを移し、解放済み特典は維持する。
+    static void UpgradeLegacy()
+    {
+        int[] oldGoals={
+            1,10,50,6,24,8, 1,1,1,1,1,3, 8000,12000,16000,100000,4,24,
+            1,10,100,1,3,20, 1,10,3,1,1,1, 1,1,1,1,4,1,
+            1,30,6000,1,12,40, 500,8,3,1,1,1, 1,30
+        };
+        int count=0;
+        for(int i=0;i<oldGoals.Length;i++) if(data.values[i]>=oldGoals[i]) count++;
+        data.unlocked=count/10*10;
+        data.revision=1;
+        // 機体別ベストから再計算する。旧版の同条件の進捗も引き継ぐ。
+        data.values[17-1]=Saved(44);
+        Best(21,Saved(43));
+        Best(43,Saved(21));
+        Best(26,Saved(42));
+        Best(55,Saved(16));
+        int wins=0;
+        foreach(int medal in data.medals) if(medal==3) wins++;
+        Best(54,Math.Max(wins,Saved(8)));
+        Best(53,Saved(54));
+        Best(52,Saved(9));
+        Best(51,Saved(52));
+    }
+
+    static void Best(int id,int amount) => data.values[id-1]=Math.Max(Saved(id),Math.Min(amount,Goals[id]));
+    static void Add(int id,int amount=1) => Best(id,Saved(id)+amount);
     static void PersonalBest(int pts)
     {
-        if (pts>0) Best(0,1);
-        Best(12,pts); Best(13,pts); Best(14,pts);
+        if (pts>0) Best(1,1);
+        Best(14,pts); Best(15,pts);
     }
 
     static int Qualified(int[] values,int minimum)
@@ -148,14 +192,14 @@ public static class FlightLog
     static void Recount()
     {
         int courses=Qualified(data.scores,1);
-        Best(3,courses); Best(4,courses); Best(37,courses);
-        Best(5,Qualified(data.ships,1));
-        Best(16,Qualified(data.ships,10000));
-        Best(17,Qualified(data.medals,1));
-        Best(43,Qualified(data.ships,15000));
+        Best(4,courses); Best(5,courses); Best(38,courses);
+        Best(6,Qualified(data.ships,1));
+        Best(17,Qualified(data.ships,15000));
+        Best(18,Qualified(data.medals,1));
+        Best(44,Qualified(data.ships,15000));
         int gold=0;
         for(int c=0;c<Track.Courses.Length;c++) if (Medal(c,RaceDifficulty.VeryHard)==3) gold++;
-        Best(49,gold);
+        Best(50,gold);
         EarnedCount=0;
         for (int i=0;i<Awards.Length;i++) if (Earned(i)) EarnedCount++;
     }
@@ -172,43 +216,43 @@ public static class FlightLog
         data.ships[h]=Math.Max(data.ships[h],player.Score);
         data.medals[c]=Math.Max(data.medals[c],4-place);
 
-        Add(0); Add(1); Add(2);
-        if (place<=3) Best(6,1);
-        if (place==1) Best(7,1);
-        if (player.finishPos==1) Best(8,1);
-        if (place==1) Best(player.finishPos==1?9:10,1);
-        Best(11,player.finishPos-place);
+        Add(1); Add(2); Add(3);
+        if (place<=3) Best(7,1);
+        if (place==1) { Best(8,1); Add(53); Add(54); }
+        if (player.finishPos==1) { Best(9,1); Add(51); Add(52); }
+        if (place==1) Best(player.finishPos==1?10:11,1);
+        Best(12,player.finishPos-place);
         PersonalBest(player.Score);
-        Add(15,player.Score);
+        Add(16,player.Score); Add(55,player.Score);
 
-        Best(18,player.targetsDestroyed); Best(19,player.targetsDestroyed); Add(20,player.targetsDestroyed);
-        Best(21,player.Knockouts); Best(22,player.Knockouts); Add(23,player.Knockouts);
+        Best(19,player.targetsDestroyed); Best(20,player.targetsDestroyed); Add(21,player.targetsDestroyed);
+        Best(22,player.Knockouts); Best(23,player.Knockouts); Add(24,player.Knockouts);
         var s=player.ship;
-        if (rocket) Best(24,1);
-        Best(25,s.GatePasses); Best(26,s.BestGateStreak);
-        Best(27,s.DriftBoosts); Best(28,s.ApexPasses); Best(29,s.Blocks);
-        if (plan.Course==Track.Prism) Best(38,player.targetScore);
-        if (plan.Course==Track.Dunes) Best(40,s.ArchPasses);
-        if (plan.Course==Track.Infinity) Best(41,s.GatePasses);
-        Add(42,player.targetsDestroyed);
-        Best(44,s.FullHullPasses);
-        if (player.Knockouts>=3 && s.Blocks>=3) Best(45,1);
+        if (rocket) Best(25,1);
+        Best(26,s.GatePasses); Best(27,s.BestGateStreak);
+        Best(28,s.DriftBoosts); Best(29,s.ApexPasses); Best(30,s.Blocks);
+        if (plan.Course==Track.Prism) Best(39,player.targetScore);
+        if (plan.Course==Track.Dunes) Best(41,s.ArchPasses);
+        if (plan.Course==Track.Infinity) Best(42,s.GatePasses);
+        Add(43,player.targetsDestroyed);
+        Best(45,s.FullHullPasses);
+        if (player.Knockouts>=3 && s.Blocks>=3) Best(46,1);
         if (place==1 && (plan.difficulty is RaceDifficulty.Hard or RaceDifficulty.VeryHard))
         {
-            if (s.Losses==0) Best(46,1);
-            if (player.finishPos>=4) Best(47,1);
+            if (s.Losses==0) Best(47,1);
+            if (player.finishPos>=4) Best(48,1);
         }
         if (plan.ClassSeries && !plan.HasNext)
         {
             if (plan.mode==RacePlan.Mode.Master)
             {
-                Best(36,1);
-                if (overall==1) Best(39,1);
-                if (overall==1 && plan.difficulty==RaceDifficulty.VeryHard) Best(48,1);
+                Best(37,1);
+                if (overall==1) Best(40,1);
+                if (overall==1 && plan.difficulty==RaceDifficulty.VeryHard) Best(49,1);
             }
-            else Best(30+plan.ClassIndex,1);
-            Best(34,Value(30)+Value(31)+Value(32)+Value(33));
-            if (overall==1) Best(35,1);
+            else Best(31+plan.ClassIndex,1);
+            Best(35,Saved(31)+Saved(32)+Saved(33)+Saved(34));
+            if (overall==1) Best(36,1);
         }
         Recount();
         long added=0;

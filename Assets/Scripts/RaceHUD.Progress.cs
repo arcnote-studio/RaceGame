@@ -7,7 +7,14 @@ public partial class RaceHUD
     readonly List<RacePlan> saves=new();
     RacePlan replacement, previousRun;
     bool bookOpen;
-    int bookTab, group;
+    int bookTab, group, awardPage;
+    const int AwardsPerPage = 6;
+    int AwardPages(int genre) => (FlightLog.GroupSize(genre)+AwardsPerPage-1)/AwardsPerPage;
+    Rect GenreButton(int genre)
+    {
+        float step=.906f/FlightLog.Groups.Length;
+        return Box(.049f+genre*step,.25f,step-.004f,.088f);
+    }
     RaceDifficulty bookLevel;
 
     Rect PracticeRect => Box(.04f,.83f,.193f,.112f);
@@ -89,10 +96,15 @@ public partial class RaceHUD
         bookOpen=true;
         bookLevel=game.Plan?.difficulty??difficulty;
         bookTab=tab;
-        group=0;
+        group=awardPage=0;
         if (tab==2 && game.NewAwards!=0)
             for(int i=0;i<FlightLog.Awards.Length;i++)
-                if (NewAward(i)) { group=i/FlightLog.PerGroup; break; }
+                if (NewAward(i))
+                {
+                    group=FlightLog.Awards[i].group;
+                    awardPage=(i-FlightLog.GroupStart[group])/AwardsPerPage;
+                    break;
+                }
         game.Sound.Click();
     }
 
@@ -103,14 +115,25 @@ public partial class RaceHUD
         if (Hit(BackRect)) {bookOpen=false; game.Sound.Click(); return;}
         int tab=bookTab;
         for (int i=0;i<3;i++) if (Hit(LogTab(i))) tab=i;
-        if (tab!=bookTab) { bookTab=tab; group=0; game.Sound.Click(); return; }
+        if (tab!=bookTab) { bookTab=tab; group=awardPage=0; game.Sound.Click(); return; }
+        if (bookTab==2)
+            for (int i=0;i<GroupCount;i++)
+                if (Hit(GenreButton(i))) { group=i; awardPage=0; game.Sound.Click(); return; }
         if (bookTab!=2 && Hit(LogLevel))
         {
             bookLevel=(RaceDifficulty)(((int)bookLevel+1)%Levels.Length);
             game.Sound.Click();
         }
         int delta=Hit(GroupButton(0))?-1:Hit(GroupButton(1))?1:0;
-        if (GroupCount>1 && delta!=0) { group=(group+delta+GroupCount)%GroupCount; game.Sound.Click(); }
+        if (GroupCount<=1 || delta==0) return;
+        if (bookTab==2 && awardPage+delta>=0 && awardPage+delta<AwardPages(group))
+            awardPage+=delta;
+        else
+        {
+            group=(group+delta+GroupCount)%GroupCount;
+            awardPage=bookTab==2 && delta<0 ? AwardPages(group)-1 : 0;
+        }
+        game.Sound.Click();
     }
 
     static string MedalName(int medal) => medal==3?"金":medal==2?"銀":medal==1?"銅":"―";
@@ -140,8 +163,17 @@ public partial class RaceHUD
         {
             Button(GroupButton(0),"前へ");
             Button(GroupButton(1),"次へ");
-            string name=bookTab==2?FlightLog.Groups[group]:RacePlan.Classes[group];
-            Text(Box(.215f,.858f,.57f,.098f),name+"　"+(group+1)+" / "+GroupCount,.037f,Frost,true,TextAnchor.MiddleCenter);
+            string caption;
+            if (bookTab==2)
+            {
+                int count=0;
+                for(int i=FlightLog.GroupStart[group];i<FlightLog.GroupStart[group+1];i++)
+                    if (FlightLog.Earned(i)) count++;
+                caption=$"{FlightLog.Groups[group]}　達成 {count} / {FlightLog.GroupSize(group)}";
+                if (AwardPages(group)>1) caption+=$"　（{awardPage+1} / {AwardPages(group)}）";
+            }
+            else caption=RacePlan.Classes[group]+"　"+(group+1)+" / "+GroupCount;
+            Text(Box(.215f,.858f,.57f,.098f),caption,.037f,Frost,true,TextAnchor.MiddleCenter);
         }
     }
 
@@ -186,25 +218,28 @@ public partial class RaceHUD
 
     void DrawAwards()
     {
-        for (int row=0;row<FlightLog.PerGroup;row++)
+        for (int genre=0;genre<GroupCount;genre++)
+            Button(GenreButton(genre),FlightLog.Groups[genre],genre==group,.031f);
+        int first=FlightLog.GroupStart[group]+awardPage*AwardsPerPage;
+        for (int row=0;row<AwardsPerPage;row++)
         {
-            int i=group*FlightLog.PerGroup+row;
-            if(i>=FlightLog.Awards.Length) break;
+            int i=first+row;
+            if(i>=FlightLog.GroupStart[group+1]) break;
             var item=FlightLog.Awards[i];
             int progress=FlightLog.Value(i);
             bool earned=FlightLog.Earned(i);
-            float y=.261f+row*.097f;
+            float y=.352f+row*.082f;
             Color color=earned?Lemon:Frost;
-            Fill(Box(.049f,y,.902f,.089f),earned?new Color(.055f,.26f,.35f,.88f):Tint);
-            Fill(Box(.049f,y,.005f,.089f),earned?Lemon:new Color(.17f,.39f,.54f));
-            Text(Box(.067f,y,.208f,.089f),item.name,.034f,color,true);
-            Text(Box(.283f,y,.439f,.089f),item.condition,.0305f,Color.white);
+            Fill(Box(.049f,y,.902f,.076f),earned?new Color(.055f,.26f,.35f,.88f):Tint);
+            Fill(Box(.049f,y,.005f,.076f),earned?Lemon:new Color(.17f,.39f,.54f));
+            Text(Box(.067f,y,.208f,.076f),item.name,.034f,color,true);
+            Text(Box(.283f,y,.439f,.076f),item.condition,.0305f,Color.white);
             string count=earned ? (NewAward(i)?"新しく達成":"達成") : item.goal==1?"未達成":$"{progress:N0} / {item.goal:N0}";
-            Text(Box(.731f,y,.196f,.084f),count,.030f,color,true,TextAnchor.MiddleRight);
+            Text(Box(.724f,y,.205f,.071f),count,.030f,color,true,TextAnchor.MiddleRight);
             if (!earned && item.goal>1)
             {
-                Fill(Box(.742f,y+.071f,.185f,.006f),Panel);
-                if (progress>0) Fill(Box(.742f,y+.071f,.185f*progress/item.goal,.006f),Frost);
+                Fill(Box(.742f,y+.061f,.185f,.006f),Panel);
+                if (progress>0) Fill(Box(.742f,y+.061f,.185f*progress/item.goal,.006f),Frost);
             }
         }
     }

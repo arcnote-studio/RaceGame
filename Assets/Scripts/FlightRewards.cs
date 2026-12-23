@@ -13,7 +13,7 @@ internal static class FlightRewards
             this.required=required;
             this.prefix=prefix;
         }
-        public bool Available => FlightLog.EarnedCount>=required;
+        public bool Available => FlightLog.EarnedCount>=required || FlightLog.Unlocked>=required;
     }
 
     internal static readonly Choice[] Paints = { new("標準"), new("ナイト",10), new("フレア",30), new("クラウン",50) };
@@ -51,7 +51,7 @@ internal static class FlightRewards
                 next=choice.required;
                 reward=kind+"・"+choice.name;
             }
-            if (choice.Available && choice.required>before)
+            if (choice.Available && choice.required>System.Math.Max(before,FlightLog.Unlocked))
             {
                 latest=kind+"・"+choice.name;
                 unlocked++;
