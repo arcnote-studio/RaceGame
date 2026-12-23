@@ -18,8 +18,8 @@ public sealed class SkyAndroidBuild : IPostGenerateGradleAndroidProject
     public const string Package = "com.arcnote.skygunrace";
     const string DemoApp = "ca-app-pub-3940256099942544~3347511713";
     const string DemoUnit = "ca-app-pub-3940256099942544/1033173712";
-    const string Version = "0.9.2";
-    const int Code = 3;
+    const string Version = "0.9.3";
+    const int Code = 4;
     static readonly UTF8Encoding Utf8 = new UTF8Encoding(false);
     static string Env(string name) => Environment.GetEnvironmentVariable("SGR_" + name);
     static string Required(string name) => !string.IsNullOrWhiteSpace(Env(name)) ? Env(name) :
