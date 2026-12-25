@@ -45,7 +45,7 @@ public sealed class WeaponSpec
     public static readonly WeaponSpec Heavy = new("CANNON", "爆発弾", "FLUX", .67f,4.2f,14f,695,8,630,2.4f);
     public static readonly WeaponSpec Beam = new("BEAM", "ビーム", "ECHO", .43f,2.875f,9f,0,12,560,1f);
     public static readonly WeaponSpec Rail = new("RAIL", "レール砲", "FOCUS", .52f,3.6f,12f,0,8,1000,1f);
-    public static readonly WeaponSpec Surge = new("SURGE", "高威力弾", "SURGE", .32f,3f,12f,410,7,525,2f);
+    public static readonly WeaponSpec Surge = new("SURGE", "高威力弾", "SURGE", .32f,3f,12f,410,11,600,2f);
 }
 
 public enum HullType { NovaA, NovaB, BoltA, BoltB, WispA, WispB, TitanA, TitanB }
@@ -54,7 +54,9 @@ public sealed class ShipSpec
 {
     public readonly HullType hull;
     public readonly string name, role, traits;
-    internal const float BaseMax = 155f * Track.Pace, BaseBoostMax = 225f * Track.Pace;
+    // 基準機を12 km/h引き上げ、機体間の速度比とブースト倍率を保つ。
+    internal const float BaseMax = 155f * Track.Pace + 12f / 3.6f;
+    internal const float BaseBoostMax = BaseMax * (225f / 155f);
     public readonly float maxSpeed, boostMaxSpeed;
     // NOVA-A を 100 とした指数。装甲は被弾時の失速を抑え、容量はブーストの持続時間に効く。
     public readonly int speed, accel, handling, armor, capacity;

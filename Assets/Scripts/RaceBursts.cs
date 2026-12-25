@@ -332,15 +332,15 @@ public sealed class RaceBursts : MonoBehaviour
         }
     }
 
-    int fallsLap;
+    int lastFallPass=-1;
     float fallsStart=-1;
 
     // 通過したフレームで一度だけ鳴らす。高速飛行中も同じ長さの飛沫を残す。
-    void Spray(float distance)
+    void Spray(int pass)
     {
-        if (distance>=0 && distance<48 && fallsLap!=game.lap)
+        if (pass>=0 && pass!=lastFallPass)
         {
-            fallsLap=game.lap;
+            lastFallPass=pass;
             fallsStart=Time.time;
             game.Sound.PlayWaterfall();
         }
@@ -353,9 +353,9 @@ public sealed class RaceBursts : MonoBehaviour
         var root=game.ship.transform.position;
         float depth=Vector3.Dot(root-view.position,forward);
         // 両翼の外側から水煙と水滴。機体の移動に対して後ろに流れ、上がった粒は弧を描いて落ちる。
-        for (int i=0;i<156;i++)
+        for (int i=0;i<204;i++)
         {
-            bool mist=i<32;
+            bool mist=i<42;
             float side=(i&1)==0 ? -1 : 1;
             float size=Mathf.Repeat(.7548777f*i+.35f,1);
             float arc=Mathf.Repeat(.5698403f*i+.15f,1);
@@ -366,12 +366,12 @@ public sealed class RaceBursts : MonoBehaviour
             if(t<0 || t>=life) continue;
             float f=t/life;
             float drag=1/(1+1.9f*t);
-            var launch=new Vector2(side*(8+speed*19),-5+arc*24);
+            var launch=new Vector2(side*(9+speed*21),-6+arc*27);
             var offset=new Vector2(side*(1.14f+.83f*size),.22f*(arc-.5f))+launch*(t*drag);
             offset.y-=11*t*t;
             var center=root+right*offset.x+up*offset.y-forward*(depth*(.07f+.58f*f));
             var dir=(launch*(drag*drag)-Vector2.up*(22*t)).normalized;
-            float radius=mist ? .29f+.29f*size+1.8f*t : (.025f+.093f*size*size)*(1-.43f*f);
+            float radius=mist ? .32f+.34f*size+2.1f*t : (.029f+.105f*size*size)*(1-.43f*f);
             float length=mist ? radius*1.54f : radius*(1.26f+(1-f)*(1.4f+speed*2.6f));
             var axis=(right*dir.x+up*dir.y)*length;
             var edge=(up*dir.x-right*dir.y)*radius;
@@ -480,7 +480,7 @@ public sealed class RaceBursts : MonoBehaviour
             foreach (var item in strikes) if (item.end>Time.time) Impact(item);
             Passage(game.ship);
             Thrust(game.ship);
-            if (game.track.CourseId==Track.JadeRiftId) Spray(game.track.DistancePastFalls(game.ship.Progress));
+            if (game.track.CourseId==Track.JadeRiftId) Spray(game.track.FallPass(game.ship.Progress));
         }
         if(game.phase==GameBootstrap.Phase.Race)
         {

@@ -48,9 +48,13 @@ Shader "RaceGame/RiftWater"
                 half broad=SAMPLE_TEXTURE2D(_Grain,sampler_Grain,float2(p.x*.027,p.y*.0026+t*.174)).r;
                 half thread=SAMPLE_TEXTURE2D(_Grain,sampler_Grain,float2((p.x+drift)*.095,p.y*.007+t*.576)).g;
                 half foam=SAMPLE_TEXTURE2D(_Grain,sampler_Grain,float2(p.x*.011+t*.02,p.y*.015-t*.21)).g;
-                half mist=1-smoothstep(.025,.34,y+foam*.22);
-                half flow=saturate(.064+1.52*broad+.95*thread+.24*foam+.69*mist);
+                half mist=1-smoothstep(.035,.36,y+foam*.22);
+                // 落ちる筋と、岩に当たり水面へ広がる白い泡を分離する。
+                half streak=smoothstep(.18,.5,thread*.7+broad*.3);
+                half froth=mist*smoothstep(.09,.37,foam+.25*thread);
+                half flow=saturate(.042+1.39*broad+.84*thread+.24*foam+.57*mist+.34*streak);
                 half3 color=lerp(half3(.026,.285,.38),half3(.86,.98,1),flow);
+                color=lerp(color,half3(.92,1,1),saturate(.85*froth+.26*streak));
                 half edge=1-smoothstep(.77,1.03,abs(x)+.135*(.37-broad-thread));
                 half alpha=edge*saturate(.66+.61*flow+.24*mist);
                 // 飛び込む直前に水越しの坑口が見える。カメラが幕を横切る間も視界を保つ。

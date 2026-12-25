@@ -31,7 +31,7 @@ sealed class MountainValley
         valley.Cascade(.572f,-1,95,80);
         valley.Cascade(.698f,1,68,34);
         valley.Cascade(.906f,-1,81,72);
-        valley.HiddenEntrance();
+        for(int i=0;i<Track.FallCount;i++) valley.HiddenEntrance(track.FallStation(i));
     }
 
     float Range(float min,float max) => Mathf.Lerp(min,max,(float)rng.NextDouble());
@@ -207,10 +207,10 @@ sealed class MountainValley
         mesh.Flush("Falls ledge");
     }
 
-    // 最初の山は坑口の上から川まで落ちる滝。棚は飛行範囲の上、幕だけを通過する。
-    void HiddenEntrance()
+    // 坑口の上から川まで落ちる滝。棚は飛行範囲の上、幕だけを通過する。
+    void HiddenEntrance(float station)
     {
-        track.Frame(track.FallStation,out var p,out var forward,out var right,out _);
+        track.Frame(station,out var p,out var forward,out var right,out _);
         Vector3 back=Vector3.ProjectOnPlane(forward,Vector3.up).normalized;
         Vector3 lip=p+Vector3.up*174+back*22;
         Vector3 foot=p-Vector3.up*(p.y-Sea+4)-back*21;

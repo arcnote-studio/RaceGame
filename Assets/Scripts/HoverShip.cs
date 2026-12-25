@@ -14,8 +14,8 @@ using UnityEngine;
 public partial class HoverShip : MonoBehaviour
 {
     [Header("速度 (m/s)  ※ 1 m/s = 3.6 km/h")]
-    public float maxSpeed = ShipSpec.BaseMax;       // 基準機で約642 km/h
-    public float boostMaxSpeed = ShipSpec.BaseBoostMax;  // 基準機で約932 km/h
+    public float maxSpeed = ShipSpec.BaseMax;       // 基準機で約654 km/h
+    public float boostMaxSpeed = ShipSpec.BaseBoostMax;  // 基準機で約949 km/h
     public float accelRate = 0.45f;
     public float brakePower = 150f * Track.Pace;     // バリアの減速量（m/s を1秒で減らす量）
 

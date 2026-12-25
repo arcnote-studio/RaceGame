@@ -367,7 +367,8 @@ public partial class MainCannon : MonoBehaviour
         Mathf.Max(0f, gunWait) + Mathf.Max(0f, RestartEnergy - GunEnergy) / Mathf.Max(.01f, GunRegenRate);
 
     const int MeshPool = 36;
-    const float ShotLifetime = 1.4f;
+    // SURGE は600 m先でブースト中の相手にも追いつける飛行時間を確保する。
+    float ShotLifetime => weapon==WeaponSpec.Surge ? 1.9f : 1.4f;
     int Pool => bLife.Length;
     Transform[] bullets;
     Vector3[] bPos, bVel;
@@ -379,6 +380,7 @@ public partial class MainCannon : MonoBehaviour
     {
         owner = o;
         ship = o.ship;
+        ship.Relaunched += RefillGun;
         field = f;
         racers = all;
         bullets = new Transform[MeshPool];
@@ -393,6 +395,13 @@ public partial class MainCannon : MonoBehaviour
             bullets[i] = go.transform;
         }
         ApplyWeapon(weapon);
+    }
+
+    void RefillGun()
+    {
+        GunEnergy = MaxGunEnergy;
+        Overheated = false;
+        gunWait = cooldown = 0;
     }
 
     public void ApplyWeapon(WeaponSpec w)
@@ -581,6 +590,19 @@ public partial class MainCannon : MonoBehaviour
     Vector3 Muzzle => ship.transform.position+ship.transform.forward*2.5f+
         ship.transform.right*(side?.6f:-.6f)-ship.transform.up*.2f;
 
+    // 弾は発射時の自機速度を引き継ぐ。相対速度の横成分を相殺した残りが接近に使える。
+    // 発射後は誘導しないため、相手が旋回すれば回避できる。
+    Vector3 SurgeDirection(Vector3 muzzle)
+    {
+        Vector3 delta=LockPos-muzzle;
+        Vector3 line=delta.normalized;
+        Vector3 relative=LockVel-ship.Velocity;
+        Vector3 lateral=relative-line*Vector3.Dot(relative,line);
+        float forwardSq=weapon.bulletSpeed*weapon.bulletSpeed-lateral.sqrMagnitude;
+        if (forwardSq<=0) return line;
+        return (line*Mathf.Sqrt(forwardSq)+lateral)/weapon.bulletSpeed;
+    }
+
     void Fire()
     {
         ShotsFired++;
@@ -594,7 +616,8 @@ public partial class MainCannon : MonoBehaviour
         }
         bool instant=weapon==WeaponSpec.Rail;
         var dir=ship.MoveDir;
-        if (HasLock)
+        if (HasLock && weapon==WeaponSpec.Surge) dir=SurgeDirection(muzzle);
+        else if (HasLock)
         {
             float lead=instant?0:Vector3.Distance(LockPos,muzzle)/weapon.bulletSpeed;
             dir=(LockPos+(LockVel-ship.Velocity)*lead-muzzle).normalized;

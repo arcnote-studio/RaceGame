@@ -320,12 +320,19 @@ public partial class Track : MonoBehaviour
     };
     public int CourseId { get; private set; }
     public Course Route => Courses[CourseId];
-    // 峡谷の一番手前の坑口。水の幕は風景で、飛行範囲を狭めない。
-    public float FallStation => tubes[0].x-40f;
-    public float DistancePastFalls(float s)
+    // JADE RIFTの最初の2つの坑口。描画と通過演出で同じ基準位置を使う。
+    internal const int FallCount = 2;
+    internal float FallStation(int index) => tubes[index].x-40f;
+    internal int FallPass(float progress)
     {
-        if(CourseId!=JadeRiftId) return float.NegativeInfinity;
-        return Wrap(s)-FallStation;
+        if (CourseId!=JadeRiftId || progress<0) return -1;
+        float s=Wrap(progress);
+        for (int i=0;i<FallCount;i++)
+        {
+            float past=s-FallStation(i);
+            if (past>=0 && past<48) return Mathf.FloorToInt(progress/Length)*FallCount+i;
+        }
+        return -1;
     }
 
     public void Build(int course = 0)

@@ -19,6 +19,7 @@ public partial class HoverShip
     public bool FullHullBonus => RepairFlash>0 && Restored==0;
     public int Losses { get; private set; }
     public int Restarts { get; private set; }
+    internal event System.Action Relaunched;
     public float Restored { get; private set; }
     public TargetField Effects { private get; set; }
 
@@ -132,11 +133,14 @@ public partial class HoverShip
         }
         if (age >= RecoveryDuration)
         {
-            // 落下・降下の4秒を終えたフレームから加速を始める。距離とエネルギーは保持する。
+            // 進行距離は保持し、4秒の復帰演出が終わる瞬間に耐久と両ゲージを全快する。
             Recovering = false;
             Restarts++;
             model.SetEngines(true);
             Hull = MaxHull;
+            Energy = maxEnergy;
+            BoostOverheated = false;
+            Relaunched?.Invoke();
             Speed = maxSpeed * speedMul;
             OnWall = track.InTube(Progress);
             X = returnX; Y = returnY;

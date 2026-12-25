@@ -26,6 +26,11 @@ sealed class LandscapeBatch : MeshBuilder
             material.SetTexture("_Gneiss",Resources.Load<Texture2D>("JadeGneiss"));
         // ほぼ全周が宇宙空間の筒。開口部から海面は見せない。
         if(track.CourseId==Track.Infinity) return;
+        if(track.CourseId==Track.JadeRiftId)
+        {
+            Lagoon(Sea);
+            return;
+        }
         Bounds bounds=track.GetBounds();
         Vector3 c=bounds.center;
         float w=bounds.extents.x+2400, d=bounds.extents.z+2400;
@@ -35,7 +40,7 @@ sealed class LandscapeBatch : MeshBuilder
         Flush("Water");
     }
 
-    // CORAL REEFだけ、カメラ周辺を8m間隔で分割。最外周は水平線まで伸ばす。
+    // CORAL REEFとJADE RIFTではカメラ周辺を8m間隔で分割。最外周は水平線まで伸ばす。
     public void Lagoon(float height)
     {
         const int extent=41, stride=extent*2+1;

@@ -38,7 +38,7 @@ Shader "RaceGame/Landscape"
                 Varyings o;
                 o.world=TransformObjectToWorld(v.pos.xyz);
                 o.normal=TransformObjectToWorldNormal(v.normal);
-                if(abs(_Route-14)<.5 && v.color.a>.7h && v.color.a<.9h)
+                if((abs(_Route-14)<.5 || abs(_Route-4)<.5) && v.color.a>.7h && v.color.a<.9h)
                 {
                     // 格子だけをカメラに追従させ、波の位相はワールド座標で固定する。
                     o.world.xz+=floor(_WorldSpaceCameraPos.xz/8)*8;
@@ -211,10 +211,14 @@ Shader "RaceGame/Landscape"
                 {
                     half3 sheen=half3(.019,.56,.418);
                     half3 color=lerp(deep,sheen,(swell*.21+wave*.12+.22*reflection)*(.72+.28*reflection));
-                    half3 cliffs=VistaStrip(Longitude(-v)*2+.068+.015*(wave-.5),.25+.76*v.y+.04*swell,2.3);
+                    // 峡谷の水面。波の傾きに合わせて岩壁の映り込みと白波が動く。
+                    float face=dot(n.xz,float2(.82,-.57));
+                    fresnel=pow(1-saturate(dot(v,n)),3);
+                    half3 cliffs=VistaStrip(Longitude(-v)*2+.068+.015*(wave-.5)+n.x*.34,.25+.76*v.y+.04*swell+n.z*.52,2.3);
                     color=lerp(color,cliffs*half3(.49,.71,.88),.12+fresnel*.64);
-                    half glint=smoothstep(.79,.987,wave*.54+swell*.46);
-                    water=color+glint*half3(.48,.77,.87)*.62;
+                    half glint=smoothstep(.76,.965,wave*.54+swell*.46+face);
+                    half crest=smoothstep(.018,.08,face+.035*(wave-.5))*smoothstep(.33,.83,.65*wave+.35*swell);
+                    water=color*(1+2.1*face)+glint*half3(.48,.77,.87)*.65+crest*half3(.38,.73,.73);
                 }
                 return water;
             }
