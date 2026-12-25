@@ -204,23 +204,23 @@ def metal_impact(cue, duration_ms, peak, strikes, attack_ms=0, fade_ms=25):
     fade = round(fade_ms * RATE / 1000)
     samples[-fade:] *= np.linspace(1, 0, fade)
     samples *= peak / np.max(np.abs(samples))
-    sf.write(OUT / (cue + ".wav"), samples, RATE, subtype="PCM_16")
-    print(f"{cue:14} {duration_ms:4d} ms   {len(strikes)} metal strikes")
+    return samples
 
 
-def impacts():
-    # Recording, trim (ms), delay (ms), relative peak, playback speed (%).
-    metal_impact("Tag", 229, .79, [
-        ("OpenGameArt/clang03.wav", 0, 0, .74, 100),
-        ("OpenGameArt/iron11.wav", 0, 0, 1.0, 100),
-        ("OpenGameArt/iron15.wav", 0, 68, .64, 100),
-    ])
-    # Let the loose metal settle and the second clang ring past the first hit.
-    metal_impact("Contact", 652, .65, [
+def save_rival_impact():
+    """S27: retain the approved C+B mix and add both previous layers at 20%."""
+    previous_gain = .20
+    armour, sr = sf.read(SOURCES / "Freesound/ArmourCB.wav")
+    if sr != RATE or armour.shape != (round(.331 * RATE),):
+        raise ValueError("Expected the 331 ms mono armour master at 48 kHz")
+    metal = metal_impact("Contact", 652, .65, [
         ("OpenGameArt/clang06.wav", 0, 0, 1.0, 100),
         ("OpenGameArt/metal_falling_01.wav", 0, 3, .88, 100),
         ("OpenGameArt/rapid_clangs_01.wav", 0, 56, .86, 60),
     ], attack_ms=.75, fade_ms=100)
+    # Both recordings already include the 14 ms onset guard. No second delay.
+    contact = previous_gain * metal
+    contact[:len(armour)] += armour
 
     # S27: play this layer alongside Contact only on non-lethal, non-missile hits.
     # The clip includes the same WebGL guard plus the delay, independent of frame rate.
@@ -230,7 +230,25 @@ def impacts():
     burst *= np.minimum(1, t/.001) * np.minimum(1, (.305-t)/.140)
     burst[-1] = 0
     burst *= .315 / np.max(np.abs(burst))
-    sf.write(OUT / "ContactBurst.wav", np.pad(burst, (round((.014+.108)*RATE), 0)), RATE, subtype="PCM_16")
+    burst = np.pad(previous_gain * burst, (round((.014+.108)*RATE), 0))
+    combined = contact.copy()
+    combined[:len(burst)] += burst
+    if max(np.max(np.abs(x)) for x in (contact, burst, combined)) >= 1:
+        raise ValueError("Rival hit would clip")
+    for cue, samples in (("Contact", contact), ("ContactBurst", burst)):
+        sf.write(OUT / (cue + ".wav"), np.rint(samples * 32768).astype("<i2"),
+                 RATE, subtype="PCM_16")
+
+
+def impacts():
+    # Recording, trim (ms), delay (ms), relative peak, playback speed (%).
+    tag = metal_impact("Tag", 229, .79, [
+        ("OpenGameArt/clang03.wav", 0, 0, .74, 100),
+        ("OpenGameArt/iron11.wav", 0, 0, 1.0, 100),
+        ("OpenGameArt/iron15.wav", 0, 68, .64, 100),
+    ])
+    sf.write(OUT / "Tag.wav", tag, RATE, subtype="PCM_16")
+    save_rival_impact()
 
     # Destruction: the initial hit is played by the game. Leave room for it.
     t = clock(.635)

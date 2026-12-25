@@ -25,7 +25,28 @@ Kenney の各パッケージに同梱された License.txt で CC0 1.0、商用�
 
 プロジェクト直下で `python Tools/FlightEffects.py` を実行すると48 kHzモノラルの収録WAVを出力します。Python 3.12、NumPy 2.3.5、SciPy 1.17.0、SoundFile 0.13.1で検証しました。レース中の音量制御と再生条件は `Assets/Scripts/SoundFx.cs` にあります。
 
-## 2026年12月20日　的と敵機への命中音
+## 2026年12月26日　敵機への命中音の更新
+
+S27のみ更新。S25（的）は変更していません。プロジェクト直下で `python -c "from Tools.FlightEffects import save_rival_impact; save_rival_impact()"` を実行すると、2つのWAVを同じ音量で再生成できます。
+
+- `Freesound/ArmourCB.wav` は試聴で選んだ重装甲の衝突（C）に車体のへこみ（B）を振幅比100対25で重ね、C単体の信号エネルギーにそろえた331 msの素材です。48 kHz・16 bit・モノラル、SHA-256先頭16桁は `83c21e1efa486026` です。
+- `Contact.wav` はこの素材をそのまま使用し、従来の金属音を振幅20%で重ねます。両方とも冒頭に14 msの無音があるため追加の遅延はありません。全長は652 msです。
+- `ContactBurst.wav` は従来の小爆発を振幅20%で収録します。通常命中時だけ同時に鳴る別レイヤーです。ミサイルと撃墜時の爆発音には変更がありません。
+
+使用した録音と効果音は配布ページで [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) の表示を確認しました。ハッシュは入手した高音質プレビュー音源のSHA-256先頭16桁です。
+
+| Freesound 作者と音源番号 | 使用した音 | ハッシュ |
+| --- | --- | --- |
+| [Lunardrive / 48980](https://freesound.org/people/Lunardrive/sounds/48980/) | 工業用金属扉が閉まる音 | 7a798e55207d20dd |
+| [Unstableuranium / 98867](https://freesound.org/people/Unstableuranium/sounds/98867/) | 重い金属が落ちる音 | 68b9ca2cdb3f24d0 |
+| [newagesoup / 335976](https://freesound.org/people/newagesoup/sounds/335976/) | 金属製の門と支柱の衝突 | 711ee4a606a7e593 |
+| [SamsterBirdies / 587443](https://freesound.org/people/SamsterBirdies/sounds/587443/) | 落下した金属片 | 81f7685390fe1e17 |
+| [grizzlypwn / 347949](https://freesound.org/people/grizzlypwn/sounds/347949/) | 金属扉の衝突 | ef3f362edc6daebe |
+| [dbspin / 396686](https://freesound.org/people/dbspin/sounds/396686/) | 車体を叩く音 | 54990392b8af1714 |
+| [squareal / 237375](https://freesound.org/people/squareal/sounds/237375/) | 金属製キャビネットと破片の衝突を組み合わせた効果音 | 6587ffc83281ecea |
+| [vumseplutten1709 / 372185](https://freesound.org/people/vumseplutten1709/sounds/372185/) | 鋼板への着弾 | 97b348a894dd7193 |
+
+## 2026年12月20日　的の命中音と敵機の旧命中音
 
 S25（的・Tag.wav）には bart の録音を使用しています。各配布ページで [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/deed.ja) を確認しました。保管場所は `OpenGameArt` です。鉄板と鋳鉄は使用箇所を含む先頭400 msのみを原音のサンプルレートと精度で保存しています。ハッシュは配布ファイルの展開後、切り出し前のSHA-256先頭16桁です。
 
@@ -35,7 +56,7 @@ S25（的・Tag.wav）には bart の録音を使用しています。各配布�
 | [33 metal clang sounds from cast iron pans](https://opengameart.org/content/33-metal-clang-sounds-cast-iron-pans) | cast iron clangs - Marker #11.wav | 19d6b9dd9fafe8dc | iron11.wav |
 | 同上 | cast iron clangs - Marker #15.wav | 0027ddf1b4d3e2c3 | iron15.wav |
 
-S27（敵機・Contact.wav）は下記のCC0音源を使用しています。SoundFileで各チャンネルの平均を取り、SciPyの `resample_poly` で48 kHzに変換。表の区間を原速の24 bitモノラルで `OpenGameArt` に保存しました。ハッシュは配布ファイルの展開後、切り出し前のSHA-256先頭16桁です。
+S27の金属音部分は下記のCC0音源を使用しています。SoundFileで各チャンネルの平均を取り、SciPyの `resample_poly` で48 kHzに変換。表の区間を原速の24 bitモノラルで `OpenGameArt` に保存しました。ハッシュは配布ファイルの展開後、切り出し前のSHA-256先頭16桁です。
 
 | 作者と配布元 | 録音 | 開始位置と長さ | ハッシュ | 保存名 |
 | --- | --- | --- | --- | --- |
@@ -44,9 +65,9 @@ S27（敵機・Contact.wav）は下記のCC0音源を使用しています。Sou
 | [Black Lodge Games / 27 Metal Audio Samples](https://opengameart.org/content/27-metal-audio-samples-sfx) | rapid_clangs_01_44k_32bit_stereo.wav | 143 msから350 ms | ed822a8a1ee7a257 | rapid_clangs_01.wav |
 
 - S25（的・Tag.wav）は鉄の打音に鋳鉄の衝突を重ね、68 ms後に短い跳ね返りを入れた229 msの音です。
-- S27は低い打撃に3 ms後から金属の跳ね返りを重ね、56 ms後から連続する金属の響きを60％の速さで再生します。各録音の先頭0.75 msをフェードインし、最後の100 msで音量を下げます。全長は652 msです。自機が敵機に連続して命中させた場合、直前の命中から250 ms以内は間隔に応じて次の命中音を抑えます。
+- S27の金属音は低い打撃に3 ms後から金属の跳ね返りを重ね、56 ms後から連続する金属の響きを60％の速さで再生します。各録音の先頭0.75 msをフェードインし、最後の100 msで音量を下げます。全長は652 msです。自機が敵機に連続して命中させた場合、直前の命中から250 ms以内は間隔に応じて次の命中音を抑えます。
 - 通常の敵機への命中では、S27の金属音に `ContactBurst.wav` を同時再生します。上記のKenneyの `explosionCrunch_000.wav` とSpring Springの `mechanical_explosion.wav` を使い、先頭14 msの保護区間と108 msの遅れを経て305 msの小爆発を鳴らします。ミサイル命中時と撃墜時は既存の `Blast.wav` を使います。連射や拡散弾が同時に撃墜を起こしたときは小爆発だけを止め、金属音を残します。
-- `FlightEffects.py` の `metal_impact` は先頭14 msをWebGL用の無音にします。素材の速度、音量、時刻とフェードの長さは `impacts` で指定しています。
+- `FlightEffects.py` の `metal_impact` は先頭14 msをWebGL用の無音にします。素材の速度、音量、時刻とフェードの長さは `impacts` と `save_rival_impact` で指定しています。
 
 ## 2026年12月20日　NOVA-A 機関砲の連射
 
