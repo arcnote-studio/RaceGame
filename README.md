@@ -259,14 +259,14 @@ CPUは全コースで高得点の的や壊れかけの的を優先します。�
 
 ## コースごとのレース曲
 
-発進と同時に、選んだコースの専用曲が始まります。29曲のうち28曲をローカルの ACE-Step 1.5 Turbo で制作しました。PRISM SEAの「Refraction」は `Tools/PrismMusic.py` に旋律・伴奏・音色と洞窟の反響を記述したオリジナル曲です。曲ごとに24〜40小節を切り出してループさせています。BPMは使用区間の実測値です。
+発進と同時に、選んだコースの専用曲が始まります。30曲のうち26曲をローカルの ACE-Step 1.5 Turbo で制作しました。NEON BAY、ORBITAL CORE、INFINITY TUBE には提供された音源を使っています。PRISM SEAの「Refraction」は `Tools/PrismMusic.py` に旋律・伴奏・音色と洞窟の反響を記述したオリジナル曲です。曲ごとに24〜40小節を切り出してループさせています。BPMは使用区間の実測値です。
 
 | コース | 曲名 | BPM | 聴きどころ |
 | --- | --- | ---: | --- |
 | SKYLINE | Updraft | 156 | 明るいギターの主旋律に重なる電子音と細かなドラム |
 | SUNSPIRE | Daybreak | 160 | 高く跳ねる鍵盤と、軽快な弦の刻み |
 | POLAR ARC | Iceblink | 170 | 高音を長く伸ばすギターと、重いスネアの対比 |
-| NEON BAY | Night Shift | 144 | 音色を揺らしたギターと跳ねるベースの掛け合い |
+| NEON BAY | The Final Apex | 150 | 太いベースと細かく刻む電子音。静かな間を挟んで低音が一気に戻る |
 | JADE RIFT | Cascade | 165 | 弦の広がりと、短いギターのフレーズが入れ替わる展開 |
 | HELIX | Apogee | 170 | 繰り返し上昇する電子音と強い四つ打ち |
 | TIDAL RUN | Surfline | 176 | 波を追う明るいギターリフと、跳ねるシンセベース |
@@ -284,20 +284,22 @@ CPUは全コースで高得点の的や壊れかけの的を優先します。�
 | GLACIER PASS | Whiteout | 192 | 氷山を切り裂くツインギターと鋭いシンセリード |
 | DRAGON LIGHTS | Lantern Run | 168 | 五音音階の旋律と、中国の撥弦楽器を思わせる細かい連打 |
 | RUNWAY | Cleared | 190 | 滑走路から飛び立つギターリフに重なる高速のブレイクビーツ |
-| ORBITAL CORE | Gyroscope | 170 | 硬い電子音の連打に重なる太いシンセベース |
+| ORBITAL CORE | Throttle Lock | 160 | 機械的にうねるベースから、明るいシンセの旋律へと展開 |
 | CALDERA | Magma | 170 | 低く唸るリズムギターと高く伸びるメロディー |
 | STORM EYE | Fulminate | 180 | 連打するドラムと高音のギターが駆け抜ける曲 |
 | SPLIT FALLS | Whitewater | 182 | 滝を流れ落ちるフレーズと交互に応えるギター |
 | MASS DRIVER | Railburst | 190 | 低いギターの連打と、加速に合わせて駆け上がるシンセ |
 | PRISM SEA | Refraction | 180 | 結晶を思わせるベルの旋律と左右に反響する分散和音。中盤で洞窟の奥行きを聴かせ、四つ打ちに戻る |
-| INFINITY TUBE | Axial | 196 | 四つ打ちの上を駆け上がるシンセの旋律にギターが応えるハードトランス |
+| INFINITY TUBE | Maximum Pressure | 150 | 拍をずらした重いベースから、細かな連打を経て歪んだリードが飛び出す |
 | DUNE ARCH | Sirocco | 196 | 砂岩の峡谷を抜けるツインギターと、ツーバスで疾走するメロディックパワーメタル |
+| NIGHT RAID | Blackout | 180 | 細かなスネアと歪んだシンセベースに高音のフレーズが重なる |
 
 曲の割り当ては `Track.Courses` の `music`、生成条件と編集位置は `Tools/CourseMusic.json` にあります。制作時にのみ Python、NumPy、SciPy、SoundFile、FFmpeg を使用します。曲はすべて24 kHz・16 bit ステレオで収録し、再生時はUnityの音源だけを使います。
 
-- 保管した48 kHzの原音から全曲を書き出すには `python Tools/CourseMusic.py --source "<原音フォルダ>"` を実行します。原音の名前は曲のIDとシード値をつないだものです。曲を絞る場合は `--track Whitewater --track Axial` のように指定します。
+- 保管した原音から全曲を書き出すには `python Tools/CourseMusic.py --source "<原音フォルダ>"` を実行します。生成曲の原音は曲のIDとシード値をつないだ名前の48 kHz WAVです。曲を絞る場合は `--track Whitewater --track Axial` のように指定します。
+- 提供音源は原音フォルダの `the_final_apex.mp3`（NEON BAY、25.647秒から40小節）、 `throttle_lock.mp3`（ORBITAL CORE、12.006秒から32小節）、`maximum_pressure.mp3`（INFINITY TUBE、12.835秒から40小節）です。既存の音源IDを維持しているので、3曲のみの再出力には `--track NightShift --track Gyroscope --track Axial` を指定してください。
 - 「Refraction」は原音がなければ、`Tools/CourseMusic.py` が譜面から48 kHzのステレオ原音を復元します。
-- その他の曲を原音から作り直す場合は、ACE-Step 1.5（ca1e85f）の仮想環境で空の原音フォルダを指定し、`--ace-root "<ACE-Stepのフォルダ>"` を付けます。モデルと重みはローカルに用意します。再生成時は環境によって仕上がりが変わるため、編集位置と音量を再確認してください。
+- ACE-Stepで制作した曲を作り直す場合は、ACE-Step 1.5（ca1e85f）の仮想環境で空の原音フォルダを指定し、`--ace-root "<ACE-Stepのフォルダ>"` を付けます。モデルと重みはローカルに用意します。再生成時は環境によって仕上がりが変わるため、編集位置と音量を再確認してください。
 - 編曲のもとになる譜面と音源合成は `Tools/RaceScore.py` と `Tools/FlightMusic.py` に残しています。`python Tools/RaceAudio.py --race --stages` の書き出し先は `Library/CourseGuides` です。
 
 `python Tools/FlightEffects.py` で操作音、飛行・エンジン音、命中・爆発、射撃、警告などの効果音を再生成できます。48 kHz・16 bit モノラルで、NOVA-Aの機関銃は50 ms間隔の発射判定を維持し、射撃音にはMK-46 30 mm機関砲の実射録音を元の速さで使っています。短押しは初弾、長押しでは初弾に続けて録音の連射区間を繰り返し、終了時に余韻を鳴らします。[音源クレジット](Assets/StreamingAssets/AudioCredits.txt)は配布データにも含まれます。的は短く鋭い金属音、敵機は低い響きが残る衝撃音、自機の被弾は金属が落ちてぶつかる音で区別し、空撃ちにはエアソフトガンの作動音を使っています。滝にはBigSoundBankの水音、拡散弾、ビーム起動、高威力弾、自機の被弾、空撃ちにはOpenGameArtとKenneyのCC0素材を1点ずつ使い、WISP-Bは照射開始と持続ループを分けています。赤い加速ゲートは通過音と点火音を同時に鳴らすため、2音を小さめに再生します。[使用素材と変換手順](Tools/AudioSources/README.md)を参照してください。

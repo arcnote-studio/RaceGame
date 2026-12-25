@@ -36,16 +36,15 @@
     "caption": "Euphoric electronic rock, energetic melodic drum and bass, heavy distorted electric guitars, hard DnB breakbeats, driving synth arpeggios. Exhilarating uplifting lead guitar in a clear electronic rock mix. 174 BPM."
   },
   "NightShift": {
-    "key": "G minor",
-    "seed": 851466,
-    "strength": 0.52,
-    "bpm": 144,
-    "bars": 24,
-    "start": 9.946,
-    "seconds": 40,
-    "blend_ms": 100,
-    "lufs": -13.5,
-    "caption": "Japanese fusion jazz rock, funky slap bass, wah guitar, extended electric piano chords, soulful electric guitar lead, dense live drums, powerful bass, instrumental."
+    "title": "The Final Apex",
+    "recording": "the_final_apex.mp3",
+    "sha256": "b332663368592768bbc83b0229d7ef3ae00e66c531be6dd608e72470fc66d8f1",
+    "bpm": 150,
+    "bars": 40,
+    "start": 25.647167,
+    "seconds": 64,
+    "blend_ms": 96,
+    "lufs": -13.1
   },
   "Cascade": {
     "key": "E minor",
@@ -258,16 +257,15 @@
     "caption": "Instrumental, 188 BPM, high speed futuristic arcade racing game soundtrack, electric guitar and synthesizer. Runway takeoff. Arena rock meets high speed drum and bass, huge crunchy guitar riff from the first beat, jumping synth bass and rapid breakbeats, soaring electric guitar and shimmering arpeggiator in an uplifting chorus. Full band throughout, immediate hook, clear wide mix."
   },
   "Gyroscope": {
-    "key": "B minor",
-    "seed": 886509,
-    "strength": 0,
-    "bpm": 170,
+    "title": "Throttle Lock",
+    "recording": "throttle_lock.mp3",
+    "sha256": "59d244ceb7778dfe528cb390178c78e9d580874c392cb89339f9786120325f43",
+    "bpm": 160,
     "bars": 32,
-    "start": 21.956,
-    "seconds": 45.176471,
-    "blend_ms": 108,
-    "lufs": -13.1,
-    "caption": "Acid techno, industrial trance, instrumental, Futuristic high-speed acid techno. Alternating crunchy syncopated arpeggios and clean high staccato sequencer notes moving in stereo, heavy pumping low end and dry punchy electronic drums. Spinning filters, glitch edits and rotating metallic noise sweeps. Energetic clear production, strong hook, powerful bass, driving drums, no vocals."
+    "start": 12.006042,
+    "seconds": 48,
+    "blend_ms": 84,
+    "lufs": -13.1
   },
   "Magma": {
     "key": "E minor",
@@ -334,17 +332,15 @@
     "composer": "PrismMusic"
   },
   "Axial": {
-    "key": "F# minor",
-    "seed": 971028,
-    "strength": 0,
-    "render_bpm": 196,
-    "bpm": 196,
-    "bars": 24,
-    "start": 22.768,
-    "seconds": 29.387755,
-    "blend_ms": 68,
-    "lufs": -13.4,
-    "caption": "Instrumental 196 BPM futuristic racing game soundtrack. Euphoric hard trance with a bold soaring synthesizer anthem for a race inside a luminous rotating tunnel. Instant catchy repeating eight note supersaw melody with an ascending answer, pulsing octave bass, relentless straight four on the floor kick on every beat, rapid sparkling stereo arpeggios and a bright distorted electric guitar counterline. Energetic, radiant, weightless and exciting. Strict straight 4/4, simple triads and power fifths. Big melody from the first beat, uninterrupted drive, wide pristine mix."
+    "title": "Maximum Pressure",
+    "recording": "maximum_pressure.mp3",
+    "sha256": "df97c9f3483ad13230b6a8f65ba32b2bb9c00069d5cc3e3307f2ee29f31b4281",
+    "bpm": 150,
+    "bars": 40,
+    "start": 12.834708,
+    "seconds": 64,
+    "blend_ms": 80,
+    "lufs": -12.45
   },
   "Blackout": {
     "key": "D minor",

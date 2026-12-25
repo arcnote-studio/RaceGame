@@ -1,8 +1,9 @@
-"""Original race scores from ACE-Step 1.5 Turbo (ca1e85f) and the PRISM SEA score.
+"""Race loops from archived WAV masters and user-provided MP3 recordings.
 Only studio production uses this script. No generation code or models ship with the game.
 """
 import argparse
 import gc
+import hashlib
 import json
 import os
 import re
@@ -94,7 +95,15 @@ def meter(samples, ffmpeg):
 
 
 def master(song, original, output, ffmpeg):
-    audio, sr = sf.read(original, dtype="float32")
+    if "recording" in song:
+        if hashlib.sha256(original.read_bytes()).hexdigest() != song["sha256"]:
+            raise ValueError(f"Recording does not match the saved edit points: {original}")
+        # Decode the supplied MP3 to stereo float so intersample peaks survive until mastering.
+        raw = subprocess.check_output([ffmpeg, "-nostdin", "-v", "error", "-i", str(original),
+                                       "-ar", "48000", "-ac", "2", "-f", "f32le", "-"])
+        audio, sr = np.frombuffer(raw, dtype="<f4").reshape(-1, 2), 48000
+    else:
+        audio, sr = sf.read(original, dtype="float32")
     if sr != 48000 or audio.ndim != 2 or audio.shape[1] != 2 or not np.isfinite(audio).all():
         raise ValueError(f"Expected a 48 kHz stereo recording: {original}")
     x = signal.resample_poly(audio, 1, 2, axis=0)
@@ -141,14 +150,14 @@ def master(song, original, output, ffmpeg):
 
 def main():
     cli = argparse.ArgumentParser(description="Produce race loops from the archived stereo recordings.")
-    cli.add_argument("--source", type=Path, required=True, help="Folder with the original 48 kHz WAVs")
+    cli.add_argument("--source", type=Path, required=True, help="Folder with original WAVs and supplied recordings")
     cli.add_argument("--ace-root", type=Path, help="Regenerate missing takes offline with the ACE-Step venv")
     cli.add_argument("--ffmpeg", default="ffmpeg")
     cli.add_argument("--output", type=Path, default=OUTPUT)
     cli.add_argument("--track", choices=list(SONGS), action="append", help="Process only named tracks (repeatable)")
     args = cli.parse_args()
     songs = SONGS
-    if any(s["strength"] and name not in THEME for name, s in songs.items()):
+    if any(s.get("strength") and name not in THEME for name, s in songs.items()):
         raise ValueError("Missing guide score.")
     if args.track:
         songs = {name: songs[name] for name in args.track}
@@ -163,10 +172,11 @@ def main():
             render_prism(recording)
     if args.ace_root:
         tracks = [(name, s["key"], s["seed"], s["strength"], s["caption"])
-                  for name, s in songs.items() if not s.get("composer")]
+                  for name, s in songs.items() if not s.get("composer") and "recording" not in s]
         if tracks:
             generate(tracks, args.ace_root.resolve(), source)
-    files = {name: source / f"{name}{song['seed']}.wav" for name, song in songs.items()}
+    files = {name: source / (song.get("recording") or f"{name}{song['seed']}.wav")
+             for name, song in songs.items()}
     for name, path in files.items():
         if not path.is_file():
             raise FileNotFoundError(path)
