@@ -232,16 +232,15 @@
     "caption": "Instrumental, 194 BPM, high speed futuristic arcade racing game soundtrack, electric guitar and synthesizer. Icy alpine chase, Japanese melodic speed metal. Blazing harmonized electric guitar leads with a high icy supersaw counter melody, fast double kick drums, strong snare, relentless sixteenth notes and dramatic chord changes. Full band throughout, immediate hook, clear wide mix."
   },
   "LanternRun": {
-    "key": "G major",
-    "seed": 851120,
-    "strength": 0.68,
-    "bpm": 168,
+    "title": "Final Lap Ascent",
+    "recording": "final_lap_ascent.mp3",
+    "sha256": "384664c3eef4ed1239546d5263486dbf7f72d8263acb35cc3d9630f4bf404a6d",
+    "bpm": 150,
     "bars": 32,
-    "start": 5.666,
-    "seconds": 45.714286,
-    "blend_ms": 65,
-    "lufs": -13.4,
-    "caption": "Traditional Chinese fast festival, erhu, guzheng, pipa, Chinese folk dance, Chinese opera percussion, electronic beat, instrumental, joyful pentatonic melody."
+    "start": 13.242667,
+    "seconds": 51.2,
+    "blend_ms": 96,
+    "lufs": -13.4
   },
   "Cleared": {
     "key": "E major",
