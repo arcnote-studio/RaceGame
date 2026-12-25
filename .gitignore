@@ -45,6 +45,10 @@ crashlytics-build.properties
 *.unitypackage
 *.app
 
+# DRAGON LIGHTSの提供音源はローカルで書き出し、ゲームに組み込んで配信する。
+/Assets/Resources/RaceAudio/LanternRun.wav
+/Assets/Resources/RaceAudio/LanternRun.wav.meta
+
 # OS のファイル
 .DS_Store
 Thumbs.db

@@ -232,14 +232,17 @@
     "caption": "Instrumental, 194 BPM, high speed futuristic arcade racing game soundtrack, electric guitar and synthesizer. Icy alpine chase, Japanese melodic speed metal. Blazing harmonized electric guitar leads with a high icy supersaw counter melody, fast double kick drums, strong snare, relentless sixteenth notes and dramatic chord changes. Full band throughout, immediate hook, clear wide mix."
   },
   "LanternRun": {
-    "title": "Final Lap Ascent",
-    "recording": "final_lap_ascent.mp3",
-    "sha256": "384664c3eef4ed1239546d5263486dbf7f72d8263acb35cc3d9630f4bf404a6d",
-    "bpm": 150,
-    "bars": 32,
-    "start": 13.242667,
-    "seconds": 51.2,
-    "blend_ms": 96,
+    "title": "Asian Drift V2",
+    "artist": "Sonican",
+    "source": "https://pixabay.com/music/electronic-energetic-electronic-music-asian-drift-v2-504008/",
+    "license": "https://pixabay.com/service/license-summary/",
+    "recording": "sonican-energetic-electronic-music-asian-drift-v2-504008.mp3",
+    "sha256": "72c89d974d328e06a8c5eb614eb6431fb211ac6325a42e98d351cf80ae426f0c",
+    "bpm": 117,
+    "bars": 29,
+    "start": 8.326667,
+    "seconds": 59.487179,
+    "blend_ms": 95,
     "lufs": -13.4
   },
   "Cleared": {
