@@ -47,16 +47,15 @@
     "lufs": -13.1
   },
   "Cascade": {
-    "key": "E minor",
-    "seed": 854061,
-    "strength": 0,
-    "bpm": 165,
-    "bars": 40,
-    "start": 17.596,
-    "seconds": 58.181818,
-    "blend_ms": 178,
-    "lufs": -13.1,
-    "caption": "Fast melodic hard rock with a lead guitar solo and acoustic drum fills, Japanese instrumental heavy rock, a gorgeous dramatic melody played by twin electric guitars, fast syncopations in the bass, strong and exciting."
+    "title": "Flight of the Jade Wing",
+    "recording": "flight_of_the_jade_wing.mp3",
+    "sha256": "c03eb9b140e31c58c7d1022c8288beac5ebe9b5ab60fc2e6c0ea4010877c8569",
+    "bpm": 150,
+    "bars": 28,
+    "start": 6.841042,
+    "seconds": 44.8,
+    "blend_ms": 76,
+    "lufs": -13.1
   },
   "Apogee": {
     "key": "D minor",

@@ -260,7 +260,7 @@ CPUは全コースで高得点の的や壊れかけの的を優先します。�
 
 ## コースごとのレース曲
 
-発進と同時に、選んだコースの専用曲が始まります。30曲のうち25曲をローカルの ACE-Step 1.5 Turbo で制作しました。NEON BAY、DRAGON LIGHTS、ORBITAL CORE、INFINITY TUBE には提供された音源を使っています。PRISM SEAの「Refraction」は `Tools/PrismMusic.py` に旋律・伴奏・音色と洞窟の反響を記述したオリジナル曲です。曲ごとに24〜40小節を切り出してループさせています。BPMは使用区間の実測値です。
+発進と同時に、選んだコースの専用曲が始まります。30曲のうち24曲をローカルの ACE-Step 1.5 Turbo で制作しました。JADE RIFT、NEON BAY、DRAGON LIGHTS、ORBITAL CORE、INFINITY TUBE には提供された音源を使っています。PRISM SEAの「Refraction」は `Tools/PrismMusic.py` に旋律・伴奏・音色と洞窟の反響を記述したオリジナル曲です。曲ごとに24〜40小節を切り出してループさせています。BPMは使用区間の実測値です。
 
 | コース | 曲名 | BPM | 聴きどころ |
 | --- | --- | ---: | --- |
@@ -268,7 +268,7 @@ CPUは全コースで高得点の的や壊れかけの的を優先します。�
 | SUNSPIRE | Daybreak | 160 | 高く跳ねる鍵盤と、軽快な弦の刻み |
 | POLAR ARC | Iceblink | 170 | 高音を長く伸ばすギターと、重いスネアの対比 |
 | NEON BAY | The Final Apex | 150 | 太いベースと細かく刻む電子音。静かな間を挟んで低音が一気に戻る |
-| JADE RIFT | Cascade | 165 | 弦の広がりと、短いギターのフレーズが入れ替わる展開 |
+| JADE RIFT | Flight of the Jade Wing | 150 | 弦を弾く軽快なリズムと、跳ねるような笛のメロディー |
 | HELIX | Apogee | 170 | 繰り返し上昇する電子音と強い四つ打ち |
 | TIDAL RUN | Surfline | 176 | 波を追う明るいギターリフと、跳ねるシンセベース |
 | ECHO CAVE | Geode | 180 | 洞窟に反響するシンセの分散和音と、低く刻むギター |
@@ -298,7 +298,7 @@ CPUは全コースで高得点の的や壊れかけの的を優先します。�
 曲の割り当ては `Track.Courses` の `music`、生成条件と編集位置は `Tools/CourseMusic.json` にあります。制作時にのみ Python、NumPy、SciPy、SoundFile、FFmpeg を使用します。曲はすべて24 kHz・16 bit ステレオで収録し、再生時はUnityの音源だけを使います。
 
 - 保管した原音から全曲を書き出すには `python Tools/CourseMusic.py --source "<原音フォルダ>"` を実行します。生成曲の原音は曲のIDとシード値をつないだ名前の48 kHz WAVです。曲を絞る場合は `--track Whitewater --track Axial` のように指定します。
-- 提供音源は原音フォルダの `the_final_apex.mp3`（NEON BAY、25.647秒から40小節）、`sonican-energetic-electronic-music-asian-drift-v2-504008.mp3`（DRAGON LIGHTS、8.327秒から29小節）、`throttle_lock.mp3`（ORBITAL CORE、12.006秒から32小節）、`maximum_pressure.mp3`（INFINITY TUBE、12.835秒から40小節）です。既存の音源IDを維持しているので、4曲のみの再出力には `--track NightShift --track LanternRun --track Gyroscope --track Axial` を指定してください。
+- 提供音源は原音フォルダの `flight_of_the_jade_wing.mp3`（JADE RIFT、6.841秒から28小節）、`the_final_apex.mp3`（NEON BAY、25.647秒から40小節）、`sonican-energetic-electronic-music-asian-drift-v2-504008.mp3`（DRAGON LIGHTS、8.327秒から29小節）、`throttle_lock.mp3`（ORBITAL CORE、12.006秒から32小節）、`maximum_pressure.mp3`（INFINITY TUBE、12.835秒から40小節）です。既存の音源IDを維持しているので、5曲のみの再出力には `--track Cascade --track NightShift --track LanternRun --track Gyroscope --track Axial` を指定してください。
 - DRAGON LIGHTS の [Asian Drift V2（Sonican）](https://pixabay.com/music/electronic-energetic-electronic-music-asian-drift-v2-504008/) は、原音と単体の編集済みWAVを公開リポジトリから除外しています。新しい環境では、手元の提供MP3を原音フォルダに置き、Unityを開く前に `python Tools/CourseMusic.py --source "<原音フォルダ>" --track LanternRun` で復元します。既存の制作環境では書き出したファイルをそのまま使用します。
 - 「Refraction」は原音がなければ、`Tools/CourseMusic.py` が譜面から48 kHzのステレオ原音を復元します。
 - ACE-Stepで制作した曲を作り直す場合は、ACE-Step 1.5（ca1e85f）の仮想環境で空の原音フォルダを指定し、`--ace-root "<ACE-Stepのフォルダ>"` を付けます。モデルと重みはローカルに用意します。再生成時は環境によって仕上がりが変わるため、編集位置と音量を再確認してください。
