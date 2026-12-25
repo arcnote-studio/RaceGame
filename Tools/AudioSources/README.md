@@ -64,9 +64,22 @@ DOD_103592374の1024×576、1769k版の第1音声を先頭からFFmpegで48 kHz�
 
 `Assets/Scripts/SoundFx.cs` は発射が成立したときに初弾を鳴らし、その後は長押しと発射継続を確認して録音を再生します。弾の発射判定は従来どおり50 ms間隔です。射撃音の音量は効果音チャンネルの0.32倍を基本とし、ほかの音と重なる場面ではゲーム内の音量制御が適用されます。
 
-## 単独の素材を使用する6点
+## 2026年12月26日　警告・通知の6点
 
-次の6点は配布ページで [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/deed.ja) を確認した素材です。KenneyのSci-fi Soundsは同梱のLicense.txtでも確認しました。原音を配布元別のフォルダに保存しています。ハッシュは原音のSHA-256の先頭16桁です。
+試聴時の波形をそのまま採用しました。再生成はプロジェクト直下で `python -c "from Tools.FlightEffects import save_cockpit; save_cockpit()"` を実行します。48 kHz・16 bit・モノラルで、長さにはWebGL用の先頭14 msの無音を含みます。下記の録音は冒頭に記載したCC0素材です。
+
+| 番号 | ファイル | 長さ | 合成音と使用録音 |
+| --- | --- | ---: | --- |
+| S12 | Ready.wav | 345 ms | 上昇音と mechanical1.wav |
+| S32 | Dry.wav | 286 ms | 2回のクリックと mechanical1.wav、rattle1.wav |
+| S33 | RearAlert.wav | 420 ms | 敵弾接近を知らせる4連の電子音 |
+| S34 | HullLow.wav | 745 ms | HP低下を知らせる低いブザー2回 |
+| S35 | GunHot.wav | 446 ms | 短いブザー2回と冷却音、mechanical1.wav |
+| S36 | Vent.wav | 779 ms | 回転低下と排気音、thrusterFire_002.wav、mechanical1.wav |
+
+## 単独の素材を使用する5点
+
+次の5点は配布ページで [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/deed.ja) を確認した素材です。KenneyのSci-fi Soundsは同梱のLicense.txtでも確認しました。原音を配布元別のフォルダに保存しています。ハッシュは原音のSHA-256の先頭16桁です。
 
 | 番号 | 用途 | 出典 | ファイル名 | ハッシュ | 先頭カット | 収録時間 | 収録先 |
 | --- | --- | --- | --- | --- | ---: | ---: | --- |
@@ -75,11 +88,10 @@ DOD_103592374の1024×576、1769k版の第1音声を先頭からFFmpegで48 kHz�
 | S21 | ビーム起動 | [Kenney / sci-fi-sounds](https://kenney.nl/assets/sci-fi-sounds) | laserRetro_002.ogg | df6112dc4eba5444 | 0 ms | 269 ms | BeamStart.wav |
 | S24 | 高威力弾 | [Kenney / sci-fi-sounds](https://kenney.nl/assets/sci-fi-sounds) | laserLarge_001.ogg | e678aca631495b7d | 0 ms | 310 ms | ShotSURGE.wav |
 | S28 | 自機の被弾 | [rubberduck / 75 CC0 breaking, falling, hit sfx](https://opengameart.org/content/75-cc0-breaking-falling-hit-sfx) | bfh1_metal_falling_02.ogg | e40e73a05a9b1ae7 | 18 ms | 588 ms | HullHit.wav |
-| S32 | 空撃ち | [SpringySpringo / Gun reload sounds](https://opengameart.org/content/gun-reload-sounds) | shotguncock_0.wav | 33e007321ba83301 | 78 ms | 304 ms | Dry.wav |
 
-`Tools/FlightEffects.py` の `use_recording` でS08以外の5点をモノラル化し、音程と再生速度を保って48 kHz・16 bitに変換します。WebGL版で冒頭の約12 msが弱くなるため、収録時間には先頭の無音14 msを含めています。使用箇所の音量を調整し、末尾10 msをフェードします。別の音を合成したり重ねたりする処理はありません。
+`Tools/FlightEffects.py` の `use_recording` でS08以外の4点をモノラル化し、音程と再生速度を保って48 kHz・16 bitに変換します。WebGL版で冒頭の約12 msが弱くなるため、収録時間には先頭の無音14 msを含めています。使用箇所の音量を調整し、末尾10 msをフェードします。別の音を合成したり重ねたりする処理はありません。
 
 - S08は同じスクリプトの waterfall() で再生成できます。[原音](https://bigsoundbank.com/UPLOAD/flac/1521.flac) は48 kHz・24 bitモノラルのCC0録音です。水に物が当たる最初の衝撃を外し、155 Hzのハイパスフィルターと音量調整で水流から余韻までをつなぎました。音程・速度は原音のままです。ゲーム内では効果音の設定に0.66を掛け、1周につき1回再生します。
 - S21の起動音に続くS22の照射ループは変更していません。
 - S28は金属が落ちて何度もぶつかる音です。rubberduckの `sfx_breaking_and_falling.zip` に収録されています。
-- S32はSpringySpringoのエアソフトガン録音のうち、機構が動いて戻る箇所を使います。
+- 旧S32用に保管した [SpringySpringo / Gun reload sounds](https://opengameart.org/content/gun-reload-sounds) の `shotguncock_0.wav`（CC0、ハッシュ先頭16桁 `33e007321ba83301`）は現在の空撃ちには使用していません。

@@ -368,52 +368,123 @@ def warnings():
         pip *= np.exp(-(t/(.048+.004*i))**8)
         x += later(pip,.076*i)
     save("LockOn",tail(x,987,.094,.16),.67,1.29)
+    save_cockpit()
 
-    # Rear: two high/low pairs, each with a short ramp to avoid hard clicks.
-    def pulse(hz, span, ripple=0):
-        p = TAU*hz*t+ripple*np.sin(TAU*24*t)
-        return (np.sin(p)+.22*np.sin(2*p)+.11*np.sin(3*p)) * (
-            (1-np.exp(-t/.003))*np.exp(-(t/span)**5))
 
+def filt(x, lo, hi):
+    return sosfilt(butter(3, [lo, hi], fs=RATE, btype="bandpass", output="sos"), x)
+
+
+def fade(t, start, length):
+    return np.cos(.5*np.pi*np.clip((t-start)/length, 0, 1))**2
+
+
+def gate(t, attack, hold, release):
+    return (1-fade(t, 0, attack))*fade(t, hold, release)
+
+
+def finish(x, peak=.81, drive=2.0, ceiling=11300, decay=.022):
+    # Match the existing WebGL onset guard. Preserve fast snap, round stray peaks.
+    y = filt(x, 49, ceiling)
+    y = np.tanh(y * (drive / np.max(np.abs(y))))
+    y = filt(y, 48, min(ceiling*1.15, 14000))
+    y[:16] *= np.linspace(0,1,16)
+    n = int(decay*RATE)
+    y[-n:] *= np.linspace(1,0,n)**2
+    y = np.pad(y, (672,0))
+    return y * peak/np.max(np.abs(resample_poly(y,4,1)))
+
+
+def servo(t, start, end, seconds, roughness):
+    # Blend two moving harmonic series, saturate before adding the air path.
+    phase = bend(t,start,end,seconds)
+    p = phase + roughness * np.sin(TAU*32*t)
+    return np.tanh(1.31*np.sin(p)+.48*np.sin(2*p+.21)+.34*np.sin(3.014*p)
+                   +.21*np.sin(4.02*p)+.14*np.sin(5*p)+.11*np.sin(7*p))
+
+
+def latch(t, rate, delay, width):
+    raw = sample(t,"mechanical1",rate,.266)
+    return later(raw*gate(t,.0004,.016,width),delay)
+
+
+def buzzer(t,hz,flutter):
+    p = bend(t,hz*1.037,hz,.024)+.11*np.sin(30*TAU*t)
+    upper = np.tanh(np.sin(p*3.02)*1.78+np.sin(p*2.03)*.83)
+    lower = np.tanh(2.6*np.sin(p)+1.3*np.sin(p*1.94+.19)+.55)
+    wheel = .86+np.clip(np.sin(t*TAU*flutter),-.30,.30)
+    return (.75*lower+.47*upper+.105*band(t,312,337,2360))*wheel
+
+
+def cockpit_clips():
+    """Six approved cockpit cues, with 14 ms of WebGL headroom at the start."""
+    # Cockpit caution, soft leading edges and a clear break between calls.
+    t = clock(.731)
+    def horn(f):
+        rev = buzzer(t,f,51)+.24*np.sin(t*TAU*f)
+        return rev*gate(t,.010,.182,.04)
+    hp = horn(159) + later(.97*horn(159),.306)
+    hp += .18*room(hp,311,.119,180)
+
+    # Capacitor cutoff: clipped dual chirp, lock, then the cooling valve.
     t = clock(.432)
-    x = np.zeros_like(t)
-    for i,at in enumerate((0,.072,.191,.263)):
-        f = (1550,1140)[i%2]
-        x += later(.45*pulse(f,.049,.17)+.14*pulse(f/2,.047)+.065*click(t,1640+i),at)
-    save("RearAlert",tail(x,1645,.086,.11),.48,1.16)
+    chirp = buzzer(t,483,72)*gate(t,.003,.057,.009)
+    gun = .83*chirp + later(.79*chirp,.091)
+    gun += later(.63*sample(t,"mechanical1",1.42)*gate(t,.001,.158,.034),.128)
+    gun += 1.20*latch(t,.86,.203,.084) + later(.59*body(t,395,129,.032),.224)
+    gun += later(.32*band(t,320,1710,7010)*env(t,.0035,.071),.212)
+    gun += .12*room(gun,321,.064)
 
-    # Hull: a broad two-tone falling distress call with a low beating layer.
-    t = clock(.815)
-    x = np.zeros_like(t)
-    for i,(at,hz) in enumerate(((0,494),(.290,370))):
-        w = (.78+.22*np.cos(TAU*7*t))*pulse(hz,.216,.37)
-        w += .43*pulse(hz*1.008,.184)+.22*pulse(hz*2,.167)
-        x += later(.32*w+.31*body(t,158,85,.098),at)
-    save("HullLow",tail(x,1651,.28,.17),.71,1.48)
+    # Turbine spool-down and a pressure release, not a third buzzer.
+    t = clock(.765)
+    p = TAU*(191*t-172*t*t)
+    motor = .35*servo(t,197,69,.263,.14) + .15*np.sin(4.98*p)+.24*np.sin(1.95*p)
+    jet = .86*sample(t,"thrusterFire_002",.93,.591)+.22*band(t,330,120,900)
+    vent = (motor+jet)*gate(t,.01,.17,.234)
+    hiss = band(t,331,2140,7500)*.29 + band(t,332,640,2380)*.24
+    vent += later(hiss*gate(t,.006,.047,.269),.323)
+    vent += .31*latch(t,.89,.29,.057) + later(.33*body(t,237,79,.063),.315)
+    vent += .10*room(vent,333,.12)
 
-    # Gun overheating: two rapid equal-pitch pulses, then a steam jet.
-    t = clock(.415)
-    beep = .41*pulse(985,.041)+.15*pulse(1477,.033)
-    valve = .30*sample(t,"mechanical1",2.17)*np.exp(-t/.020)
-    steam = .32*band(t,3400,1810,6850)*env(t,.002,.047)
-    steam += .24*band(t,3401,451,2010)*env(t,.016,.077)
-    x = beep+later(beep,.077)+later(valve+steam,.125)
-    save_attack("GunHot",tail(x,3402,.108,.12),.54,1.32)
+    # Two independent short trigger movements with a quieter spring return.
+    t = clock(.272)
+    dry = .85*latch(t,1.36,0,.04) + .67*latch(t,1.54,.139,.039)
+    dry += .35*body(t,785,223,.011) + later(.26*body(t,879,276,.012),.14)
+    dry += .25*click(t,340,.004) + later(.21*click(t,341,.004),.141)
+    dry += .58*sample(t,"rattle1",1.42,.20)*gate(t,.0005,.022,.043)
+    dry += .09*room(dry,342,.052)
 
-    # Shared energy loss: a continuous descending turbine and a cutoff relay.
-    t = clock(.664)
-    p = bend(t,885,105,.145)
-    rotor = np.sin(p)+.36*np.sin(2*p)+.16*np.sin(3*p)
-    rotor *= .76+.24*np.cos(bend(t,52,7,.144))
-    x = .46*rotor*env(t,.004,.24)+.21*body(t,462,102,.045)
-    x += .21*band(t,3410,211,1490)*env(t,.016,.102)
-    latch = .43*sample(t,"clank1",1.34)*np.exp(-t/.048)+.39*body(t,247,76,.033)
-    x += later(latch,.339)
-    save_attack("Vent",tail(x,3411,.134,.13),.60,1.26)
+    # Recovery: rising filtered intake, then a clean positive motor lock.
+    t = clock(.331)
+    p = TAU*(325*t+2890*t*t+2510*t**3)
+    ready = (.32*np.sin(p)+.17*np.sin(2.01*p)+.09*np.sin(3.04*p))*gate(t,.091,.117,.058)
+    ready += (.23*band(t,350,1430,5790)+.2*band(t,351,410,1540))*gate(t,.069,.089,.117)
+    ready += .27*latch(t,1.86,.142,.035) + .10*room(ready,352,.088)
+    ready += later(.16*servo(t,1101,831,.024,.02)*env(t,.003,.029),.157)
+
+    # Rapid priority radar packet. Leave the gap before the next alert empty.
+    t = clock(.406)
+    rear = np.zeros_like(t)
+    for i,hz in enumerate([1330,1450,1330,1450]):
+        p = bend(t,hz*.78,hz,.004)
+        radar = np.tanh(1.21*np.sin(p)+.27*np.sin(2*p)+.11*np.sin(3*p))
+        rear += later(radar*gate(t,.0038,.04,.016),.086*i)
+    rear += .08*room(rear,360,.06)
+    return dict(HullLow=finish(hp,.63,1.64,4300),GunHot=finish(gun,.68,1.74),
+                Vent=finish(vent,.67,1.72),Dry=finish(dry,.77,2.48),
+                Ready=finish(ready,.65,1.8),RearAlert=finish(rear,.40,1.21,4800))
+
+
+def save_cockpit():
+    for cue, x in cockpit_clips().items():
+        with wave.open(str(OUT / (cue + ".wav")), "wb") as dst:
+            dst.setparams((1, 2, RATE, 0, "NONE", "NONE"))
+            dst.writeframes(np.rint(x * 32767).astype("<i2").tobytes())
+        print(f"{cue:14} {len(x)//48:4d} ms")
 
 
 def interface():
-    # A common glassy attack, with distinct cadences for confirmations and recovery.
+    # A common glassy attack, with distinct cadences for interface and race cues.
     def sign(name, notes, length, decay, peak):
         t = clock(length)
         x = .39*click(t,89,.004)+.55*sample(t,"mechanical1",2.78)*np.exp(-t/.026)
@@ -428,8 +499,6 @@ def interface():
     sign("Checkpoint",[(0,1319),(.039,1976)],.325,.056,.64)
     sign("Lap",[(0,740),(.091,1109),(.167,1480),(.256,2217)],.864,.136,.75)
     sign("Repair",[(0,660),(.045,831),(.091,989),(.139,1319)],.651,.105,.70)
-    sign("Ready",[(0,990),(.058,1485),(.108,1980)],.431,.081,.71)
-    use_recording("Dry", "OpenGameArt/shotguncock_0.wav", 304, 0.74, trim_ms=78)
 
     # The two halves of the wordmark meet at 460 ms. Keep the music's
     # downbeat clear of long tuned notes; follow it with a wing passing by.
