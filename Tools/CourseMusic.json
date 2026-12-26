@@ -269,16 +269,15 @@
     "lufs": -13.1
   },
   "Magma": {
-    "key": "E minor",
-    "seed": 796732,
-    "strength": 0,
-    "bpm": 170,
+    "title": "Sulfur Overdrive",
+    "recording": "sulfur_overdrive.mp3",
+    "sha256": "e03d36830e6811a0a5d2961c1463ebe94e0aa60e38cc8b927b13ce1cd2b4b864",
+    "bpm": 150,
     "bars": 32,
-    "start": 19.756,
-    "seconds": 45.176471,
-    "blend_ms": 100,
-    "lufs": -13.1,
-    "caption": "Power metal, aggressive industrial metal, distorted riff, heavy electric guitars and thunderous kick, dramatic melody of twin lead electric guitars in harmony, instrumental."
+    "start": 89.583042,
+    "seconds": 51.2,
+    "blend_ms": 86,
+    "lufs": -13.1
   },
   "Fulminate": {
     "key": "A minor",
