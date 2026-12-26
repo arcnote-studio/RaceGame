@@ -306,17 +306,15 @@
     "caption": "Instrumental, 186 BPM, high speed futuristic arcade racing game soundtrack, electric guitar and synthesizer. Waterfall canyon chase, explosive high velocity electronic rock. Alternating left and right guitar licks, furious drum and bass breaks, racing acid synth ostinato, forceful syncopated bass and cascading lead melody. Full band throughout, immediate hook, clear wide mix."
   },
   "Railburst": {
-    "key": "D minor",
-    "seed": 922126,
-    "strength": 0,
-    "render_bpm": 192,
-    "bpm": 190,
-    "bars": 32,
-    "start": 10.495,
-    "seconds": 40.421053,
-    "blend_ms": 82,
-    "lufs": -13.4,
-    "caption": "Instrumental, 192 BPM, high speed futuristic arcade racing game soundtrack, electric guitar and synthesizer. Magnetic acceleration launch, futuristic industrial metal and hardcore techno. Heavy low guitar riffs in fast sixteenth notes, laser-like ascending synth runs, pounding electronic kick drum, sharp metallic snare, urgent powerful forward momentum. Full band throughout, immediate hook, clear wide mix."
+    "title": "Apex Overtake",
+    "recording": "apex_overtake.mp4",
+    "sha256": "0b6a38ff323009933602c3b92596d50af9b1ba92f8f631a42eb0476f5a119488",
+    "bpm": 150,
+    "bars": 30,
+    "start": 3.632042,
+    "seconds": 48.0,
+    "blend_ms": 98,
+    "lufs": -13.1
   },
   "Refraction": {
     "key": "E minor",

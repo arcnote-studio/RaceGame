@@ -1,4 +1,4 @@
-"""Race loops from archived WAV masters and user-provided MP3 recordings.
+"""Race loops from archived WAV masters and user-provided recordings.
 Only studio production uses this script. No generation code or models ship with the game.
 """
 import argparse
@@ -98,9 +98,9 @@ def master(song, original, output, ffmpeg):
     if "recording" in song:
         if hashlib.sha256(original.read_bytes()).hexdigest() != song["sha256"]:
             raise ValueError(f"Recording does not match the saved edit points: {original}")
-        # Decode the supplied MP3 to stereo float so intersample peaks survive until mastering.
+        # Take only the first audio stream, keeping peaks in floating point until mastering.
         raw = subprocess.check_output([ffmpeg, "-nostdin", "-v", "error", "-i", str(original),
-                                       "-ar", "48000", "-ac", "2", "-f", "f32le", "-"])
+                                       "-map", "0:a:0", "-vn", "-ar", "48000", "-ac", "2", "-f", "f32le", "-"])
         audio, sr = np.frombuffer(raw, dtype="<f4").reshape(-1, 2), 48000
     else:
         audio, sr = sf.read(original, dtype="float32")
