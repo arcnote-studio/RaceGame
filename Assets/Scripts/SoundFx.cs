@@ -62,7 +62,7 @@ public class SoundFx : MonoBehaviour
         echo?.Stop();
         loopsPlaying = false;
         engine.Stop(); wind.Stop(); boost.Stop(); skid.Stop();
-        music.Stop(); radio.Stop(); oneShot.Stop(); thrust.Stop(); gunSrc.Stop(); contact.Stop(); rivalBurst.Stop(); lockTone.Stop();
+        music.Stop(); radio.Stop(); oneShot.Stop(); thrust.Stop(); gunSrc.Stop(); contact.Stop(); lockTone.Stop();
         StopScreenMusic();
         // ポーズ中はゲーム内の時計も止まるので、次の耐久警告までの間隔を保つ。
         ClearWarnings(keepHullTimer:game.Paused);
@@ -152,7 +152,7 @@ public class SoundFx : MonoBehaviour
         PlayerPrefs.Save();
         if (level[0] == 0) music.volume = screenMusic.volume = 0;
         radio.volume = VoiceGain;
-        rivalBurst.volume = contact.volume = oneShot.volume = gunSrc.volume = thrust.volume = FxGain;
+        contact.volume = oneShot.volume = gunSrc.volume = thrust.volume = FxGain;
         lockTone.volume = LockVolume;
         warning.volume = WarningGain;
         if (FxGain<=0) ClearWarnings();
@@ -217,7 +217,7 @@ public class SoundFx : MonoBehaviour
     int lastGate;
     AudioSource thrust;
     AudioClip burnClip, sprayClip;
-    AudioSource gunSrc, contact, rivalBurst, lockTone;
+    AudioSource gunSrc, contact, lockTone;
     float lockUntil;
     float LockVolume => FxGain*.84f;
     // GO と三連音が重なる瞬間は両方に同じ余裕を持たせ、音の強弱の比を保つ。
@@ -292,14 +292,12 @@ public class SoundFx : MonoBehaviour
         boostHotClip = Read("Vent");
         dryClip = Read("Dry");
         shipHitClip = Read("Contact");
-        rivalBurstClip = Read("ContactBurst");
+        shipHitAltClip = Read("ContactAlt");
+        flakReportClip = Read("ContactBurst");
         cpClip = Read("Checkpoint");
         contact = gameObject.AddComponent<AudioSource>();
         contact.playOnAwake = false;
         contact.volume = FxGain;
-        rivalBurst = gameObject.AddComponent<AudioSource>();
-        rivalBurst.playOnAwake = false;
-        rivalBurst.volume = FxGain;
         // 命中・爆発の音量とは独立してロックの三連音を鳴らす。
         lockTone = gameObject.AddComponent<AudioSource>();
         lockTone.playOnAwake=false;
@@ -310,7 +308,9 @@ public class SoundFx : MonoBehaviour
         game.targets.MissileBurst += PlayMissileBurst;
     }
 
-    AudioClip shipHitClip, rivalBurstClip, cpClip;
+    AudioClip shipHitClip, shipHitAltClip, flakReportClip, cpClip;
+    // レースの乱数列に影響を与えず、命中ごとに2音から選ぶ。
+    readonly System.Random impactRandom = new System.Random();
     int lastTaken, lastCp, lastCharges, lastRepairs, lastLosses, lastGroundHits;
     bool finishPlayed;
 
@@ -340,8 +340,6 @@ public class SoundFx : MonoBehaviour
     {
         if (FxGain<=0 || blastFrame==Time.frameCount) return;
         blastFrame=Time.frameCount;
-        // 同じ連射や拡散弾で撃墜された場合も、遅れて鳴る小爆発だけを取り消す。
-        rivalBurst.Stop();
         contact.PlayOneShot(explodeClip,gain*ImpactRoom);
         echo?.Impact(explodeClip,gain*ImpactRoom);
         blastUntil=Time.time+.38f;
@@ -370,22 +368,17 @@ public class SoundFx : MonoBehaviour
         {
             hitFrame=Time.frameCount;
             float gain=(hit.OnShip ? .97f : .86f)*(hit.destroyed ? .70f : 1f);
+            var clip=targetHitClip;
             if (hit.OnShip)
             {
+                clip=impactRandom.Next(2)==0 ? shipHitClip : shipHitAltClip;
                 // 直前の金属音の余韻が残る連続命中時だけ、次の一撃を抑える。
                 gain*=Mathf.Lerp(.25f,1f,(Time.time-lastRivalImpact)/.25f);
                 lastRivalImpact=Time.time;
             }
-            var clip=hit.OnShip ? shipHitClip : targetHitClip;
             float level=gain*ImpactRoom;
             contact.PlayOneShot(clip,level);
-            if (!hit.destroyed)
-            {
-                echo?.Impact(clip,level);
-                // ミサイル命中時は PlayMissileBurst の爆発音を使う。
-                if (hit.OnShip && !game.cannon.weapon.Missile && blastFrame!=Time.frameCount)
-                    rivalBurst.PlayOneShot(rivalBurstClip,level);
-            }
+            if (!hit.destroyed) echo?.Impact(clip,level);
         }
         if (hit.destroyed && hit.OnShip) PlayBlast(1f);
         else if (hit.destroyed && breakFrame != Time.frameCount)
@@ -704,7 +697,7 @@ public class SoundFx : MonoBehaviour
         gunSrc.volume = oneShot.volume * roomForPair * (1-alert*.40f) * (1-impactMix*.76f) * (1-cue*.44f);
         if (game.cannon.weapon==WeaponSpec.Beam) gunSrc.volume*=.59f;
         else if (game.cannon.weapon==WeaponSpec.Rapid) gunSrc.volume*=RapidGain;
-        rivalBurst.volume = contact.volume = FxGain * (finishPlayed ? .08f : speaking ? .68f : 1);
+        contact.volume = FxGain * (finishPlayed ? .08f : speaking ? .68f : 1);
 
         if (ship.Recovering) bed *= .11f;
         // アクセルを入れた瞬間に持続噴射へ。離すと巡航音に滑らかに戻す。
@@ -744,7 +737,7 @@ public class SoundFx : MonoBehaviour
             // プレイヤーに向かう各斉射の砲声を束ねる。敵機ごと、弾ごとには再生しない。
             if(lastSweep!=ship.LightEntries) oneShot.PlayOneShot(beepHigh,.32f);
             if(lastSalvo!=ship.Salvos) oneShot.PlayOneShot(explodeClip,.26f);
-            else if(lastReport!=ship.Reports) oneShot.PlayOneShot(rivalBurstClip,.30f);
+            else if(lastReport!=ship.Reports) oneShot.PlayOneShot(flakReportClip,.30f);
             if(lastImpact!=ship.Impacts) PlayBlast(.62f);
             lastSalvo=ship.Salvos; lastReport=ship.Reports;
             lastSweep=ship.LightEntries; lastImpact=ship.Impacts;

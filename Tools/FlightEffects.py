@@ -207,23 +207,34 @@ def metal_impact(cue, duration_ms, peak, strikes, attack_ms=0, fade_ms=25):
     return samples
 
 
-def save_rival_impact():
-    """S27: retain the approved C+B mix and add both previous layers at 20%."""
-    previous_gain = .20
-    armour, sr = sf.read(SOURCES / "Freesound/ArmourCB.wav")
-    if sr != RATE or armour.shape != (round(.331 * RATE),):
-        raise ValueError("Expected the 331 ms mono armour master at 48 kHz")
-    metal = metal_impact("Contact", 652, .65, [
-        ("OpenGameArt/clang06.wav", 0, 0, 1.0, 100),
-        ("OpenGameArt/metal_falling_01.wav", 0, 3, .88, 100),
-        ("OpenGameArt/rapid_clangs_01.wav", 0, 56, .86, 60),
-    ], attack_ms=.75, fade_ms=100)
-    # Both recordings already include the 14 ms onset guard. No second delay.
-    contact = previous_gain * metal
-    contact[:len(armour)] += armour
+def save_rival_impact(source_dir):
+    """Import the two REBUILD CODE masters. Normal regeneration keeps the imported WAVs."""
+    t = clock(1.92)
+    # Leave the attack intact and ease the ringing under subsequent hits.
+    envelope = np.interp(t, [0, .14, .32, .63, 1.74, 1.92], [1, 1, .58, .38, .38, 0])
+    for cue, name in (("Contact", "shot-damage-alt.wav"),
+                      ("ContactAlt", "shot-damage-20261127.wav")):
+        raw, sr = sf.read(Path(source_dir) / name, always_2d=True)
+        if sr != RATE or len(raw) < len(t):
+            raise ValueError(f"Expected at least 1.92 seconds at {RATE} Hz: {name}")
+        mono = raw.mean(axis=1)
+        onset = np.flatnonzero(np.abs(mono) > .003)[0]
+        start = onset - round(.001 * RATE)
+        x = np.zeros_like(t)
+        guard = round(.013 * RATE)
+        x[guard:] = mono[start:start+len(t)-guard]
+        x[guard:guard+onset-start] *= np.linspace(0, 1, onset-start)
+        x *= .115 / np.sqrt(np.mean(x[:round(.30*RATE)]**2))
+        x *= envelope
+        if np.max(np.abs(x)) >= 1:
+            raise ValueError(f"Rival hit would clip: {name}")
+        sf.write(OUT / (cue + ".wav"), np.rint(x * 32768).astype("<i2"),
+                 RATE, subtype="PCM_16")
 
-    # S27: play this layer alongside Contact only on non-lethal, non-missile hits.
-    # The clip includes the same WebGL guard plus the delay, independent of frame rate.
+
+def save_flak_report():
+    """Night Raid uses the former ContactBurst clip as a distant flak report."""
+    previous_gain = .20
     t = clock(.305)
     burst = .96*sample(t, "explosionCrunch_000", 1.20) + .36*sample(t, "mechanical_explosion", 1.30)
     burst = sosfilt(butter(2, 42, "highpass", fs=RATE, output="sos"), burst)
@@ -231,13 +242,8 @@ def save_rival_impact():
     burst[-1] = 0
     burst *= .315 / np.max(np.abs(burst))
     burst = np.pad(previous_gain * burst, (round((.014+.108)*RATE), 0))
-    combined = contact.copy()
-    combined[:len(burst)] += burst
-    if max(np.max(np.abs(x)) for x in (contact, burst, combined)) >= 1:
-        raise ValueError("Rival hit would clip")
-    for cue, samples in (("Contact", contact), ("ContactBurst", burst)):
-        sf.write(OUT / (cue + ".wav"), np.rint(samples * 32768).astype("<i2"),
-                 RATE, subtype="PCM_16")
+    sf.write(OUT / "ContactBurst.wav", np.rint(burst * 32768).astype("<i2"),
+             RATE, subtype="PCM_16")
 
 
 def impacts():
@@ -248,7 +254,7 @@ def impacts():
         ("OpenGameArt/iron15.wav", 0, 68, .64, 100),
     ])
     sf.write(OUT / "Tag.wav", tag, RATE, subtype="PCM_16")
-    save_rival_impact()
+    save_flak_report()
 
     # Destruction: the initial hit is played by the game. Leave room for it.
     t = clock(.635)
@@ -602,10 +608,8 @@ def audition(path):
     for at in (.13,.34,.55):
         play(at,"Tag",.86 if at<.55 else .6)
     play(.55,"Break",.82)
-    for at in (1.6,1.89,2.18):
-        play(at,"Contact",.97 if at<2 else .68)
-        if at < 2:
-            play(at,"ContactBurst",.97)
+    for at,cue in ((1.6,"Contact"),(1.89,"ContactAlt"),(2.18,"Contact")):
+        play(at,cue,.97 if at<2 else .68)
     play(2.18,"Blast",1)
     play(4.48,"HullHit",.63)
     play(5.08,"Crash",.78)
