@@ -260,7 +260,7 @@ CPUは全コースで高得点の的や壊れかけの的を優先します。�
 
 ## コースごとのレース曲
 
-発進と同時に、選んだコースの専用曲が始まります。30曲のうち22曲をローカルの ACE-Step 1.5 Turbo で制作しました。JADE RIFT、NEON BAY、DRAGON LIGHTS、ORBITAL CORE、CALDERA、MASS DRIVER、INFINITY TUBE には提供された音源を使っています。PRISM SEAの「Refraction」は `Tools/PrismMusic.py` に旋律・伴奏・音色と洞窟の反響を記述したオリジナル曲です。曲ごとに24〜40小節を切り出してループさせています。BPMは使用区間の実測値です。
+発進と同時に、選んだコースの専用曲が始まります。30曲のうち21曲をローカルの ACE-Step 1.5 Turbo で制作しました。STARDOCK、JADE RIFT、NEON BAY、DRAGON LIGHTS、ORBITAL CORE、CALDERA、MASS DRIVER、INFINITY TUBE には提供された音源を使っています。PRISM SEAの「Refraction」は `Tools/PrismMusic.py` に旋律・伴奏・音色と洞窟の反響を記述したオリジナル曲です。曲ごとに24〜40小節を切り出してループさせています。BPMは使用区間の実測値です。
 
 | コース | 曲名 | BPM | 聴きどころ |
 | --- | --- | ---: | --- |
@@ -275,7 +275,7 @@ CPUは全コースで高得点の的や壊れかけの的を優先します。�
 | ABYSS | Undertow | 190 | 低音を刻むシンセとギターの旋律が交互に迫る、深海トンネルのハードダンス |
 | HIGHRISE | Crosswind | 154 | 軽快なカッティングに重なるドラムのフィル |
 | FOUNDRY | Redline | 172 | 歪んだギターと金属的な高音の掛け合い |
-| STARDOCK | Parallax | 156 | 細かく動くベースから伸びやかなギターへの展開 |
+| STARDOCK | Stellar Redline | 150 | 伸びやかなシンセの旋律から、跳ねるベースと細かな電子音へ |
 | METEOR | Slingshot | 180 | 短く刻むギターに重なる高速のリード |
 | MIRAGE | Heat Haze | 190 | ツインギターが主旋律を引っ張り、シンセが追いかけるスピードロック |
 | CORAL REEF | Lagoon | 150 | 木琴を思わせる乾いた音色と明るい鍵盤 |
@@ -298,7 +298,7 @@ CPUは全コースで高得点の的や壊れかけの的を優先します。�
 曲の割り当ては `Track.Courses` の `music`、生成条件と編集位置は `Tools/CourseMusic.json` にあります。制作時にのみ Python、NumPy、SciPy、SoundFile、FFmpeg を使用します。曲はすべて24 kHz・16 bit ステレオで収録し、再生時はUnityの音源だけを使います。
 
 - 保管した原音から全曲を書き出すには `python Tools/CourseMusic.py --source "<原音フォルダ>"` を実行します。生成曲の原音は曲のIDとシード値をつないだ名前の48 kHz WAVです。曲を絞る場合は `--track Whitewater --track Axial` のように指定します。
-- 提供音源は原音フォルダの `flight_of_the_jade_wing.mp3`（JADE RIFT、6.841秒から28小節）、`the_final_apex.mp3`（NEON BAY、25.647秒から40小節）、`sonican-energetic-electronic-music-asian-drift-v2-504008.mp3`（DRAGON LIGHTS、8.327秒から29小節）、`throttle_lock.mp3`（ORBITAL CORE、12.006秒から32小節）、`sulfur_overdrive.mp3`（CALDERA、89.583秒から32小節）、`apex_overtake.mp4`（MASS DRIVER、3.632秒から30小節）、`maximum_pressure.mp3`（INFINITY TUBE、12.835秒から40小節）です。既存の音源IDを維持しているので、7曲のみの再出力には `--track Cascade --track NightShift --track LanternRun --track Gyroscope --track Magma --track Railburst --track Axial` を指定してください。
+- 提供音源は原音フォルダの `stellar_redline.mp3`（STARDOCK、90.034秒から32小節）、`flight_of_the_jade_wing.mp3`（JADE RIFT、6.841秒から28小節）、`the_final_apex.mp3`（NEON BAY、25.647秒から40小節）、`sonican-energetic-electronic-music-asian-drift-v2-504008.mp3`（DRAGON LIGHTS、8.327秒から29小節）、`throttle_lock.mp3`（ORBITAL CORE、12.006秒から32小節）、`sulfur_overdrive.mp3`（CALDERA、89.583秒から32小節）、`apex_overtake.mp4`（MASS DRIVER、3.632秒から30小節）、`maximum_pressure.mp3`（INFINITY TUBE、12.835秒から40小節）です。既存の音源IDを維持しているので、8曲のみの再出力には `--track Parallax --track Cascade --track NightShift --track LanternRun --track Gyroscope --track Magma --track Railburst --track Axial` を指定してください。
 - DRAGON LIGHTS の [Asian Drift V2（Sonican）](https://pixabay.com/music/electronic-energetic-electronic-music-asian-drift-v2-504008/) は、原音と単体の編集済みWAVを公開リポジトリから除外しています。新しい環境では、手元の提供MP3を原音フォルダに置き、Unityを開く前に `python Tools/CourseMusic.py --source "<原音フォルダ>" --track LanternRun` で復元します。既存の制作環境では書き出したファイルをそのまま使用します。
 - 「Refraction」は原音がなければ、`Tools/CourseMusic.py` が譜面から48 kHzのステレオ原音を復元します。
 - ACE-Stepで制作した曲を作り直す場合は、ACE-Step 1.5（ca1e85f）の仮想環境で空の原音フォルダを指定し、`--ace-root "<ACE-Stepのフォルダ>"` を付けます。モデルと重みはローカルに用意します。再生成時は環境によって仕上がりが変わるため、編集位置と音量を再確認してください。

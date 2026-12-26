@@ -133,16 +133,15 @@
     "caption": "Instrumental game soundtrack, 172 BPM, 4/4. Industrial speed metal, low palm muted guitar riffs like mechanical presses against syncopated distorted bass. A piercing, melodic harmonized lead guitar chorus. A powerful live drum kit, explosive tom fills, steel sheet clanks and abrasive metallic textures. Furious driving momentum. Strong melodic motif, clean detailed production, continuous groove, purely instrumental."
   },
   "Parallax": {
-    "key": "E major",
-    "seed": 796709,
-    "strength": 0.53,
-    "bpm": 156,
+    "title": "Stellar Redline",
+    "recording": "stellar_redline.mp3",
+    "sha256": "41c0fb115f6f5faf477cb24dec4ea106eb6ac095f889310fd73f2e9a572af54b",
+    "bpm": 150,
     "bars": 32,
-    "start": 6.116,
-    "seconds": 49.230769,
-    "blend_ms": 100,
-    "lufs": -13.1,
-    "caption": "Cinematic electronic rock, synthwave. An instrumental electronic rock song with spacey synth textures, soaring distorted lead guitar, deep bass and driving punchy drums."
+    "start": 90.03375,
+    "seconds": 51.2,
+    "blend_ms": 104,
+    "lufs": -13.1
   },
   "Slingshot": {
     "key": "F# minor",
