@@ -121,16 +121,15 @@
     "caption": "Instrumental electronic punk rock. Syncopated funky rhythm guitar hook, funky live synth bass, fast distorted guitar stabs over a big beat hip hop breakbeat, energetic melodic chorus. Fast arcade racing game mix."
   },
   "Redline": {
-    "key": "E minor",
-    "seed": 629487,
-    "strength": 0.38,
-    "bpm": 172,
-    "bars": 32,
-    "start": 4.846,
-    "seconds": 44.651163,
-    "blend_ms": 100,
-    "lufs": -13.1,
-    "caption": "Instrumental game soundtrack, 172 BPM, 4/4. Industrial speed metal, low palm muted guitar riffs like mechanical presses against syncopated distorted bass. A piercing, melodic harmonized lead guitar chorus. A powerful live drum kit, explosive tom fills, steel sheet clanks and abrasive metallic textures. Furious driving momentum. Strong melodic motif, clean detailed production, continuous groove, purely instrumental."
+    "title": "Thermal Overdrive",
+    "recording": "thermal_overdrive.mp3",
+    "sha256": "4dee5732ec15985812af62ebaaaf058acfe281f3eff1597768ca8bbdf2c14201",
+    "bpm": 150,
+    "bars": 24,
+    "start": 115.240917,
+    "seconds": 38.4,
+    "blend_ms": 84,
+    "lufs": -13.1
   },
   "Parallax": {
     "title": "Stellar Redline",
@@ -230,17 +229,15 @@
     "caption": "Instrumental, 194 BPM, high speed futuristic arcade racing game soundtrack, electric guitar and synthesizer. Icy alpine chase, Japanese melodic speed metal. Blazing harmonized electric guitar leads with a high icy supersaw counter melody, fast double kick drums, strong snare, relentless sixteenth notes and dramatic chord changes. Full band throughout, immediate hook, clear wide mix."
   },
   "LanternRun": {
-    "title": "Asian Drift V2",
-    "artist": "Sonican",
-    "source": "https://pixabay.com/music/electronic-energetic-electronic-music-asian-drift-v2-504008/",
-    "license": "https://pixabay.com/service/license-summary/",
-    "recording": "sonican-energetic-electronic-music-asian-drift-v2-504008.mp3",
-    "sha256": "72c89d974d328e06a8c5eb614eb6431fb211ac6325a42e98d351cf80ae426f0c",
-    "bpm": 117,
-    "bars": 29,
-    "start": 8.326667,
-    "seconds": 59.487179,
-    "blend_ms": 95,
+    "title": "Harbour Chase",
+    "recording": "Harbour Chase.loop.wav",
+    "sha256": "9eb0860d70b690b2c15a3c5841796be2081bd370e138f413f06b7e3847259284",
+    "bpm": 176,
+    "bars": 64,
+    "start": 0,
+    "seconds": 87.272727,
+    "blend_ms": 0,
+    "prelooped": true,
     "lufs": -13.4
   },
   "Cleared": {

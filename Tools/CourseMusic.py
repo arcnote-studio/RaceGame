@@ -106,19 +106,31 @@ def master(song, original, output, ffmpeg):
         audio, sr = sf.read(original, dtype="float32")
     if sr != 48000 or audio.ndim != 2 or audio.shape[1] != 2 or not np.isfinite(audio).all():
         raise ValueError(f"Expected a 48 kHz stereo recording: {original}")
+    # A finished loop needs real neighbours on both sides during resampling and filtering.
+    prelooped = song.get("prelooped", False)
+    pad = sr // 4 if prelooped else 0
+    if pad:
+        audio = np.pad(audio, ((pad, pad), (0, 0)), mode="wrap")
     x = signal.resample_poly(audio, 1, 2, axis=0)
     x = signal.sosfiltfilt(signal.butter(2, 32, "highpass", fs=RATE, output="sos"), x, axis=0)
+    if pad:
+        x = x[pad//2:-pad//2]
     # Match a fixed number of full bars. Preserve the attack at the first downbeat.
     start = round(song["start"]*RATE)
     size = round(song["seconds"]*RATE)
     fade = round(song["blend_ms"]*RATE/1000)
     if abs(size - round(song["bars"] * 240 * RATE / song["bpm"])) > 1:
         raise ValueError(f"Loop length and BPM disagree: {original}")
-    if not 0 < fade <= start or start + size > len(x) or size <= fade:
-        raise ValueError(f"Check edit points: {original}")
-    y = x[start:start+size].copy()
-    w = np.sin(np.linspace(0, np.pi/2, fade))[:, None]**2
-    y[-fade:] += w*(x[start-fade:start]-y[-fade:])
+    if prelooped:
+        if start or fade or not size <= len(x) <= size + 1:
+            raise ValueError(f"Expected a complete loop with no further edits: {original}")
+        y = x[:size]  # Odd-length 48 kHz masters may round up by one sample.
+    else:
+        if not 0 < fade <= start or start + size > len(x) or size <= fade:
+            raise ValueError(f"Check edit points: {original}")
+        y = x[start:start+size].copy()
+        w = np.sin(np.linspace(0, np.pi/2, fade))[:, None]**2
+        y[-fade:] += w*(x[start-fade:start]-y[-fade:])
     # Couple L/R and look through the loop boundary so gain does not reset on lap two.
     iu, _ = meter(y, ffmpeg)
     target = song.get("lufs", -13.1)
