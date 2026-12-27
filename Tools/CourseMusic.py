@@ -131,6 +131,12 @@ def master(song, original, output, ffmpeg):
         y = x[start:start+size].copy()
         w = np.sin(np.linspace(0, np.pi/2, fade))[:, None]**2
         y[-fade:] += w*(x[start-fade:start]-y[-fade:])
+    # Enter on the chorus while keeping the original pickup on later laps.
+    entry = song.get("entry_bar", 0)
+    if not 0 <= entry < song["bars"]:
+        raise ValueError(f"Entry bar is outside the loop: {original}")
+    if entry:
+        y = np.roll(y, -round(entry * 240 * RATE / song["bpm"]), axis=0)
     # Couple L/R and look through the loop boundary so gain does not reset on lap two.
     iu, _ = meter(y, ffmpeg)
     target = song.get("lufs", -13.1)

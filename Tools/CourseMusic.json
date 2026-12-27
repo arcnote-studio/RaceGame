@@ -241,17 +241,16 @@
     "lufs": -13.4
   },
   "Cleared": {
-    "key": "E major",
-    "seed": 922118,
-    "strength": 0,
-    "render_bpm": 188,
-    "bpm": 190,
+    "title": "Ignition Point",
+    "recording": "ignition_point.mp3",
+    "sha256": "e93cd97faa2a209c47448436ca6e00af7ed4f24f2a3190151530cecaf90669e2",
+    "bpm": 150,
     "bars": 40,
-    "start": 3.75,
-    "seconds": 50.526316,
-    "blend_ms": 76,
-    "lufs": -13.4,
-    "caption": "Instrumental, 188 BPM, high speed futuristic arcade racing game soundtrack, electric guitar and synthesizer. Runway takeoff. Arena rock meets high speed drum and bass, huge crunchy guitar riff from the first beat, jumping synth bass and rapid breakbeats, soaring electric guitar and shimmering arpeggiator in an uplifting chorus. Full band throughout, immediate hook, clear wide mix."
+    "start": 12.840042,
+    "seconds": 64,
+    "blend_ms": 72,
+    "entry_bar": 24,
+    "lufs": -13.1
   },
   "Gyroscope": {
     "title": "Throttle Lock",
