@@ -58,16 +58,16 @@
     "lufs": -13.1
   },
   "Apogee": {
-    "key": "D minor",
-    "seed": 852331,
-    "strength": 0.51,
-    "bpm": 170,
-    "bars": 32,
-    "start": 13.036,
-    "seconds": 45.176471,
-    "blend_ms": 80,
-    "lufs": -13.1,
-    "caption": "Uplifting euphoric melodic trance, arpeggiated synths, a big melodic build with a soaring trance supersaw lead, rushing rolling bass and heavy drums. Instrumental."
+    "title": "Apex Pursuit",
+    "recording": "apex_pursuit.mp3",
+    "sha256": "5b47221f97f1cda0d6663a84357b35e7d7bdbba14c5621106a3c1af153476b24",
+    "bpm": 150,
+    "bars": 48,
+    "start": 6.434917,
+    "seconds": 76.8,
+    "blend_ms": 85,
+    "entry_bar": 44,
+    "lufs": -13.1
   },
   "Surfline": {
     "key": "B major",
