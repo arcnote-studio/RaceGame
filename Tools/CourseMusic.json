@@ -143,16 +143,15 @@
     "lufs": -13.1
   },
   "Slingshot": {
-    "key": "F# minor",
-    "seed": 853196,
-    "strength": 0,
-    "bpm": 180,
+    "title": "Scorched Orbit",
+    "recording": "scorched_orbit.mp3",
+    "sha256": "905e3184ab69537b613dcb955c54684c8f6fdfc5031d40945de7cf1739b02809",
+    "bpm": 150,
     "bars": 32,
-    "start": 26.406,
-    "seconds": 42.666667,
-    "blend_ms": 100,
-    "lufs": -13.1,
-    "caption": "Instrumental, fast J-rock, pop punk, melodic speed metal, high speed racing rock, hard driving riffing guitars, shredding lead guitar solo, ferocious drums with quick fills. Instrumental chorus."
+    "start": 25.492417,
+    "seconds": 51.2,
+    "blend_ms": 92,
+    "lufs": -13.1
   },
   "HeatHaze": {
     "key": "E minor",
@@ -229,13 +228,13 @@
     "caption": "Instrumental, 194 BPM, high speed futuristic arcade racing game soundtrack, electric guitar and synthesizer. Icy alpine chase, Japanese melodic speed metal. Blazing harmonized electric guitar leads with a high icy supersaw counter melody, fast double kick drums, strong snare, relentless sixteenth notes and dramatic chord changes. Full band throughout, immediate hook, clear wide mix."
   },
   "LanternRun": {
-    "title": "Harbour Chase",
-    "recording": "Harbour Chase.loop.wav",
-    "sha256": "9eb0860d70b690b2c15a3c5841796be2081bd370e138f413f06b7e3847259284",
-    "bpm": 176,
-    "bars": 64,
+    "title": "Dragon Circuit",
+    "recording": "Dragon Circuit.loop.wav",
+    "sha256": "ede8ee50114210e091562cd03bd8104556827df9003eee6e5bb13abb43ed3aaa",
+    "bpm": 168,
+    "bars": 80,
     "start": 0,
-    "seconds": 87.272727,
+    "seconds": 114.285714,
     "blend_ms": 0,
     "prelooped": true,
     "lufs": -13.4
