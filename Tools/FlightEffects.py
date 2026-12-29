@@ -208,28 +208,36 @@ def metal_impact(cue, duration_ms, peak, strikes, attack_ms=0, fade_ms=25):
 
 
 def save_rival_impact(source_dir):
-    """Import the two REBUILD CODE masters. Normal regeneration keeps the imported WAVs."""
-    t = clock(1.92)
-    # Leave the attack intact and ease the ringing under subsequent hits.
-    envelope = np.interp(t, [0, .14, .32, .63, 1.74, 1.92], [1, 1, .58, .38, .38, 0])
-    for cue, name in (("Contact", "shot-damage-alt.wav"),
-                      ("ContactAlt", "shot-damage-20261127.wav")):
-        raw, sr = sf.read(Path(source_dir) / name, always_2d=True)
-        if sr != RATE or len(raw) < len(t):
-            raise ValueError(f"Expected at least 1.92 seconds at {RATE} Hz: {name}")
-        mono = raw.mean(axis=1)
-        onset = np.flatnonzero(np.abs(mono) > .003)[0]
-        start = onset - round(.001 * RATE)
-        x = np.zeros_like(t)
-        guard = round(.013 * RATE)
-        x[guard:] = mono[start:start+len(t)-guard]
-        x[guard:guard+onset-start] *= np.linspace(0, 1, onset-start)
-        x *= .115 / np.sqrt(np.mean(x[:round(.30*RATE)]**2))
-        x *= envelope
-        if np.max(np.abs(x)) >= 1:
-            raise ValueError(f"Rival hit would clip: {name}")
-        sf.write(OUT / (cue + ".wav"), np.rint(x * 32768).astype("<i2"),
-                 RATE, subtype="PCM_16")
+    """Render S27 locally from the six Sound Effect Lab robot hits (see AudioSources)."""
+    from itertools import combinations
+    layers = []
+    t = clock(.432)
+    # Preserve the attack, but duck the long metallic ring under the next shot.
+    envelope = np.interp(t, [0, .074, .155, .265, .360, .432], [1, 1, .56, .26, .095, 0])
+    for stem in ("machine-hit", "machine-hard-hit"):
+        for number in (1, 2, 3):
+            raw, sr = sf.read(Path(source_dir) / f"{stem}{number}.mp3", always_2d=True)
+            mono = resample_poly(raw.mean(axis=1), RATE, sr)
+            onset = np.flatnonzero(np.abs(mono) > .03)[0]
+            # Place the first transient at 2 ms, even if the recording starts mid-attack.
+            lead = round(.002 * RATE)
+            x = np.pad(mono, (lead, 0))[onset:onset+len(t)].copy()
+            x[:lead] *= np.linspace(0, 1, lead)
+            x *= envelope
+            x[-1] = 0
+            layers.append(x / np.sqrt(np.mean(x[:round(.08*RATE)]**2)))
+
+    folder = OUT / "RivalHits"
+    folder.mkdir(exist_ok=True)
+    for i, j in combinations(range(6), 2):
+        # Keep the metal edge just behind the first strike. One voice also feeds both echoes.
+        pair = layers[i] + .84 * later(layers[j], .006)
+        # Fade the delayed layer too, so every rendered mix ends at zero.
+        pair[-round(.008 * RATE):] *= np.linspace(1, 0, round(.008 * RATE))
+        rms = np.sqrt(np.mean(pair[:round(.08*RATE)]**2))
+        pair *= min(.153 / rms, .64 / np.max(np.abs(pair)))
+        name = f"Pair{i+1}{j+1}.wav"
+        sf.write(folder / name, np.rint(pair * 32768).astype("<i2"), RATE, subtype="PCM_16")
 
 
 def save_flak_report():
@@ -608,7 +616,7 @@ def audition(path):
     for at in (.13,.34,.55):
         play(at,"Tag",.86 if at<.55 else .6)
     play(.55,"Break",.82)
-    for at,cue in ((1.6,"Contact"),(1.89,"ContactAlt"),(2.18,"Contact")):
+    for at,cue in ((1.6,"RivalHits/Pair12"),(1.89,"RivalHits/Pair25"),(2.18,"RivalHits/Pair46")):
         play(at,cue,.97 if at<2 else .68)
     play(2.18,"Blast",1)
     play(4.48,"HullHit",.63)

@@ -291,8 +291,7 @@ public class SoundFx : MonoBehaviour
         gunHotClip = Read("GunHot");
         boostHotClip = Read("Vent");
         dryClip = Read("Dry");
-        shipHitClip = Read("Contact");
-        shipHitAltClip = Read("ContactAlt");
+        rivalHits = Resources.LoadAll<AudioClip>("RaceAudio/RivalHits");
         flakReportClip = Read("ContactBurst");
         cpClip = Read("Checkpoint");
         contact = gameObject.AddComponent<AudioSource>();
@@ -308,8 +307,10 @@ public class SoundFx : MonoBehaviour
         game.targets.MissileBurst += PlayMissileBurst;
     }
 
-    AudioClip shipHitClip, shipHitAltClip, flakReportClip, cpClip;
-    // レースの乱数列に影響を与えず、命中ごとに2音から選ぶ。
+    AudioClip flakReportClip, cpClip;
+    AudioClip[] rivalHits;
+    int lastPair = -1;
+    // 6音から異なる2音を合成した15通り。レースの乱数列とは独立させる。
     readonly System.Random impactRandom = new System.Random();
     int lastTaken, lastCp, lastCharges, lastRepairs, lastLosses, lastGroundHits;
     bool finishPlayed;
@@ -357,6 +358,17 @@ public class SoundFx : MonoBehaviour
         PlayBlast(.58f);
     }
 
+    AudioClip NextRivalHit()
+    {
+        // 音源をまだ取り込んでいない開発環境でも操作できるようにする。
+        if (rivalHits.Length == 0) return targetHitClip;
+        int count = rivalHits.Length;
+        int pick = impactRandom.Next(lastPair < 0 || count == 1 ? count : count - 1);
+        if (lastPair >= 0 && count > 1 && pick >= lastPair) ++pick;
+        lastPair = pick;
+        return rivalHits[pick];
+    }
+
     void PlayImpact(HitCue hit)
     {
         if (Blocked || game.Paused || game.ChangingScene) return;
@@ -371,7 +383,7 @@ public class SoundFx : MonoBehaviour
             var clip=targetHitClip;
             if (hit.OnShip)
             {
-                clip=impactRandom.Next(2)==0 ? shipHitClip : shipHitAltClip;
+                clip=NextRivalHit();
                 // 直前の金属音の余韻が残る連続命中時だけ、次の一撃を抑える。
                 gain*=Mathf.Lerp(.25f,1f,(Time.time-lastRivalImpact)/.25f);
                 lastRivalImpact=Time.time;

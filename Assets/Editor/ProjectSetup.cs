@@ -233,3 +233,19 @@ public static class ProjectSetup
         File.WriteAllText(path, html);
     }
 }
+
+// 効果音ラボの素材はローカルで合成し、ゲーム内だけで配信する。
+sealed class RivalHitBuildCheck : UnityEditor.Build.IPreprocessBuildWithReport
+{
+    public int callbackOrder => 0;
+    public void OnPreprocessBuild(BuildReport report)
+    {
+        for (int i = 1; i <= 5; i++)
+        for (int j = i + 1; j <= 6; j++)
+        {
+            string path = $"Assets/Resources/RaceAudio/RivalHits/Pair{i}{j}.wav";
+            if (!AssetDatabase.LoadAssetAtPath<AudioClip>(path))
+                throw new UnityEditor.Build.BuildFailedException($"Missing {path}. See Tools/AudioSources/README.md (S27).");
+        }
+    }
+}

@@ -49,6 +49,10 @@ crashlytics-build.properties
 /Assets/Resources/RaceAudio/LanternRun.wav
 /Assets/Resources/RaceAudio/LanternRun.wav.meta
 
+# 効果音ラボの命中音はゲーム本体にのみ収録する。
+/Assets/Resources/RaceAudio/RivalHits/
+/Assets/Resources/RaceAudio/RivalHits.meta
+
 # OS のファイル
 .DS_Store
 Thumbs.db
