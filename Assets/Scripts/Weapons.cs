@@ -772,7 +772,7 @@ public partial class MainCannon : MonoBehaviour
         if (Track.Divided(ship.Branch,other.Branch)) return false;
         bool continuous=weapon==WeaponSpec.Beam;
         if (other.BlockWeapon(approach,weapon)) return false;
-        if (!other.TakeHit(power,continuous || weapon==WeaponSpec.Rapid,feedback)) return false;
+        if (!other.TakeHit(power,continuous || weapon==WeaponSpec.Rapid,feedback,weapon)) return false;
         if (!feedback && !other.Recovering) return true;
         ShipHits++;
         if (owner.isPlayer)

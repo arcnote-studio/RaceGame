@@ -219,8 +219,8 @@ def save_rival_impact(source_dir):
             raw, sr = sf.read(Path(source_dir) / f"{stem}{number}.mp3", always_2d=True)
             mono = resample_poly(raw.mean(axis=1), RATE, sr)
             onset = np.flatnonzero(np.abs(mono) > .03)[0]
-            # Place the first transient at 2 ms, even if the recording starts mid-attack.
-            lead = round(.002 * RATE)
+            # Keep the strike past WebGL's leading AAC attenuation.
+            lead = round(.014 * RATE)
             x = np.pad(mono, (lead, 0))[onset:onset+len(t)].copy()
             x[:lead] *= np.linspace(0, 1, lead)
             x *= envelope
@@ -235,7 +235,8 @@ def save_rival_impact(source_dir):
         # Fade the delayed layer too, so every rendered mix ends at zero.
         pair[-round(.008 * RATE):] *= np.linspace(1, 0, round(.008 * RATE))
         rms = np.sqrt(np.mean(pair[:round(.08*RATE)]**2))
-        pair *= min(.153 / rms, .64 / np.max(np.abs(pair)))
+        # Keep the metal attack clear beside the lighter target sound.
+        pair = .83 * np.tanh(pair * (.263 / rms))
         name = f"Pair{i+1}{j+1}.wav"
         sf.write(folder / name, np.rint(pair * 32768).astype("<i2"), RATE, subtype="PCM_16")
 
@@ -252,6 +253,60 @@ def save_flak_report():
     burst = np.pad(previous_gain * burst, (round((.014+.108)*RATE), 0))
     sf.write(OUT / "ContactBurst.wav", np.rint(burst * 32768).astype("<i2"),
              RATE, subtype="PCM_16")
+
+
+def weapon_impacts():
+    """Short, one-voice weapon hits. Inbound impacts resonate in the cockpit."""
+    # Hull panel and a loose fitting. Two close taps, no debris trail.
+    t = clock(.248)
+    panel = sample(t, "impactPlate_medium_001", 1.35)
+    edge = sample(t, "impactMetal_003", 1.47)
+    x = panel*1.32 + .74*body(t, 340, 104, .042) + .51*plate(t, 423, .064)
+    x += later(.75*edge + .35*plate(t, 241, .053), .031)
+    x += .22*later(sample(t, "rattle1", 1.9), .047)
+    save_attack("HullHit", tail(x, 4010, .09, .18), .71, 1.68)
+
+    # Concise pressure wave and fragments, with a sharper outward crack.
+    for inside, name, duration in [(False, "MissileHit", .455), (True, "HullMissile", .569)]:
+        t = clock(duration)
+        seed = 4020 if inside else 4030
+        crack = sample(t, "explosionCrunch_002", 1.36 if inside else 1.97)
+        dust = band(t, seed, 188 if inside else 330, 2350 if inside else 5400)
+        rumble = band(t, seed+1, 69, 315 if inside else 595)
+        wave = body(t, 260 if inside else 462, 71 if inside else 106, .091 if inside else .061)
+        x = .55*wave + 1.8*crack*np.exp(-t/.164)
+        pressure = sample(t, "lowFrequency_explosion_000", 1.47 if inside else 1.97)
+        x += .84*pressure*env(t,.012,.185)
+        x += .43*later(band(t,seed+4,160,1280)*env(t,.010,.099), .015)
+        x += .56*sample(t, "mechanical_explosion", 1.83)*env(t,.012,.128)
+        x += .68*rumble*env(t,.004,.135 if inside else .095)
+        x += .62*dust*env(t,.001,.094 if inside else .079)
+        if inside:
+            x += later(.88*sample(t, "impactPlate_heavy_002", 1.07) + .38*plate(t, 187, .096), .048)
+            x += later(.28*sample(t, "rattle1", 1.5), .095)
+        else:
+            x += .56*click(t, seed+2, .014)
+            x += later(.46*sample(t, "glass_breaking", 2.2)*np.exp(-t/.085), .033)
+        save_attack(name, tail(x,seed+3,.14,.25), .78, 1.85)
+
+    # Arc discharge on contact. Repeated ticks sit under the sustained weapon.
+    for inside, name, duration in [(False, "BeamHit", .146), (True, "HullBeam", .191)]:
+        t = clock(duration)
+        seed = 4040 if inside else 4050
+        phase = bend(t, 1760 if inside else 2950, 248 if inside else 630, .020)
+        mod = 2.6*np.sin(phase*.47) + .48*band(t,seed,50,390)
+        arc = np.sin(phase + mod) + .42*np.sin(phase*1.984 + .67*mod)
+        pulse = .56+.44*np.sin(bend(t,159,66,.018))
+        x = arc*(.61+.39*pulse)*env(t,.0005,.050 if inside else .034)
+        x += .46*band(t,seed+1,1150,5950)*pulse*env(t,.0007,.041)
+        x += .27*click(t,seed+2,.009)
+        # Leave a thin electrical hiss between beam contacts.
+        x += .27*band(t,seed+3,1760,6800)*env(t,.008,.065)*pulse
+        x += .34*np.sin(bend(t,330 if inside else 740,1770 if inside else 2680,.073)
+                         + .6*mod)*env(t,.012,.056)
+        if inside:
+            x += .68*plate(t,212,.061) + .47*body(t,330,124,.046)
+        save_attack(name,x,.67,1.56)
 
 
 def impacts():
@@ -286,7 +341,7 @@ def impacts():
     x += .41*room(core,705,1.3,72)
     save("Blast",later(x,.024),.87,2.43)
 
-    use_recording("HullHit", "OpenGameArt/bfh1_metal_falling_02.ogg", 588, 0.92, trim_ms=18)
+    weapon_impacts()
 
     t = clock(.524)
     grit = band(t,1462,720,4850)*(.58+.36*np.tanh(band(t,1463,9,52)))
@@ -600,8 +655,8 @@ def flight():
 
 
 def audition(path):
-    """37 menu sounds on one 42 s timeline. Full default effects / engine volumes."""
-    mix = np.zeros_like(clock(42))
+    """Race sounds, followed by weapon pairs (rival, player). Full default effects / engine volumes."""
+    mix = np.zeros_like(clock(48.5))
     def play(at, name, gain, seconds=None, ambient=False):
         with wave.open(str(OUT/(name+".wav"))) as pcm:
             x = np.frombuffer(pcm.readframes(pcm.getnframes()),"<i2")/32768
@@ -619,7 +674,7 @@ def audition(path):
     for at,cue in ((1.6,"RivalHits/Pair12"),(1.89,"RivalHits/Pair25"),(2.18,"RivalHits/Pair46")):
         play(at,cue,.97 if at<2 else .68)
     play(2.18,"Blast",1)
-    play(4.48,"HullHit",.63)
+    play(4.48,"HullHit",.76)
     play(5.08,"Crash",.78)
     play(6.12,"RearAlert",.68)
     play(6.88,"RearAlert",.68)
@@ -651,6 +706,11 @@ def audition(path):
                          (35.33,"Count",.24),(36.33,"Count",.24),(37.33,"Count",.24),
                          (38.33,"Launch",.24),(39.53,"Checkpoint",.50),(40.45,"Lap",.24)]:
         play(at,name,gain)
+    for at, name, gain in ((42,"RivalHits/Pair25",.97),(42.65,"HullHit",.76),
+                           (43.4,"MissileHit",.90),(44.1,"HullMissile",.71),
+                           (45,"BeamHit",.97),(45.48,"HullBeam",.86)):
+        play(at,name,gain)
+    play(46,"Blast",1)
     assert np.max(np.abs(mix)) < .98
     with wave.open(str(path),"wb") as dst:
         dst.setparams((1,2,RATE,0,"NONE","NONE"))

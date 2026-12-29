@@ -7,12 +7,15 @@ public struct ShipControl
     public bool boost, barrier, fire;
 }
 
+internal enum ImpactKind { Projectile, Missile, Beam }
+
 // 装備名と表示値を選択画面・プレイヤー・CPUで共有。音のキーは既存の機体別素材を維持。
 public sealed class WeaponSpec
 {
     public readonly string name, label, sound, material;
     public readonly float interval, damage, energy, bulletSpeed, assistCone, assistRange, bulletSize;
     public bool Missile => this==Long || this==Wide;
+    internal ImpactKind HitKind => Missile ? ImpactKind.Missile : this==Beam ? ImpactKind.Beam : ImpactKind.Projectile;
     public bool ImpactSpray => this==Rapid || this==Beam || this==Spread || this==Surge;
     public readonly int Pellets;
     public const float Delay=.12f;

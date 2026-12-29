@@ -150,7 +150,7 @@ public partial class HoverShip
     public int ObstacleHits { get; private set; }
     float wallSafe;
 
-    void ObstacleImpact(int damage,float loss,Vector2 away)
+    void ObstacleImpact(int damage,float loss,Vector2 away,ImpactKind? weapon=null)
     {
         if(RocketActive || Recovering || !controlEnabled || Time.time<ObstacleUntil ||
             Progress>=FinishDistance) return;
@@ -163,7 +163,8 @@ public partial class HoverShip
         ObstacleDamage=damage;
         ObstacleUntil=Time.time+.88f;
         ObstacleHits++;
-        WallHits++;
+        if (weapon.HasValue) RecordHit(weapon.Value);
+        else WallHits++;
         Hull=Mathf.Max(0,Hull-damage);
         Effects?.Explode(transform.position,Velocity*.65f,6,.65f);
         if(Hull<=0) BeginRecovery();

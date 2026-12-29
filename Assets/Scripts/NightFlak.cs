@@ -16,7 +16,6 @@ public partial class HoverShip
     float airTime,roundTime;
     bool groundFire,salvoHit;
     internal int Salvos { get; private set; }
-    internal int Impacts { get; private set; }
     internal int Reports { get; private set; }
 
     void LaunchFlak(Track.Battery gun)
@@ -90,8 +89,7 @@ public partial class HoverShip
             // 一斉射の重なりで耐久を一気に奪わない。被弾後も残りの弾は描画する。
             if(!RocketActive) salvoHit=true;
             if(BlockBattery(shot.burst-shot.origin)) continue;
-            Impacts++;
-            ObstacleImpact(groundFire?12:10,groundFire?.105f:.09f,new Vector2(-incomingSite.side,0));
+            ObstacleImpact(groundFire?12:10,groundFire?.105f:.09f,new Vector2(-incomingSite.side,0),ImpactKind.Projectile);
             if(Recovering) return;
         }
         if(firstLive==shellCount) incomingSite=null;

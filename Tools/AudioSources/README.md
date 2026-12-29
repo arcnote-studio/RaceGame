@@ -12,7 +12,7 @@
 
 元のWAVを `ffmpeg -i 入力.wav -ac 1 -ar 48000 -c:a pcm_s16le -map_metadata -1 出力.wav` で変換し、元と同名で収録。ゲームに使うのは残響や音程、減衰を調整して合成した音です。
 
-試聴用の42秒分は、プロジェクト直下で再生成のあとに `python -c "from Tools.FlightEffects import audition; audition('Logs/SGRFxPreview.wav')"` で作れます。MP3への変換は48 kHz、モノラル、192 kbpsです。
+試聴用の48.5秒分は、プロジェクト直下で再生成のあとに `python -c "from Tools.FlightEffects import audition; audition('Logs/SGRFxPreview.wav')"` で作れます。MP3への変換は48 kHz、モノラル、192 kbpsです。
 
 Kenney の各パッケージに同梱された License.txt で CC0 1.0、商用利用可、クレジット任意と確認しています。
 
@@ -24,6 +24,18 @@ Kenney の各パッケージに同梱された License.txt で CC0 1.0、商用�
 配布元の Ogg ファイルを同名の 48 kHz・16 bit・モノラル WAV に変換しました。再変換する場合は各素材に `ffmpeg -i 入力.ogg -ac 1 -ar 48000 -c:a pcm_s16le -map_metadata -1 出力.wav` を使います。
 
 プロジェクト直下で `python Tools/FlightEffects.py` を実行すると48 kHzモノラルの収録WAVを出力します。Python 3.12、NumPy 2.3.5、SciPy 1.17.0、SoundFile 0.13.1で検証しました。レース中の音量制御と再生条件は `Assets/Scripts/SoundFx.cs` にあります。
+
+## 2026年12月30日　武器別の命中音と被弾音
+
+| 発射側の武器 | 敵機に命中 | 自機に被弾 |
+| --- | --- | --- |
+| 機関銃、拡散弾、爆発弾、レール砲、高威力弾 | S27 `RivalHits/Pair*` | S28 `HullHit` |
+| 長距離・広角ミサイル | S37 `MissileHit` | S38 `HullMissile` |
+| ビーム | S39 `BeamHit` | S40 `HullBeam` |
+
+- S27は次項の手順で生成します。WebGLの圧縮で打撃の頭が弱くなるのを避けるため、主音の立ち上がりを先頭から14 msに移し、最初の80 msを基準に合成音の音量を引き上げました。
+- 残り5点は `python -c "from Tools.FlightEffects import weapon_impacts; weapon_impacts()"` で生成します。射撃の被弾には金属板と機械の振動、ミサイルには破裂音と低い爆風を重ねています。上記CC0素材のうち impactPlate_medium_001、impactMetal_003、impactPlate_heavy_002、rattle1、explosionCrunch_002、lowFrequency_explosion_000、mechanical_explosion、glass_breaking を使用。ビームは音程を急降下させた合成音とノイズで放電を表現し、自機側に低い振動を加えました。
+- NIGHT RAIDの対空砲は射撃、迎撃弾はミサイルの被弾音です。通常の的と壁には従来の音を使用。機体への直撃で撃墜に至らなければ、撃墜用の `Blast` は鳴らしません。連続命中時は敵機と自機を別々に扱い、直前から250 ms以内の音量を間隔に応じて抑えます。
 
 ## 2026年12月29日　敵機への命中音（S27）
 
@@ -49,7 +61,7 @@ python -c "from Tools.FlightEffects import save_rival_impact; save_rival_impact(
 - モノラル48 kHzにそろえ、異なる2音を全組み合わせで合成します。`Assets/Resources/RaceAudio/RivalHits/Pair25.wav` は番号2と5の組み合わせです。
 - 先に鳴る音と6 ms後に重ねる音の比率は、最初の80 msの実効値をそろえてから100対84。およそ74 msから余韻を絞り、432 msで終わります。音程と速度は原音どおりです。
 - 再生時はゲーム進行と独立した乱数で最初は15通り、次からは直前と異なる14通りから等確率で選びます。反射音も同じ合成音を使用。連続命中の減衰と撃墜時の爆発は従来どおりです。
-- 旧S27の2音は更新前のGit履歴とローカルの試聴ページに残しています。夜間の対空砲に使う `ContactBurst.wav`、的、自機の被弾音は従来のままです。
+- 旧S27の2音は更新前のGit履歴とローカルの試聴ページに残しています。12月29日時点では夜間の対空砲に使う `ContactBurst.wav`、的、自機の被弾音を変更していません。
 
 ## 2026年12月26日　旧S27の素材記録
 

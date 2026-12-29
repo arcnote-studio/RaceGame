@@ -60,6 +60,12 @@ public partial class HoverShip : MonoBehaviour
     [HideInInspector] public float slip;          // スリップストリーム（前の機体の真後ろ）0～1
     public float Armor { get; private set; } = 1f;
     public int HitsTaken { get; private set; }    // 撃たれた回数（音の合図）
+    internal ImpactKind LastHitKind { get; private set; }
+    void RecordHit(ImpactKind kind)
+    {
+        LastHitKind = kind;
+        HitsTaken++;
+    }
     public float HitFlash { get; private set; }
     float volleyStart=-10f, lastWound=-10f;
     internal float HullBeforeVolley { get; private set; }
@@ -296,13 +302,13 @@ public partial class HoverShip : MonoBehaviour
     }
 
     // バリアで吸収した場合は、失速・振動・命中の通知を発生させない。
-    public bool TakeHit(float damage,bool keepFraction=false,bool feedback=true)
+    public bool TakeHit(float damage,bool keepFraction=false,bool feedback=true,WeaponSpec source=null)
     {
         if (RocketActive || Recovering || damage <= 0 || Progress >= FinishDistance) return false;
         Speed = Mathf.Max(0f, Speed - HitSlow * damage / Armor);
         if (feedback)
         {
-            HitsTaken++;
+            RecordHit(source?.HitKind ?? ImpactKind.Projectile);
             HitFlash = 1f;
             Impact = Mathf.Max(Impact, 0.25f);
         }

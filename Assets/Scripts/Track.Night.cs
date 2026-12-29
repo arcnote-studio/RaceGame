@@ -200,7 +200,7 @@ public partial class HoverShip
         if(outrun || dz*dz/(reach*reach)+(pos-aimXY).sqrMagnitude/(radius*radius)>1 ||
            RollGuard || Recovering) return;
         if(BlockBattery(burstAt-muzzleAt)) return;
-        ObstacleImpact(14,.13f,new Vector2(-gun.side,0));
+        ObstacleImpact(14,.13f,new Vector2(-gun.side,0),ImpactKind.Missile);
     }
 
     // 飛んだ区間だけを空中に固定する。誘導先が動いても既に出た煙は動かさない。

@@ -12,8 +12,9 @@ public class SoundFx : MonoBehaviour
     const float RapidGain = .32f;
     AudioSource engine, wind, boost, skid, oneShot;
     CrystalEcho echo;
+    AudioClip hullMissile, hullBeam, missileHit, beamHit;
     AudioClip hitClip, beepLow, beepHigh, lapClip, driftBoostClip;
-    int lastSweep, lastSalvo, lastReport, lastImpact;
+    int lastSweep, lastSalvo, lastReport;
     int lastHits, lastDriftBoosts, lastCount = -1, lastLap;
     AudioSource radio, music;
     AudioClip[] signals;
@@ -70,7 +71,7 @@ public class SoundFx : MonoBehaviour
         rapidActive=false;
         lockUntil=0;
         hitDuckUntil=0;
-        lastRivalImpact=-1f;
+        lastRivalImpact=lastHullImpact=-1f;
         impactMix=0;
         blastUntil=0;
         menu.Stop();
@@ -225,8 +226,8 @@ public class SoundFx : MonoBehaviour
     const float SharedHeadroom=.76f;
     float RaceLockVolume => LockVolume*(1-.33f*impactMix)*(Time.time<duckUntil ? SharedHeadroom : 1);
     float hitDuckUntil, blastUntil, impactMix;
-    float lastRivalImpact=-1f;
-    int hitFrame=-1, blastFrame=-1, breakFrame=-1;
+    float lastRivalImpact=-1f, lastHullImpact=-1f;
+    int hitFrame=-1, rivalFrame=-1, blastFrame=-1, breakFrame=-1;
     AudioClip[] shots;
     AudioClip targetHitClip, breakClip, explodeClip, dryClip, gateClip, readyClip;
     AudioClip Shot => shots[game.selected];
@@ -260,6 +261,10 @@ public class SoundFx : MonoBehaviour
         oneShot = gameObject.AddComponent<AudioSource>();
         oneShot.playOnAwake = false;
         hitClip = Read("HullHit");
+        hullMissile = Read("HullMissile");
+        hullBeam = Read("HullBeam");
+        missileHit = Read("MissileHit");
+        beamHit = Read("BeamHit");
         crashClip = Read("Crash");
         repairClip = Read("Repair");
         beepLow = Read("Count");
@@ -355,7 +360,7 @@ public class SoundFx : MonoBehaviour
     void PlayMissileBurst()
     {
         if (Blocked || game.Paused || game.ChangingScene || game.phase!=GameBootstrap.Phase.Race) return;
-        PlayBlast(.58f);
+        if (FxGain>0) contact.PlayOneShot(missileHit,.46f*ImpactRoom);
     }
 
     AudioClip NextRivalHit()
@@ -369,6 +374,14 @@ public class SoundFx : MonoBehaviour
         return rivalHits[pick];
     }
 
+    // 機銃は50 ms、ビームは100 msごとに重なる。初弾を残して後続音の山を抑える。
+    static float RepeatLevel(ref float last)
+    {
+        float level=Mathf.Lerp(.25f,1f,(Time.time-last)/.25f);
+        last=Time.time;
+        return level;
+    }
+
     void PlayImpact(HitCue hit)
     {
         if (Blocked || game.Paused || game.ChangingScene) return;
@@ -376,18 +389,24 @@ public class SoundFx : MonoBehaviour
         if (hit.OnShip && hit.destroyed && game.cannon.DownCount==1 && VoiceGain>0)
             downCallAt=Time.time+.25f;
         if (FxGain<=0) return;
-        if (hitFrame != Time.frameCount)
+        // 同一フレームで的にも機体にも当たった場合、先に鳴った的で機体音を消さない。
+        if (hitFrame != Time.frameCount || (hit.OnShip && rivalFrame != Time.frameCount))
         {
             hitFrame=Time.frameCount;
-            float gain=(hit.OnShip ? .97f : .86f)*(hit.destroyed ? .70f : 1f);
+            float gain=.86f;
             var clip=targetHitClip;
             if (hit.OnShip)
             {
-                clip=NextRivalHit();
-                // 直前の金属音の余韻が残る連続命中時だけ、次の一撃を抑える。
-                gain*=Mathf.Lerp(.25f,1f,(Time.time-lastRivalImpact)/.25f);
-                lastRivalImpact=Time.time;
+                rivalFrame=Time.frameCount;
+                var kind=game.cannon.weapon.HitKind;
+                clip=kind switch {
+                    ImpactKind.Missile => missileHit,
+                    ImpactKind.Beam => beamHit,
+                    _ => NextRivalHit()
+                };
+                gain=(kind==ImpactKind.Missile ? .90f : .97f)*RepeatLevel(ref lastRivalImpact);
             }
+            if (hit.destroyed) gain*=.70f;
             float level=gain*ImpactRoom;
             contact.PlayOneShot(clip,level);
             if (!hit.destroyed) echo?.Impact(clip,level);
@@ -576,8 +595,15 @@ public class SoundFx : MonoBehaviour
             {
                 lastTaken=me.ship.HitsTaken;
                 EmphasizeImpact(false);
-                contact.PlayOneShot(hitClip,.63f*ImpactRoom);
-                echo?.Impact(hitClip,.63f*ImpactRoom);
+                // 発射側の武器を使う。自機の装備とは独立。
+                var (clip,gain)=me.ship.LastHitKind switch {
+                    ImpactKind.Missile => (hullMissile,.71f),
+                    ImpactKind.Beam => (hullBeam,.86f),
+                    _ => (hitClip,.76f)
+                };
+                float level=gain*ImpactRoom*RepeatLevel(ref lastHullImpact);
+                contact.PlayOneShot(clip,level);
+                echo?.Impact(clip,level);
             }
             // チェックポイント通過。周回の音は別に鳴らす。
             if (me.cp != lastCp)
@@ -743,16 +769,15 @@ public class SoundFx : MonoBehaviour
             EmphasizeImpact(true);
             PlayBlast(.88f);
         }
-        if (ship.Recovering) { lastImpact=ship.Impacts; wasBoosting=false; wasHot=ship.BoostOverheated; return; }
+        if (ship.Recovering) { wasBoosting=false; wasHot=ship.BoostOverheated; return; }
         if(game.track.CourseId==Track.Night && !game.player.finished)
         {
             // プレイヤーに向かう各斉射の砲声を束ねる。敵機ごと、弾ごとには再生しない。
             if(lastSweep!=ship.LightEntries) oneShot.PlayOneShot(beepHigh,.32f);
-            if(lastSalvo!=ship.Salvos) oneShot.PlayOneShot(explodeClip,.26f);
+            if(lastSalvo!=ship.Salvos) oneShot.PlayOneShot(flakReportClip,.46f);
             else if(lastReport!=ship.Reports) oneShot.PlayOneShot(flakReportClip,.30f);
-            if(lastImpact!=ship.Impacts) PlayBlast(.62f);
             lastSalvo=ship.Salvos; lastReport=ship.Reports;
-            lastSweep=ship.LightEntries; lastImpact=ship.Impacts;
+            lastSweep=ship.LightEntries;
         }
         if (ship.RepairPasses != lastRepairs)
         {
