@@ -204,9 +204,8 @@ public partial class MainCannon
             w.detonated=true;
             w.burst=w.end;
             if (local) w.burst+=victim.ship.transform.right*(2.4f*w.spin);
-            // 機体への直撃は双方の命中・被弾処理が鳴らす。回避と的への着弾だけ別に鳴らす。
-            bool audible = victim!=null ? guarded && (local || owner.isPlayer)
-                                        : owner.isPlayer && w.recipient.target.alive;
+            // 直撃は的の破壊を含めて命中・被弾処理で鳴らす。回避だけは近くの爆風を鳴らす。
+            bool audible = guarded && (local || owner.isPlayer);
             field.Detonate(w.burst,w.drift,local,audible);
         }
     }

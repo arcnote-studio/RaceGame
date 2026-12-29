@@ -63,7 +63,7 @@ public class SoundFx : MonoBehaviour
         echo?.Stop();
         loopsPlaying = false;
         engine.Stop(); wind.Stop(); boost.Stop(); skid.Stop();
-        music.Stop(); radio.Stop(); oneShot.Stop(); thrust.Stop(); gunSrc.Stop(); contact.Stop(); lockTone.Stop();
+        music.Stop(); radio.Stop(); oneShot.Stop(); thrust.Stop(); gunSrc.Stop(); contact.Stop(); metal.Stop(); lockTone.Stop();
         StopScreenMusic();
         // ポーズ中はゲーム内の時計も止まるので、次の耐久警告までの間隔を保つ。
         ClearWarnings(keepHullTimer:game.Paused);
@@ -153,7 +153,7 @@ public class SoundFx : MonoBehaviour
         PlayerPrefs.Save();
         if (level[0] == 0) music.volume = screenMusic.volume = 0;
         radio.volume = VoiceGain;
-        contact.volume = oneShot.volume = gunSrc.volume = thrust.volume = FxGain;
+        metal.volume = contact.volume = oneShot.volume = gunSrc.volume = thrust.volume = FxGain;
         lockTone.volume = LockVolume;
         warning.volume = WarningGain;
         if (FxGain<=0) ClearWarnings();
@@ -219,7 +219,7 @@ public class SoundFx : MonoBehaviour
     int lastGate;
     AudioSource thrust;
     AudioClip burnClip, sprayClip;
-    AudioSource gunSrc, contact, lockTone;
+    AudioSource gunSrc, contact, metal, lockTone;
     float lockUntil;
     float LockVolume => FxGain*.84f;
     // GO と三連音が重なる瞬間は両方に同じ余裕を持たせ、音の強弱の比を保つ。
@@ -302,6 +302,9 @@ public class SoundFx : MonoBehaviour
         contact = gameObject.AddComponent<AudioSource>();
         contact.playOnAwake = false;
         contact.volume = FxGain;
+        metal = gameObject.AddComponent<AudioSource>();
+        metal.playOnAwake = false;
+        metal.volume = FxGain;
         // 命中・爆発の音量とは独立してロックの三連音を鳴らす。
         lockTone = gameObject.AddComponent<AudioSource>();
         lockTone.playOnAwake=false;
@@ -342,13 +345,22 @@ public class SoundFx : MonoBehaviour
     // 同時撃破や至近の被弾でも、大きい音の先頭を重ねない。命中の後に爆発の山を作る。
     float ImpactRoom => Time.time<blastUntil ? .48f : 1f;
 
+    // 撃墜音はそのままに、すでに鳴っている機銃などの金属音だけを引く。
+    float MetalRoom => Mathf.Lerp(1f,.30f,(blastUntil-Time.time)/.12f);
+
+    void MakeBlastRoom(float duration)
+    {
+        blastUntil=Mathf.Max(blastUntil,Time.time+duration);
+        metal.volume=contact.volume*MetalRoom;
+    }
+
     void PlayBlast(float gain)
     {
         if (FxGain<=0 || blastFrame==Time.frameCount) return;
         blastFrame=Time.frameCount;
         contact.PlayOneShot(explodeClip,gain*ImpactRoom);
         echo?.Impact(explodeClip,gain*ImpactRoom);
-        blastUntil=Time.time+.38f;
+        MakeBlastRoom(.38f);
     }
 
     internal void PlayWaterfall()
@@ -375,11 +387,21 @@ public class SoundFx : MonoBehaviour
     }
 
     // 機銃は50 ms、ビームは100 msごとに重なる。初弾を残して後続音の山を抑える。
-    static float RepeatLevel(ref float last)
+    static float RepeatLevel(ref float last, float floor=.25f)
     {
-        float level=Mathf.Lerp(.25f,1f,(Time.time-last)/.25f);
+        float level=Mathf.Lerp(floor,1f,(Time.time-last)/.25f);
         last=Time.time;
         return level;
+    }
+
+    // 撃墜と同じ音量で短く響かせる。直後の別の爆発には音量の余裕を残す。
+    void PlayMissileHit(AudioClip clip)
+    {
+        float level=ImpactRoom;
+        contact.PlayOneShot(clip,level);
+        echo?.Impact(clip,level);
+        MakeBlastRoom(.28f);
+        EmphasizeImpact(true);
     }
 
     void PlayImpact(HitCue hit)
@@ -389,27 +411,39 @@ public class SoundFx : MonoBehaviour
         if (hit.OnShip && hit.destroyed && game.cannon.DownCount==1 && VoiceGain>0)
             downCallAt=Time.time+.25f;
         if (FxGain<=0) return;
+        // 的は一発で壊れても着弾音を出す。撃墜だけは長い爆発音に置き換える。
+        if (game.cannon.weapon.Missile)
+        {
+            if (hit.OnShip && hit.destroyed)
+            {
+                PlayBlast(1f);
+                EmphasizeImpact(true);
+            }
+            else if (hitFrame!=Time.frameCount)
+            {
+                hitFrame=Time.frameCount;
+                PlayMissileHit(missileHit);
+            }
+            return;
+        }
         // 同一フレームで的にも機体にも当たった場合、先に鳴った的で機体音を消さない。
         if (hitFrame != Time.frameCount || (hit.OnShip && rivalFrame != Time.frameCount))
         {
             hitFrame=Time.frameCount;
             float gain=.86f;
             var clip=targetHitClip;
+            bool metallic=hit.OnShip && game.cannon.weapon!=WeaponSpec.Beam;
             if (hit.OnShip)
             {
                 rivalFrame=Time.frameCount;
-                var kind=game.cannon.weapon.HitKind;
-                clip=kind switch {
-                    ImpactKind.Missile => missileHit,
-                    ImpactKind.Beam => beamHit,
-                    _ => NextRivalHit()
-                };
-                gain=(kind==ImpactKind.Missile ? .90f : .97f)*RepeatLevel(ref lastRivalImpact);
+                clip=metallic ? NextRivalHit() : beamHit;
+                // 射撃は金属の余韻が長いので、50 ms間隔では後続を初弾の30%にする。
+                gain=.97f*RepeatLevel(ref lastRivalImpact,metallic ? .125f : .25f);
             }
             if (hit.destroyed) gain*=.70f;
-            float level=gain*ImpactRoom;
-            contact.PlayOneShot(clip,level);
-            if (!hit.destroyed) echo?.Impact(clip,level);
+            if (metallic) metal.PlayOneShot(clip,gain);
+            else contact.PlayOneShot(clip,gain*ImpactRoom);
+            if (!hit.destroyed) echo?.Impact(clip,gain*(metallic ? MetalRoom : ImpactRoom));
         }
         if (hit.destroyed && hit.OnShip) PlayBlast(1f);
         else if (hit.destroyed && breakFrame != Time.frameCount)
@@ -594,16 +628,17 @@ public class SoundFx : MonoBehaviour
             if (me.ship.HitsTaken != lastTaken)
             {
                 lastTaken=me.ship.HitsTaken;
-                EmphasizeImpact(false);
                 // 発射側の武器を使う。自機の装備とは独立。
-                var (clip,gain)=me.ship.LastHitKind switch {
-                    ImpactKind.Missile => (hullMissile,.71f),
-                    ImpactKind.Beam => (hullBeam,.86f),
-                    _ => (hitClip,.76f)
-                };
-                float level=gain*ImpactRoom*RepeatLevel(ref lastHullImpact);
-                contact.PlayOneShot(clip,level);
-                echo?.Impact(clip,level);
+                if (me.ship.LastHitKind==ImpactKind.Missile) PlayMissileHit(hullMissile);
+                else
+                {
+                    EmphasizeImpact(false);
+                    bool beam=me.ship.LastHitKind==ImpactKind.Beam;
+                    var clip=beam ? hullBeam : hitClip;
+                    float level=(beam ? .86f : .76f)*ImpactRoom*RepeatLevel(ref lastHullImpact);
+                    contact.PlayOneShot(clip,level);
+                    echo?.Impact(clip,level);
+                }
             }
             // チェックポイント通過。周回の音は別に鳴らす。
             if (me.cp != lastCp)
@@ -736,6 +771,7 @@ public class SoundFx : MonoBehaviour
         if (game.cannon.weapon==WeaponSpec.Beam) gunSrc.volume*=.59f;
         else if (game.cannon.weapon==WeaponSpec.Rapid) gunSrc.volume*=RapidGain;
         contact.volume = FxGain * (finishPlayed ? .08f : speaking ? .68f : 1);
+        metal.volume = contact.volume*MetalRoom;
 
         if (ship.Recovering) bed *= .11f;
         // アクセルを入れた瞬間に持続噴射へ。離すと巡航音に滑らかに戻す。

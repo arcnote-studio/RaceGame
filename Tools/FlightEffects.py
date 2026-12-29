@@ -211,9 +211,13 @@ def save_rival_impact(source_dir):
     """Render S27 locally from the six Sound Effect Lab robot hits (see AudioSources)."""
     from itertools import combinations
     layers = []
-    t = clock(.432)
-    # Preserve the attack, but duck the long metallic ring under the next shot.
-    envelope = np.interp(t, [0, .074, .155, .265, .360, .432], [1, 1, .56, .26, .095, 0])
+    t = clock(.536)
+    # Let the metal ring between rounds. Rein in the sub-bass that accumulates
+    # when ten or more rounds overlap, keeping the audible rattle on phones.
+    envelope = np.interp(t, [0, .117, .218, .31, .395, .48, .536],
+                         [1, 1, .84, .62, .39, .12, 0])
+    rolloff = butter(2, 94, fs=RATE, btype="highpass", output="sos")
+    metal = butter(2, [580, 4200], fs=RATE, btype="bandpass", output="sos")
     for stem in ("machine-hit", "machine-hard-hit"):
         for number in (1, 2, 3):
             raw, sr = sf.read(Path(source_dir) / f"{stem}{number}.mp3", always_2d=True)
@@ -223,6 +227,9 @@ def save_rival_impact(source_dir):
             lead = round(.014 * RATE)
             x = np.pad(mono, (lead, 0))[onset:onset+len(t)].copy()
             x[:lead] *= np.linspace(0, 1, lead)
+            x = sosfilt(rolloff, x)
+            ring = sosfilt(metal, x)
+            x += ring * np.interp(t, [0, .055, .132, .31], [.15, .15, .63, .83])
             x *= envelope
             x[-1] = 0
             layers.append(x / np.sqrt(np.mean(x[:round(.08*RATE)]**2)))
@@ -231,12 +238,12 @@ def save_rival_impact(source_dir):
     folder.mkdir(exist_ok=True)
     for i, j in combinations(range(6), 2):
         # Keep the metal edge just behind the first strike. One voice also feeds both echoes.
-        pair = layers[i] + .84 * later(layers[j], .006)
+        pair = layers[i] + .84 * later(layers[j], .020)
         # Fade the delayed layer too, so every rendered mix ends at zero.
         pair[-round(.008 * RATE):] *= np.linspace(1, 0, round(.008 * RATE))
         rms = np.sqrt(np.mean(pair[:round(.08*RATE)]**2))
         # Keep the metal attack clear beside the lighter target sound.
-        pair = .83 * np.tanh(pair * (.263 / rms))
+        pair = .83 * np.tanh(pair * (.281 / rms))
         name = f"Pair{i+1}{j+1}.wav"
         sf.write(folder / name, np.rint(pair * 32768).astype("<i2"), RATE, subtype="PCM_16")
 
@@ -266,28 +273,24 @@ def weapon_impacts():
     x += .22*later(sample(t, "rattle1", 1.9), .047)
     save_attack("HullHit", tail(x, 4010, .09, .18), .71, 1.68)
 
-    # Concise pressure wave and fragments, with a sharper outward crack.
-    for inside, name, duration in [(False, "MissileHit", .455), (True, "HullMissile", .569)]:
+    # Cut both impacts from the approved knockout. Preserve its pressure wave
+    # but let it decay before the next launch, leaving the long debris to Blast.
+    blast, rate = sf.read(OUT / "Blast.wav")
+    assert rate == RATE and blast.ndim == 1
+    source = np.arange(len(blast)) / RATE
+    for inside, name, duration in [(False, "MissileHit", .676), (True, "HullMissile", .748)]:
         t = clock(duration)
-        seed = 4020 if inside else 4030
-        crack = sample(t, "explosionCrunch_002", 1.36 if inside else 1.97)
-        dust = band(t, seed, 188 if inside else 330, 2350 if inside else 5400)
-        rumble = band(t, seed+1, 69, 315 if inside else 595)
-        wave = body(t, 260 if inside else 462, 71 if inside else 106, .091 if inside else .061)
-        x = .55*wave + 1.8*crack*np.exp(-t/.164)
-        pressure = sample(t, "lowFrequency_explosion_000", 1.47 if inside else 1.97)
-        x += .84*pressure*env(t,.012,.185)
-        x += .43*later(band(t,seed+4,160,1280)*env(t,.010,.099), .015)
-        x += .56*sample(t, "mechanical_explosion", 1.83)*env(t,.012,.128)
-        x += .68*rumble*env(t,.004,.135 if inside else .095)
-        x += .62*dust*env(t,.001,.094 if inside else .079)
+        speed = .91 if inside else 1.08
+        x = np.interp(.023 + t*speed, source, blast)
+        x += .34*sosfilt(butter(2, [116, 530], fs=RATE, btype="bandpass", output="sos"), x)
+        x += .25*body(t, 285 if inside else 365, 79 if inside else 103, .12)
         if inside:
-            x += later(.88*sample(t, "impactPlate_heavy_002", 1.07) + .38*plate(t, 187, .096), .048)
-            x += later(.28*sample(t, "rattle1", 1.5), .095)
+            x += later(.39*sample(t, "impactPlate_heavy_002", 1.07) + .28*plate(t, 187, .096), .048)
+            x += later(.24*sample(t, "rattle1", 1.5), .095)
         else:
-            x += .56*click(t, seed+2, .014)
-            x += later(.46*sample(t, "glass_breaking", 2.2)*np.exp(-t/.085), .033)
-        save_attack(name, tail(x,seed+3,.14,.25), .78, 1.85)
+            x += .21*sample(t, "explosionCrunch_002", 1.54)*np.exp(-t/.114)
+        x *= np.interp(t/duration, [0, .27, .46, .73, .95, 1], [1, 1, .83, .31, .022, 0])
+        save_attack(name, x, .86, 1.56)
 
     # Arc discharge on contact. Repeated ticks sit under the sustained weapon.
     for inside, name, duration in [(False, "BeamHit", .146), (True, "HullBeam", .191)]:
@@ -673,6 +676,9 @@ def audition(path):
     play(.55,"Break",.82)
     for at,cue in ((1.6,"RivalHits/Pair12"),(1.89,"RivalHits/Pair25"),(2.18,"RivalHits/Pair46")):
         play(at,cue,.97 if at<2 else .68)
+    # Match the in-game metal channel, including any earlier hits still ringing.
+    at = round(2.18*RATE)
+    mix[at:] *= np.interp(np.arange(len(mix)-at)/RATE, [.26, .38], [.30, 1])
     play(2.18,"Blast",1)
     play(4.48,"HullHit",.76)
     play(5.08,"Crash",.78)
@@ -707,7 +713,7 @@ def audition(path):
                          (38.33,"Launch",.24),(39.53,"Checkpoint",.50),(40.45,"Lap",.24)]:
         play(at,name,gain)
     for at, name, gain in ((42,"RivalHits/Pair25",.97),(42.65,"HullHit",.76),
-                           (43.4,"MissileHit",.90),(44.1,"HullMissile",.71),
+                           (43.4,"MissileHit",1),(44.1,"HullMissile",1),
                            (45,"BeamHit",.97),(45.48,"HullBeam",.86)):
         play(at,name,gain)
     play(46,"Blast",1)
