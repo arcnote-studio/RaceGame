@@ -109,16 +109,16 @@
     "caption": "Instrumental, 198 BPM, high-speed futuristic racing soundtrack. Underwater tunnel race. Melodic hard dance and cyber rock. A fierce memorable minor pentatonic electric guitar refrain locked to rapid straight sixteenth note sequenced synthesizer bass and a very fast four on the floor techno kick. A soaring supersaw answers the melody. Urgent, uplifting, high adrenaline. Relentless straight 4/4, power chords, strong attack, tight drum hits and full energy from the first beat, bright clear stereo mix."
   },
   "Crosswind": {
-    "key": "Ab major",
-    "seed": 853888,
-    "strength": 0,
-    "bpm": 154,
-    "bars": 32,
-    "start": 24.186,
-    "seconds": 49.87013,
-    "blend_ms": 100,
-    "lufs": -13.1,
-    "caption": "Instrumental electronic punk rock. Syncopated funky rhythm guitar hook, funky live synth bass, fast distorted guitar stabs over a big beat hip hop breakbeat, energetic melodic chorus. Fast arcade racing game mix."
+    "title": "Hardline Pursuit",
+    "recording": "hardline_pursuit.mp3",
+    "sha256": "8cd91c949142e7f4e0ac4115bdc47ba6a8c7b0dc71719568678292982f759118",
+    "bpm": 150,
+    "bars": 40,
+    "start": 102.436458,
+    "seconds": 64,
+    "blend_ms": 90,
+    "entry_bar": 8,
+    "lufs": -13.1
   },
   "Redline": {
     "title": "Thermal Overdrive",
@@ -274,16 +274,15 @@
     "lufs": -13.1
   },
   "Fulminate": {
-    "key": "A minor",
-    "seed": 467343,
-    "strength": 0,
+    "title": "Iron Cockpit Inferno",
+    "recording": "iron_cockpit_inferno.mp3",
+    "sha256": "8bbd2a7f6bacfd4f98a99ea26c798390484bb0de3ec5850eb6fff20af20a533c",
     "bpm": 180,
-    "bars": 32,
-    "start": 12.616,
-    "seconds": 42.666667,
-    "blend_ms": 105,
-    "lufs": -13.1,
-    "caption": "Power metal, speed metal, progressive metal, instrumental, Final stage of a futuristic flight race. Thunderous instrumental metal and drum and bass, racing snare rolls, high velocity palm muted rhythm guitar, cutting aggressive bass, a brilliant electric lead guitar dueling with a sparkling high piano at dizzying speed. Climactic memorable chorus. Energetic clear production, strong hook, powerful bass, driving drums, no vocals."
+    "bars": 40,
+    "start": 106.718042,
+    "seconds": 53.333333,
+    "blend_ms": 100,
+    "lufs": -13.1
   },
   "Whitewater": {
     "key": "G minor",
