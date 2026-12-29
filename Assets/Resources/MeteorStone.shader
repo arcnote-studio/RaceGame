@@ -50,6 +50,9 @@ Shader "RaceGame/MeteorStone"
                     +half3(.08,.35,.55)*bounce*bounce;
                 half3 rgb=light*(.061+1.58*grain);
                 rgb+=lerp(half3(.068,.29,.51),half3(.65,.45,.57),saturate(key))*edge*edge*edge;
+                // Hard grazing sunlight on fractured facets. Warning red stays exclusive to hot rocks.
+                half facet=smoothstep(.17,.61,grain);
+                rgb=rgb*(.73+.51*facet)+half3(.21,.35,.73)*bounce*edge*edge*.57;
                 if(_Hot>.5)
                 {
                     // 低い入射角の赤い縁と発光する割れ目だけを危険色にする。

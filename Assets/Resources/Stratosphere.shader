@@ -86,6 +86,31 @@ Shader "RaceGame/Stratosphere"
                         outSky=lerp(base,cloud,lerp(coast?.9:.71,.03,sunlight)*mixSky);
                     }
                 }
+                if(route<2.5 || abs(route-15)<.5 || abs(route-23)<.5 || abs(route-26)<.5)
+                {
+                    // Broken sunlight above the cloud bank. Keep changes off the HUD and the gate meshes.
+                    half height=smoothstep(-.12,.33,y);
+                    half value=dot(outSky,half3(.23,.64,.13));
+                    half silver=smoothstep(.4,.91,value)*(1-smoothstep(.9,1.18,value));
+                    if(abs(route-2)<.5)
+                    {
+                        float t=_Time.y*.11;
+                        float band=y-.22-.078*sin(ray.x*5+t)-.059*cos(ray.z*9+.6*t);
+                        half veil=exp2(-14*abs(band));
+                        half curtain=.66+.24*sin(37*ray.x+14*ray.z+t)+.1*cos(116*ray.x-9*ray.z+t);
+                        outSky+=lerp(half3(.018,.52,.39),half3(.17,.092,.53),smoothstep(-.02,.15,band))*veil*curtain*height;
+                    }
+                    else if(abs(route-23)<.5)
+                    {
+                        outSky=outSky*half3(.68,.74,.95)+half3(.14,.21,.42)*silver;
+                    }
+                    else
+                    {
+                        half3 tint=route<.5 ? half3(.83,.9,1) : half3(1,.65,.46);
+                        outSky*=.82+.19*smoothstep(.08,.77,value);
+                        outSky+=tint*(.104*silver+.038*(1-height)*height);
+                    }
+                }
                 return outSky;
             }
             half4 frag(Varyings i) : SV_Target

@@ -28,6 +28,49 @@ public static class RaceArt
         return mat;
     }
 
+    // コースの空と地表から受ける光。w はそれぞれ外装の明るさと反射の強さ。
+    // シーン作成時に一度だけ決め、機体ごとの塗装や夜間の探照灯と重ねる。
+    static (Vector4 sky,Vector4 ground) LightFor(int course) => course switch {
+        1 => (new(1,.56f,.28f,.85f),new(.93f,.27f,.15f,.38f)),
+        2 => (new(.29f,.74f,1,.71f),new(.24f,1,.77f,.46f)),
+        Track.NeonBayId => (new(.15f,.67f,1,.74f),new(1,.06f,.45f,.55f)),
+        Track.JadeRiftId => (new(.62f,.84f,1,.9f),new(.15f,.89f,.64f,.38f)),
+        Track.HelixId => (new(.63f,.55f,1,.78f),new(1,.4f,.13f,.43f)),
+        Track.TidalId => (new(.53f,.83f,1,.96f),new(.02f,.79f,1,.56f)),
+        Track.CaveId => (new(.49f,.32f,1,.65f),new(.14f,.9f,.95f,.52f)),
+        Track.AbyssId => (new(.17f,.87f,1,.7f),new(.08f,.61f,1,.57f)),
+        Track.HighriseId => (new(.56f,.84f,1,.9f),new(.18f,.47f,.87f,.36f)),
+        Track.FoundryId => (new(.76f,.65f,.61f,.74f),new(1,.19f,.018f,.79f)),
+        Track.StardockId => (new(1,.66f,.39f,.76f),new(.12f,.51f,1,.64f)),
+        Track.MeteorId => (new(1,.5f,.19f,.74f),new(.43f,.32f,1,.51f)),
+        Track.Mirage => (new(1,.75f,.46f,.91f),new(.74f,.89f,1,.48f)),
+        Track.Coral => (new(.76f,.94f,1,.91f),new(.03f,1,.83f,.58f)),
+        Track.Garden => (new(1,.59f,.73f,.88f),new(.75f,.34f,.92f,.43f)),
+        Track.Port => (new(.58f,.83f,1,.9f),new(.17f,.59f,.86f,.52f)),
+        Track.Dam => (new(.58f,.86f,.94f,.83f),new(.1f,.69f,.81f,.35f)),
+        Track.Glacier => (new(.6f,.83f,1,.88f),new(.7f,.92f,1,.54f)),
+        Track.Dragon => (new(.016f,.65f,1,1),new(1,.035f,.103f,.52f)),
+        Track.Runway => (new(1,.58f,.34f,.89f),new(.96f,.27f,.11f,.32f)),
+        Track.Core => (new(.43f,.72f,1,.73f),new(.089f,.85f,1,.46f)),
+        Track.Caldera => (new(1,.51f,.25f,.87f),new(1,.18f,.015f,.36f)),
+        Track.Storm => (new(.62f,.63f,1,.68f),new(.36f,.51f,1,.41f)),
+        Track.Split => (new(.71f,.96f,1,.87f),new(.11f,.86f,.74f,.41f)),
+        Track.Driver => (new(1,.67f,.42f,.89f),new(.97f,.27f,.074f,.52f)),
+        Track.Prism => (new(1,.63f,.57f,.87f),new(.8f,.21f,1,.43f)),
+        Track.Infinity => (new(.24f,.82f,1,.82f),new(.94f,.12f,.75f,.44f)),
+        Track.Dunes => (new(1,.8f,.47f,.92f),new(1,.44f,.14f,.57f)),
+        Track.Night => (new(.34f,.64f,1,.93f),new(.19f,.56f,1,.38f)),
+        _ => (new(.44f,.73f,1,.94f),new(.65f,.84f,1,.35f))
+    };
+
+    // SKYLINE は選択画面とシーンを共用する。再読込の有無によらず出走時に適用。
+    internal static void BeginRace(int course)
+    {
+        var light=LightFor(course);
+        Shell.SetVector("_SkyLight",light.sky);
+        Shell.SetVector("_GroundLight",light.ground);
+    }
+
     public static void Init(int course = 0)
     {
         // 空、ガラス、水面はコースに対応する同じ遠景を参照する。反射用カメラは作らない。
@@ -58,7 +101,14 @@ public static class RaceArt
         Shell.SetFloat("_Route", course);
         Fixtures = Own(new Material(Shell));
         Fixtures.SetFloat("_Facility",1);
+        var light=LightFor(course);
         Tube = CourseMaterial("SlipTube");
+        Tube.SetVector("_SkyLight",light.sky);
+        Tube.SetVector("_GroundLight",light.ground);
+        // 夜の市街と軌道施設だけに流れる照明。隕石帯や昼間の筒には使わない。
+        bool neon=course is Track.Dragon or Track.NeonBayId or Track.HelixId
+            or Track.StardockId or Track.Core or Track.Infinity;
+        Tube.SetFloat("_RunningLights",neon ? 1 : 0);
         if (course != 0) Tube.SetVector("_Rail", course switch {
             1 => new Vector4(1.45f,.52f,.06f,1),
             Track.NeonBayId => new Vector4(1.6f,.11f,.48f,1),

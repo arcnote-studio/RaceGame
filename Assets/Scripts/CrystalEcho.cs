@@ -30,11 +30,25 @@ sealed class CrystalEcho
     readonly Reflection[] walls;
     readonly AudioSource engine;
     float depth;
-    readonly float first,second;
-    public CrystalEcho(GameObject owner,AudioClip motor,bool harbour=false)
+    readonly float first,second,openDepth,coveredDepth;
+    readonly int course;
+    float room;
+
+    public CrystalEcho(GameObject owner,AudioClip motor,int course)
     {
-        first=harbour?.061f:.103f;
-        second=harbour?.142f:.231f;
+        this.course=course;
+        // 反射の到達時間、開けた区間と壁に囲まれた区間の強さ。
+        (first,second,openDepth,coveredDepth)=course switch {
+            Track.Prism => (.103f,.231f,0f,1f),
+            Track.CaveId => (.092f,.208f,.46f,.72f),
+            Track.AbyssId => (.045f,.114f,.20f,.53f),
+            Track.NeonBayId or Track.HighriseId or Track.Dragon => (.061f,.142f,.27f,.73f),
+            Track.JadeRiftId or Track.Split or Track.Dam or Track.Glacier or Track.Dunes => (.085f,.19f,.13f,.62f),
+            Track.FoundryId or Track.Port or Track.Caldera => (.063f,.146f,.17f,.65f),
+            Track.Night => (.054f,.128f,.035f,.64f),
+            Track.Infinity => (.049f,.118f,0f,.40f),
+            _ => (.051f,.132f,0f,.58f)
+        };
         walls=new[]{new Reflection(owner),new Reflection(owner),new Reflection(owner)};
         engine=owner.AddComponent<AudioSource>();
         engine.playOnAwake=false;
@@ -58,8 +72,24 @@ sealed class CrystalEcho
         tap.sent=false;
     }
 
-    public void Step(float amount,AudioSource motor,float fx)
+    float Enclosure(HoverShip ship)
     {
+        if(course==Track.Prism) return PrismCavern.Depth(ship);
+        var track=ship.track;
+        float s=ship.Progress;
+        bool covered=track.InTube(s);
+        if(course==Track.Night)
+        {
+            s=track.Wrap(s);
+            covered=ship.Y<Track.Hangar.Divide && Track.RoofAt(s,out var roof) && s>=roof.start && s<roof.end;
+        }
+        room=Mathf.Lerp(room,covered ? coveredDepth : openDepth,1-Mathf.Exp(-6*Time.deltaTime));
+        return room<.002f ? 0 : room;
+    }
+
+    public void Step(HoverShip ship,AudioSource motor,float fx)
+    {
+        float amount=ship!=null && fx>0 ? Enclosure(ship) : 0;
         if(amount<=0)
         {
             if(depth>0) Stop();
@@ -73,7 +103,6 @@ sealed class CrystalEcho
         {
             tap.near.volume=tap.gain*fx*depth*.31f;
             tap.far.volume=tap.gain*fx*depth*.15f;
-            if (fx<=0) { tap.clip=null; continue; }
             if(tap.clip==null) continue;
             float age=Time.time-tap.start;
             if(age>=first && !tap.sent)
@@ -91,7 +120,7 @@ sealed class CrystalEcho
 
     public void Stop()
     {
-        depth=0;
+        room=depth=0;
         engine.Stop();
         foreach(var tap in walls)
         {

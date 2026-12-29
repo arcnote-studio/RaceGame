@@ -76,14 +76,19 @@ Shader "RaceGame/NightBase"
                         half3 lights=lerp(half3(.015,.47,1),half3(1,.34,.034),step(frac(i.uv.y*.2),.2));
                         half falloff=exp2(-lightDistance*.225-gap*4);
                         half spill=exp2(-abs(x-68)*.11-gap*3);
-                        rgb+=water*lights*(falloff*.93+spill*.14);
+                        half streak=exp2(-abs(x-89+(ripple-.25)*12)*.47-gap*1.9);
+                        rgb+=water*lights*(falloff*1.17+spill*.21+streak*(.23+.77*edge));
+                        rgb+=half3(.19,.37,.62)*water*gleam*(.13+.44*ripple);
                         rgb+=half3(.051,.058,.074)*water*exp2(-abs(x-39)*.086-gap);
                     }
                 }
                 else if(kind>.18)
                 {
                     half3 door=SAMPLE_TEXTURE2D(_BlastDoor,sampler_BlastDoor,i.uv).rgb;
-                    rgb=door*half3(.68,.82,1.1)+door*door*.63;
+                    half sill=exp2(-13*abs(i.uv.y-.94));
+                    half frame=exp2(-29*min(abs(i.uv.x),abs(1-i.uv.x)));
+                    rgb=door*half3(.62,.81,1.15)+door*door*.63;
+                    rgb+=half3(.22,.54,.92)*(sill+.41*frame)*(.21+door);
                 }
                 else
                 {

@@ -160,6 +160,8 @@ Shader "RaceGame/Works"
                         half glint=pow(saturate(dot(ray,float3(-.41,.43,.804))),86);
                         half low=1-smoothstep(18,35,i.w.y);
                         rgb=wall*(.63+low*.75)+trim*(.48+.25*ray.y)+bounce*(.17+.47*rim*rim+.059*offset);
+                        half columnLight=exp2(-8*abs(frac((q.x+ray.x*12+ray.z*19)*.04)-.5));
+                        rgb=rgb*(.76+.23*columnLight)+half3(.17,.35,.59)*columnLight*(.12+.55*rim);
                         rgb+=half3(.97,.77,.48)*glint;
                         rgb*=.65+.35*smoothstep(7,126,i.w.y);
                     }
@@ -197,7 +199,9 @@ Shader "RaceGame/Works"
                 {
                     half heat=pow(saturate(1-i.uv.y),4);
                     half flicker=.8+.2*sin(i.w.z*.12+_Time.y*1.7);
-                    rgb+=half3(.26,.044,.004)*flicker*(.18+heat+.54*max(-n.y,0));
+                    half low=exp2(-.011*abs(i.w.y-17));
+                    rgb=rgb*half3(.87,.81,.86)+half3(.42,.067,.007)*flicker*(.16+heat+.54*max(-n.y,0));
+                    rgb+=half3(.99,.23,.014)*low*rim*rim*flicker*.43;
                 }
                 float haze=city ? smoothstep(108,1090,d)*.95:smoothstep(79,870,d)*.94;
                 half3 fog=Horizon(_Route);

@@ -639,6 +639,7 @@ public partial class HoverShip : MonoBehaviour
             input.steer = ShipInput.Steer; input.lift = ShipInput.Lift;
             input.boost = ShipInput.Boost; input.barrier = ShipInput.Barrier; input.fire = ShipInput.Fire;
         }
+        model.SetCover(OnWall,dt);
         HitFlash = Mathf.MoveTowards(HitFlash, 0f, dt * 4f);
         model.SetHeat(WeaponFlash*(usePlayerInput ? 1 : .64f));
         Impact = Mathf.MoveTowards(Impact, 0f, dt * 3f);

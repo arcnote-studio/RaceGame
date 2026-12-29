@@ -106,7 +106,9 @@ Shader "RaceGame/DeepScenery"
                     half shaft=smoothstep(.093,.325,cloud);
                     col*=half3(.54,.69,.79)*(.57+.88*shaft);
                     col+=half3(.076,.265,.237)*shaft*caustic(field*.097);
-                    sea=sea*half3(.58,.7,.96)+half3(.025,.126,.137)*shaft;
+                    half sunbeam=shaft*shaft*pow(saturate(.51-v.y),2);
+                    sea=sea*half3(.41,.65,.93)+half3(.031,.19,.18)*shaft;
+                    col+=half3(.094,.49,.38)*sunbeam*(.36+.43*diffuse);
                     return half4(lerp(col,sea,fog),1);
                 }
                 if(tag<.1)
@@ -124,7 +126,9 @@ Shader "RaceGame/DeepScenery"
                     col+=half3(.08,.27,.31)*exp2(-abs(w.y+44)*.019)*(.46+drip)*shade;
                     col+=half3(.065,.39,.46)*drip*(.12+.87*shade)*(1-smoothstep(-15,186,w.y));
                     half wet=pow(saturate(dot(reflect(-v,n),half3(.37,.86,.34))),12);
-                    col+=half3(.38,.57,.58)*wet*.56;
+                    col+=half3(.38,.57,.58)*wet*(.37+.57*drip);
+                    half sheen=pow(1-saturate(dot(n,v)),3);
+                    col+=half3(.04,.27,.38)*sheen*shade*(.35+.88*drip);
                 }
                 else if(tag<.4)
                 {

@@ -143,7 +143,9 @@ Shader "RaceGame/Caldera"
                 {
                     half ash=SAMPLE_TEXTURE2D(_Rock,sampler_Rock,i.world.xz*.0016+t*float2(.008,.003)).g;
                     half glow=saturate(c.r-c.b-.08);
-                    c+=half3(.46,.103,.016)*glow*glow;
+                    half fire=.72+.28*sin(i.world.x*.074+i.world.z*.096+t*2.3+ash*5);
+                    c+=half3(.52,.135,.016)*glow*glow;
+                    if(i.info.a>.1) c+=half3(.61,.082,.006)*fire*low*(.19+.49*saturate(-n.y));
                     c+=half3(.34,.053,.012)*(.28+ash)*low*smoothstep(62,465,d);
                     haze+=half3(.13,.078,.084)*saturate(-v.y*2);
                 }

@@ -268,6 +268,7 @@ public class GameBootstrap : MonoBehaviour
         PlayerPrefs.Save();
         ApplySpecs();
         phase = Phase.Grid;
+        RaceArt.BeginRace(track.CourseId);
         Sound.PrepareStart();
 #if UNITY_ANDROID && !UNITY_EDITOR && SGR_ANDROID_ADS
         if (!TestRun) AndroidRaceAds.Preload();

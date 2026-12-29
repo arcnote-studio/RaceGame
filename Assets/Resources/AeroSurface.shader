@@ -8,6 +8,9 @@ Shader "RaceGame/AeroSurface"
         _PanelTint ("Hull panels",Vector) = (1,1,1,1)
         _Tower ("Searchlight", Vector) = (0,0,0,0)
         _Cone ("Light direction", Vector) = (0,0,0,0)
+        _SkyLight ("Sky light",Vector) = (0,0,0,0)
+        _GroundLight ("Bounce",Vector) = (0,0,0,0)
+        _Cover ("Inside tube",Range(0,1)) = 0
         _ImpactHeat ("Weapon impact", Float) = 0
         _CavernShade ("Crystal cavern", Range(0,1)) = 0
         _Clouds ("Reflections",2D) = "white" {}
@@ -27,7 +30,8 @@ Shader "RaceGame/AeroSurface"
             #include "RouteLight.hlsl"
             TEXTURE2D(_Clouds); SAMPLER(sampler_Clouds);
             CBUFFER_START(UnityPerMaterial)
-                half4 _Tint, _PanelTint;
+                half4 _Tint, _PanelTint, _SkyLight, _GroundLight;
+                float _Cover;
                 float4 _Tower, _Cone;
                 float _Route, _Facility, _ImpactHeat, _CavernShade;
             CBUFFER_END
@@ -81,6 +85,15 @@ Shader "RaceGame/AeroSurface"
                     rgb=lerp(rgb,clad,.81)+half3(.63,.48,.29)*shine+.043*rim;
                     if(abs(_Route-3)<.5 || abs(_Route-19)<.5)
                         rgb=rgb*half3(.54,.53,.78)+half3(.044,.09,.19)*rim;
+                    if(_Route<2.5 || abs(_Route-5)<.5 || abs(_Route-11)<.5 ||
+                       abs(_Route-12)<.5 || abs(_Route-21)<.5 || abs(_Route-27)<.5)
+                    {
+                        // A cool shadow side and a narrow glancing reflection on the gantries.
+                        half edge=pow(1-saturate(dot(n,v)),2);
+                        half3 fill=_Route<1.5 ? half3(.44,.61,.89) : half3(.18,.39,.88);
+                        rgb=rgb*(.63+.42*nl)+fill*(.053+.17*edge);
+                        rgb+=half3(.89,.55,.33)*saturate(nl-.5)*(.15+.39*edge);
+                    }
                     if(_Route<2.5 && i.pos.y<50)
                         rgb*=.82+.18*nl;
                 }
@@ -116,11 +129,47 @@ Shader "RaceGame/AeroSurface"
                     rgb=rgb*half3(.65,.68,.91)+sign*strength+half3(.13,.21,.34)*rim;
                     rgb+=half3(1,.34,.07)*saturate(-n.y)*.18;
                 }
+                else if (_SkyLight.w>0 && mode<.85)
+                {
+                    // A narrow horizon on glass, a broader, softer one on painted metal.
+                    half glass=step(.33,mode)*(1-step(.55,mode));
+                    half wing=1-saturate(dot(n,v));
+                    half sky=smoothstep(-.21,.32,reflection.y);
+                    half3 env=lerp(_GroundLight.rgb*_GroundLight.w,_SkyLight.rgb,sky);
+                    half horizonBand=exp2(-abs(reflection.y-.06)*(7+17*glass));
+                    half3 shade=lerp(half3(1,1,1),_SkyLight.rgb,.24*(1-nl));
+                    rgb*=shade*_SkyLight.w;
+                    rgb+=env*(.035+.16*rim+.13*glass+.095*wing*wing);
+                    rgb+=_SkyLight.rgb*horizonBand*(.061+.25*glass+.14*rim);
+                    half underside=saturate(.32-.72*n.y+.29*wing);
+                    rgb+=_GroundLight.rgb*_GroundLight.w*underside*(.48+.26*rim);
+                    // Light moving over wet hulls, separate from the searchlight and weapon flash.
+                    if(abs(_Route-8)<.5 || abs(_Route-7)<.5)
+                    {
+                        float t=_Time.y;
+                        float ripple=dot(i.pos.xz,float2(.081,.154))+.69*sin(i.pos.x*.32+t);
+                        half glint=exp2(-6*abs(sin(ripple-t*.52)+.5*cos(i.pos.z*.29+t)));
+                        rgb+=_SkyLight.rgb*glint*(.12+.13*saturate(n.y));
+                    }
+                    if(abs(_Route-3)<.5 || abs(_Route-9)<.5 || abs(_Route-10)<.5 || _Route>28.5)
+                    {
+                        float pane=dot(i.pos.xz,float2(.017,.013))+reflection.x*1.8+reflection.z*.87;
+                        half bar=exp2(-17*abs(frac(pane)-.5));
+                        half3 reflected=lerp(_SkyLight.rgb,_GroundLight.rgb,smoothstep(-.6,.6,sin(pane*2.3)));
+                        rgb+=reflected*bar*(.21+.46*rim+.35*glass);
+                    }
+                }
                 if (abs(_Route-22)<.5 && mode<.85)
                 {
                     half bounce=saturate(.33-.72*n.y);
                     rgb*=half3(1.03,.75,.73);
                     rgb+=half3(.96,.126,.013)*bounce*(.21+.49*rim+.17*saturate(1-i.pos.y*.003));
+                }
+                if(_Cover>0 && mode<.85)
+                {
+                    half strip=exp2(-13*abs(abs(reflection.x)-.6));
+                    half3 tube=rgb*half3(.58,.66,.78)+_SkyLight.rgb*(.04+strip*(.28+rim*.42));
+                    rgb=lerp(rgb,tube,_Cover);
                 }
                 rgb = lerp(rgb,hazeColor,haze*.91);
                 // 雲より下は空の同じ方角をサンプルし、塔の足元を背景へつなぐ。

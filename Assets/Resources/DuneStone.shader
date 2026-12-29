@@ -46,7 +46,10 @@ Shader "RaceGame/DuneStone"
                     half diffuse=smoothstep(-.29,.88,dot(sun,n)+.1*s);
                     half3 sand=lerp(half3(.214,.04,.024),half3(1.22,.448,.078),diffuse);
                     sand*=1+.065*s+.13*(detail-.26)+.11*ridges*(1-smoothstep(15,165,d));
+                    half lee=smoothstep(-.6,.7,sin(p.x*.023+p.y*.034+.67*s));
+                    sand*=lerp(half3(.69,.54,.58),half3(1.04,1,.89),lee);
                     sand*=lerp(half3(.34,.32,.48),half3(1,1,1),i.c.r);
+                    sand+=half3(.14,.077,.024)*diffuse*max(0,ridges)*(1-smoothstep(33,160,d));
                     rgb=lerp(sand,half3(.15,.23,.046)+.09*saturate(detail*2),i.c.g*.87);
                 }
                 else if(i.c.a<.65)

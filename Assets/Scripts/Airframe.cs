@@ -25,7 +25,19 @@ public sealed partial class Airframe
     readonly MaterialPropertyBlock paint = new MaterialPropertyBlock();
     readonly MaterialPropertyBlock shellPaint = new MaterialPropertyBlock();
     static readonly int Heat = Shader.PropertyToID("_ImpactHeat");
-    float heat;
+    float heat,cover;
+    static readonly int Cover=Shader.PropertyToID("_Cover");
+
+    // 入口と出口で直射光をフェード。壁走行の姿勢に合わせ、機体ごとに更新する。
+    internal void SetCover(bool inside,float dt)
+    {
+        float next=Mathf.MoveTowards(cover,inside ? 1 : 0,dt*5);
+        if(cover==next) return;
+        cover=next;
+        shellPaint.SetFloat(Cover,cover);
+        hull.SetPropertyBlock(shellPaint);
+    }
+
     static readonly int Tint = Shader.PropertyToID("_Tint");
     static readonly int PanelTint = Shader.PropertyToID("_PanelTint");
     static readonly int Length = Shader.PropertyToID("_Length");

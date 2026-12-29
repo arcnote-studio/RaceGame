@@ -97,6 +97,15 @@ Shader "RaceGame/Landscape"
                     wall=lerp(wall,half3(.009,.016,.039),.8*zone);
                     wall+=strip*(.48*led+.081*exp2(-56*rail));
                     wall+=half3(.012,.019,.061)*smoothstep(180,530,w.y);
+                    if(_Route<3.5)
+                    {
+                        // NEON BAY: panes across the canal return moving streaks of the opposite bank.
+                        float pane=dot(w.xz,float2(n.z,-n.x))*.038+ray.x*2.2+ray.z*3.7;
+                        half sweep=exp2(-12*abs(frac(pane)-.5));
+                        half3 tint=lerp(half3(.01,.56,1),half3(1,.018,.22),smoothstep(-.7,.7,sin(2.8*pane)));
+                        wall=wall*(.72+.24*smoothstep(.02,.38,curtain.r+curtain.b))
+                            +tint*(.041+.17*sweep)*(.37+.63*grazing);
+                    }
                 }
                 return wall;
             }
@@ -175,12 +184,30 @@ Shader "RaceGame/Landscape"
                     half3 city=lights*lerp(half3(.78,.73,1.18),half3(1.06,.45,.58),port);
                     water=ink+city*(.5+fresnel*.43+chop*26)+ribbon*(.036+.23*smoothstep(.49,.85,wave)*swell);
                     if(port>.5) water=half3(.002,.006,.021)+water*half3(.19,.45,.54);
+                    else
+                    {
+                        half bars=exp2(-13*abs(frac(az*39+chop*23)-.5));
+                        water*=half3(.54,.65,.91);
+                        water+=ribbon*(.18+.72*bars)*smoothstep(.24,.87,swell*.47+wave*.53);
+                    }
                 }
-                else if(abs(_Route-18)<.5) water=half3(.65,.85,1)*(.76+.27*reflection);
+                else if(abs(_Route-18)<.5)
+                {
+                    // Wind-scoured snow. Keep the fine ridge lines out of the distance.
+                    float s=w.x*.061+w.z*.022+reflection*5;
+                    half ridge=smoothstep(.48,.97,sin(s+.29*swell));
+                    half drift=smoothstep(.31,.79,reflection+.12*wave);
+                    water=lerp(half3(.21,.45,.73),half3(.88,.97,1),drift*.61+.24*ridge+.15*swell);
+                }
                 else if(abs(_Route-13)<.5) {
                     half dunes=sin(w.x*.043+w.z*.017+2*swell+5*reflection);
                     half3 sand=half3(.67,.347,.155)*(.75+.23*reflection+.071*dunes+.06*wave);
-                    water=lerp(sand,half3(.61,.782,.955),.72*fresnel);
+                    // The salt flat alternates between chalk and shallow reflective brine.
+                    half wet=smoothstep(.34,.61,reflection+.12*dunes);
+                    half3 sky=VistaStrip(Longitude(-v)*2+.301+.005*wave,.45+.64*v.y,1.43);
+                    half3 salt=lerp(half3(.88,.76,.58),half3(.94,.86,.76),swell);
+                    half3 mirror=lerp(half3(.27,.43,.56),sky*half3(.96,.79,.65),.43+.48*fresnel);
+                    water=lerp(lerp(sand,salt,.72),mirror,.19+.73*wet);
                 }
                 else if(abs(_Route-20)<.5) water=half3(.131,.091,.122)*(.61+.51*reflection+.11*swell);
                 else if(abs(_Route-16)<.5 || abs(_Route-17)<.5 || abs(_Route-24)<.5)
@@ -188,6 +215,15 @@ Shader "RaceGame/Landscape"
                     half3 sky=VistaStrip(Longitude(-v)*2+.008*wave,.31+.73*v.y+.056*swell,2.23);
                     half3 lake=half3(.008,.087,.143)*(.5+.52*wave+.51*reflection);
                     water=lerp(lake,sky*.66,.09+.58*fresnel)+half3(.36,.54,.57)*smoothstep(.79,.93,wave*.4+swell*.6);
+                    half crest=smoothstep(.57,.81,.67*wave+.33*swell);
+                    if(abs(_Route-16)<.5)
+                        water+=half3(.62,.77,.91)*crest*(.14+.69*fresnel);
+                    else
+                    {
+                        half shallows=smoothstep(.36,.73,reflection+.27*crest);
+                        water+=half3(.017,.24,.21)*shallows*(1-fresnel);
+                        water+=half3(.55,.84,.86)*crest*crest*.32;
+                    }
                 }
                 else if(_Route>15.5) water=half3(.036,.17,.236)*(.54+.61*wave)+Horizon(_Route)*fresnel*.48;
                 else if(_Route>5.5)
@@ -210,6 +246,10 @@ Shader "RaceGame/Landscape"
                         sea+=half3(.44,.78,.83)*crest*smoothstep(.37,.84,.65*wave+.35*swell);
                         fresnel=pow(1-saturate(dot(v,n)),3);
                     }
+                    half shoal=smoothstep(.35,.82,reef+.17*swell);
+                    sea*=lerp(half3(.49,.63,.88),half3(1,1.15,1.07),shoal);
+                    half surf=1-smoothstep(.008,.05,abs(reef+.136*wave-.69));
+                    sea+=half3(.59,.98,.95)*surf*smoothstep(.41,.83,swell)*.55;
                     water=lerp(sea,sky*.8,.074+.72*fresnel);
                 }
                 else
@@ -272,6 +312,15 @@ Shader "RaceGame/Landscape"
                     half shine=pow(1-saturate(v.y),4);
                     col=albedo*(.54+grit*1.67-.26*groove+.31*variation(floor(slab)));
                     col+=half3(.68,.36,.29)*sky*(.06+.51*shine);
+                    // Both runways share the placement and spacing used by Airstrip.
+                    float x=min(abs(i.world.x),abs(i.world.x-634));
+                    float z=i.world.z-480;
+                    half tread=exp2(-.23*abs(x-13))*smoothstep(350,1400,abs(z));
+                    half lamps=exp2(-.15*abs(x-83)-6*abs(frac(z/87+.5)-.5));
+                    half sun=pow(saturate(dot(-v.xz,half2(-.41,.91))),17);
+                    col*=1-.52*tread;
+                    col+=half3(1,.36,.12)*sun*(.39+grit)*(.14+.71*shine);
+                    col+=lerp(half3(.11,.57,1),half3(1,.47,.08),step(1348,abs(z)))*lamps*.65;
                 }
                 else if(i.color.a<.7) col=stone(i.world,n);
                 else if(i.color.a<.9) col=river(i.world,v,n);
@@ -320,6 +369,24 @@ Shader "RaceGame/Landscape"
                             col+=half3(.15,.087,.27)*smoothstep(.35,.85,ripple(i.world.xz*.009+swell*.025));
                         }
                     }
+                }
+                if(i.color.a<.1 && (abs(_Route-21)<.5 || abs(_Route-23)<.5 || abs(_Route-25)<.5))
+                {
+                    half edge=1-saturate(dot(v,n));
+                    half sky=saturate(n.y*.62+.42);
+                    half3 fill=abs(_Route-25)<.5 ? half3(1,.36,.105) : half3(.14,.43,1);
+                    col*=.58+.57*sky;
+                    col+=fill*(.052+.21*edge*edge)*(.96-.48*sky);
+                }
+                if(i.color.a>.5 && i.color.a<.7 && (abs(_Route-4)<.5 || abs(_Route-17)<.5 || abs(_Route-18)<.5 || abs(_Route-24)<.5))
+                {
+                    half lit=saturate(dot(n,half3(-.51,.55,.65)));
+                    half edge=1-saturate(dot(n,v));
+                    half snow=1-step(.5,abs(_Route-18));
+                    half mist=exp2(-.009*abs(i.world.y+22));
+                    half3 bounce=lerp(half3(.023,.27,.24),half3(.26,.63,.96),snow);
+                    col=col*(.74+.48*lit)+bounce*(.07+.23*edge)*mist;
+                    col+=half3(.93,.86,.69)*edge*edge*lit*.24;
                 }
                 // 峡谷では手前の岩の陰影を残し、対岸の稜線から青い霞に溶かす。
                 float haze=_Route>3.5 ? smoothstep(295,2160,d) : smoothstep(150,2010,d);

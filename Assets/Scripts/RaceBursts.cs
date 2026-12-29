@@ -253,7 +253,7 @@ public sealed class RaceBursts : MonoBehaviour
             Ray(tip-dir*(reach*(2.6f-1.65f*t)),tip,.34f*size*alpha,color,alpha);
         }
         if (!hit.destroyed && !blast) return;
-        if(game.track.CourseId==Track.Dragon && hit.OnShip)
+        if(hit.OnShip)
         {
             // A momentary horizontal flash followed by hot fragments that slow
             // and fall behind the target. Reuse the same dynamic spark mesh.
