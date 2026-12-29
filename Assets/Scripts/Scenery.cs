@@ -6,6 +6,7 @@ public static class Scenery
 {
     public static void Build(Track track, Transform parent)
     {
+        if (track.CourseId == Track.PolarId) { track.Snow = new PolarField(track,parent); return; }
         if (track.CourseId==Track.NeonBayId || track.CourseId==Track.Dragon)
             Quayside.Build(track,parent);
         if (track.CourseId==Track.Dunes) { DesertScenery.Build(track,parent); return; }

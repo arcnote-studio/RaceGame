@@ -67,7 +67,7 @@ public partial class Track : MonoBehaviour
         new(1200,58,-510), new(949,70,-855), new(508,205,-960), new(141,180,-752)
     };
 
-    public const int NeonBayId = 3, JadeRiftId = 4;
+    public const int PolarId = 2, NeonBayId = 3, JadeRiftId = 4;
 
     // 港を横切り、高層街を縫って展望区まで上がり、再び水際へ降りる。
     static readonly Vector3[] NeonBay =
@@ -547,7 +547,7 @@ public partial class Track : MonoBehaviour
             case Glacier: case Runway: width=79; height=72; break;
             case Caldera: case Storm: width=113; height=93; break;
             case 1: width-=62*Section(a,.17f,.38f); height+=27*Section(a,.36f,.63f); break;
-            case 2: width-=72*Mathf.Max(Section(a,.17f,.33f),Section(a,.4f,.56f)); break;
+            case PolarId: width-=72*Mathf.Max(Section(a,.17f,.33f),Section(a,.4f,.56f)); break;
             case NeonBayId:
                 width-=82*Mathf.Max(Section(a,.01f,.18f),Section(a,.36f,.68f));
                 height-=24*Section(a,.36f,.68f); break;

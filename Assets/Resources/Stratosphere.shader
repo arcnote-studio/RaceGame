@@ -50,7 +50,13 @@ Shader "RaceGame/Stratosphere"
                     outSky=lerp(base,reef*half3(.86,.99,1.03)+base*.16,
                         .93*(1-smoothstep(.52,.79,abs(y))));
                 }
-                else if(abs(route-2)<.5) outSky=base+StarMist(ray,lon+.59)*.64*smoothstep(-.02,.2,y);
+                else if(abs(route-2)<.5)
+                {
+                    half3 polar=base*.53+StarMist(ray,lon+.59)*half3(.18,.32,.48);
+                    outSky=lerp(half3(.35,.47,.76),polar,smoothstep(-.02,.26,y));
+                    float moon=length(ray-normalize(float3(-.41,.265,1)));
+                    outSky+=half3(.64,.84,1)*(.27*exp2(-15*moon)+1.34*(1-smoothstep(.046,.048,moon)));
+                }
                 else if(abs(route-4)<.5 || abs(route-17)<.5 || abs(route-18)<.5 || abs(route-24)<.5)
                 {
                     float v=.315+.87*y+min(.085,_WorldSpaceCameraPos.y*.00013);
@@ -95,10 +101,13 @@ Shader "RaceGame/Stratosphere"
                     if(abs(route-2)<.5)
                     {
                         float t=_Time.y*.11;
-                        float band=y-.22-.078*sin(ray.x*5+t)-.059*cos(ray.z*9+.6*t);
-                        half veil=exp2(-14*abs(band));
-                        half curtain=.66+.24*sin(37*ray.x+14*ray.z+t)+.1*cos(116*ray.x-9*ray.z+t);
-                        outSky+=lerp(half3(.018,.52,.39),half3(.17,.092,.53),smoothstep(-.02,.15,band))*veil*curtain*height;
+                        float bend=ray.x*5+t;
+                        float band=y-.17-.067*sin(bend)-.053*cos(ray.z*9+.6*t);
+                        half veil=smoothstep(-.027,.012,band)*exp2(-9*max(0,band));
+                        half curtain=.69+.19*sin(37*ray.x+14*ray.z+t)+.12*cos(116*ray.x-9*ray.z+t);
+                        half fold=exp2(-32*abs(band-.07-.055*sin(bend*2)));
+                        outSky+=lerp(half3(.014,.89,.52),half3(.31,.076,.69),smoothstep(.01,.19,band))*
+                                (veil+.43*fold)*curtain*smoothstep(.03,.18,y);
                     }
                     else if(abs(route-23)<.5)
                     {

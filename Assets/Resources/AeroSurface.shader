@@ -102,6 +102,7 @@ Shader "RaceGame/AeroSurface"
                 half cloud = smoothstep(0.0,195.0,-i.pos.y);
                 half3 hazeColor = _Route<.5 ? half3(.34,.59,.89) :
                     (_Route<1.5 ? half3(.84,.38,.22) : half3(.13,.16,.36));
+                if(abs(_Route-2)<.5) { cloud=0; hazeColor=half3(.35,.47,.76); }
                 if (mode<.85)
                     rgb *= _Route<.5 ? half3(1,1,1) : (_Route<1.5 ? half3(1.08,.81,.71) : half3(.67,.72,1.03));
                 if (_Route>2.5)

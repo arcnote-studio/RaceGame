@@ -5,7 +5,7 @@ using UnityEngine;
 [DefaultExecutionOrder(126)]
 public sealed class SurfaceWake : MonoBehaviour
 {
-    internal enum Surface { Sand, Water, Dust, Salt, Lava }
+    internal enum Surface { Sand, Water, Dust, Salt, Lava, Snow }
     struct Puff
     {
         public Vector3 origin,velocity;
@@ -32,7 +32,7 @@ public sealed class SurfaceWake : MonoBehaviour
     public static void Install(GameBootstrap game,Camera camera)
     {
         int id=game.track.CourseId;
-        if(id is Track.Night or Track.Dunes or Track.HighriseId or Track.Runway or Track.Mirage
+        if(id is Track.PolarId or Track.Night or Track.Dunes or Track.HighriseId or Track.Runway or Track.Mirage
             or Track.TidalId or Track.CaveId or Track.Coral or Track.Port)
         {
             var fx=game.gameObject.AddComponent<SurfaceWake>();
@@ -52,6 +52,9 @@ public sealed class SurfaceWake : MonoBehaviour
         surface=Surface.Water;
         switch(track.CourseId)
         {
+            case Track.PolarId:
+                surface=Surface.Snow;
+                return track.Snow?.Ground(point) ?? float.NegativeInfinity;
             case Track.Dunes:
                 float y=track.Sand.Level(point,out bool wet);
                 surface=wet ? Surface.Water : Surface.Sand;
@@ -88,6 +91,7 @@ public sealed class SurfaceWake : MonoBehaviour
             bool smoke=i%3==0;
             var tint=smoke ? new Color(.12f,.075f,.06f,.84f)
                 : wet ? new Color(.78f,.95f,1,.8f)
+                : race.track.CourseId==Track.PolarId ? new Color(.79f,.94f,1,.81f)
                 : race.track.CourseId==Track.Dunes ? new Color(.9f,.45f,.15f,.71f)
                 : new Color(.52f,.44f,.37f,.6f);
             particles[next]=fire ? new Puff {
@@ -119,7 +123,8 @@ public sealed class SurfaceWake : MonoBehaviour
         float h=p.y-ground;
         if(h<0) return;
         bool water=surface==Surface.Water;
-        float limit=surface==Surface.Dust?35:water?56:49;
+        bool snow=surface==Surface.Snow;
+        float limit=surface==Surface.Dust?35:snow?89:water?56:49;
         float intensity=Mathf.SmoothStep(1,0,(h-8)/(limit-8))*Mathf.InverseLerp(48,156,ship.Speed);
         if(intensity<.025f) return;
         var dir=Vector3.ProjectOnPlane(ship.MoveDir,Vector3.up).normalized;
@@ -127,6 +132,7 @@ public sealed class SurfaceWake : MonoBehaviour
         bool player=ship==race.ship;
         Color tint=surface switch {
             Surface.Water=>new(.62f,.92f,1),
+            Surface.Snow=>new(.8f,.95f,1),
             Surface.Sand=>new(1,.58f,.22f),
             Surface.Salt=>new(.99f,.89f,.72f),
             _=>new(.58f,.56f,.51f)
@@ -140,11 +146,12 @@ public sealed class SurfaceWake : MonoBehaviour
             float k=Random01();
             float width=2.7f+3.4f*k+.11f*h;
             // 衝撃波の前縁で左右へ弾け、後方ほど広がって減速する。
-            var q=p+right*(width*side)+dir*(3.4f+h*.59f+Random01()*4-j*ship.Speed*dt/count);
-            q.y=ground+.48f;
+            var q=p+right*(width*side)+dir*(3.4f+h*(snow?1.25f:.59f)+Random01()*4-j*ship.Speed*dt/count);
+            q.y=(snow ? track.Snow.Ground(q) : ground)+.48f;
             float lift=(water?29:21)+k*17;
             var v=right*(side*(11+k*14))+dir*(ship.Speed*(player?.79f:.23f))+Vector3.up*lift;
-            tint.a=intensity*(water?.55f:surface==Surface.Dust?.31f:.53f);
+            if(snow) v+=right*(side*16)+Vector3.up*8;
+            tint.a=intensity*(water?.55f:surface==Surface.Dust?.31f:snow?.74f:.53f);
             particles[next]=new Puff {
                 origin=q,velocity=v,life=.46f+k*.36f,
                 color=tint,size=1.8f+2.1f*k+.066f*h
@@ -157,7 +164,7 @@ public sealed class SurfaceWake : MonoBehaviour
             for(int n=0;n<drops;n++)
             {
                 float t=Random01();
-                Color glint=water ? new Color(.88f,.99f,1) :
+                Color glint=water || snow ? new Color(.88f,.99f,1) :
                     surface==Surface.Sand ? Color.Lerp(new(.34f,.105f,.02f),new(1,.86f,.44f),t) : new(.9f,.86f,.81f);
                 glint.a=intensity*(surface==Surface.Dust?.5f:.91f);
                 float rise=Mathf.Min((water?43:34)+t*32,4*h+20);
@@ -168,6 +175,47 @@ public sealed class SurfaceWake : MonoBehaviour
                 };
                 next=(next+1)%Capacity;
             }
+        }
+    }
+
+    void AddPuff(Vector3 center,Vector3 x,Vector3 y,Color32 tint,float grain,float seed)
+    {
+        int a=verts.Count;
+        verts.Add(center-x-y); verts.Add(center-x+y); verts.Add(center+x+y); verts.Add(center+x-y);
+        uv.Add(new(-1,-1,grain,seed)); uv.Add(new(-1,1,grain,seed));
+        uv.Add(new(1,1,grain,seed)); uv.Add(new(1,-1,grain,seed));
+        for(int j=0;j<4;j++) colors.Add(tint);
+        indices.Add(a); indices.Add(a+1); indices.Add(a+2);
+        indices.Add(a); indices.Add(a+2); indices.Add(a+3);
+    }
+
+    // 風で舞う細雪。カメラ近傍の空間を循環し、視野の手前と奥で消える。
+    // 地表の巻き上げと同じメッシュに入れ、機体の操作やレース用乱数とは独立させる。
+    void Flurry(Vector3 eye,Vector3 forward)
+    {
+        float s=race.ship.Progress;
+        if(race.track.InTube(s,172)) return;
+        float strength=Mathf.InverseLerp(300,98,eye.y-race.track.Snow.Ground(eye));
+        strength*=1-race.track.TubeAmount(s);
+        if(strength<.02f) return;
+        var wind=new Vector3(11,-4,-5)*race.raceTime;
+        var origin=eye+forward*50;
+        var right=view.right;
+        var up=view.up;
+        for(int i=0;i<168;i++)
+        {
+            Vector3 p=wind+new Vector3(i*43.19f,i*73.29f,i*27.32f)-origin;
+            float Wrap(float x)=>Mathf.Repeat(x+78,156)-78;
+            p=new Vector3(Wrap(p.x),Wrap(p.y),Wrap(p.z));
+            float d=Vector3.Dot(p,forward)+50;
+            if(d<9 || d>116 || p.sqrMagnitude>75*75) continue;
+            float fade=Mathf.Clamp01((75*75-p.sqrMagnitude)/2400)*Mathf.Clamp01((d-9)/18);
+            var center=p+origin;
+            float size=.065f+i%7*.012f;
+            var dx=right*size;
+            var dy=up*size+Vector3.ProjectOnPlane(p,forward)*.006f;
+            var tint=new Color32(221,248,255,(byte)(197*strength*fade));
+            AddPuff(center,dx,dy,tint,1,0);
         }
     }
 
@@ -190,6 +238,7 @@ public sealed class SurfaceWake : MonoBehaviour
             if(!race.racers[i].finished) Emit(race.racers[i].ship,i,dt);
         verts.Clear(); colors.Clear(); uv.Clear(); indices.Clear();
         Vector3 forward=view.forward,eye=view.position;
+        if(race.track.CourseId==Track.PolarId) Flurry(eye,forward);
         for(int i=0;i<particles.Length;i++)
         {
             ref var puff=ref particles[i];
@@ -217,14 +266,7 @@ public sealed class SurfaceWake : MonoBehaviour
             }
             tint.a*=Mathf.Min(1,z/8)*(1-k)*(1-k);
             if(puff.fire) tint.a*=1+1.65f*k;
-            int a=verts.Count;
-            verts.Add(center-x-y); verts.Add(center-x+y); verts.Add(center+x+y); verts.Add(center+x-y);
-            float grain=puff.spray?1:0,seed=(i%23)*.043f;
-            uv.Add(new(-1,-1,grain,seed)); uv.Add(new(-1,1,grain,seed));
-            uv.Add(new(1,1,grain,seed)); uv.Add(new(1,-1,grain,seed));
-            for(int j=0;j<4;j++) colors.Add(tint);
-            indices.Add(a); indices.Add(a+1); indices.Add(a+2);
-            indices.Add(a); indices.Add(a+2); indices.Add(a+3);
+            AddPuff(center,x,y,tint,puff.spray?1:0,(i%23)*.043f);
         }
         display.enabled=verts.Count>0;
         if(!display.enabled) return;

@@ -32,7 +32,7 @@ public static class RaceArt
     // シーン作成時に一度だけ決め、機体ごとの塗装や夜間の探照灯と重ねる。
     static (Vector4 sky,Vector4 ground) LightFor(int course) => course switch {
         1 => (new(1,.56f,.28f,.85f),new(.93f,.27f,.15f,.38f)),
-        2 => (new(.29f,.74f,1,.71f),new(.24f,1,.77f,.46f)),
+        Track.PolarId => (new(.29f,.74f,1,.71f),new(.65f,.88f,1,.54f)),
         Track.NeonBayId => (new(.15f,.67f,1,.74f),new(1,.06f,.45f,.55f)),
         Track.JadeRiftId => (new(.62f,.84f,1,.9f),new(.15f,.89f,.64f,.38f)),
         Track.HelixId => (new(.63f,.55f,1,.78f),new(1,.4f,.13f,.43f)),

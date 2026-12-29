@@ -3,7 +3,7 @@ using UnityEngine;
 
 // 地形の頂点をコースの近くでだけ山の断面に合わせる。最寄りの区間は構築時に一度だけ検索。
 // 地表の高さは巻き上げにも使うため、描画と同じ三角形で補間する。
-sealed class DesertTerrain
+sealed class DesertTerrain : IHeightField
 {
     const int Tile=40, Step=24;
     readonly int width,depth;

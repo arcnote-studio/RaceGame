@@ -2,6 +2,11 @@ using System.Collections.Generic;
 using UnityEngine;
 using Surface = SurfaceWake.Surface;
 
+interface IHeightField
+{
+    float Ground(Vector3 p);
+}
+
 public partial class Track
 {
     // 地表が平面でないコースでは描画用の床の四角形だけを残す。
@@ -22,8 +27,8 @@ public partial class Track
     {
         public readonly Vector3 point,normal;
         public readonly Surface kind;
-        readonly DesertTerrain terrain;
-        public CrashFloor(Vector3 p,Vector3 n,Surface type,DesertTerrain land)
+        readonly IHeightField terrain;
+        public CrashFloor(Vector3 p,Vector3 n,Surface type,IHeightField land)
         {
             point=p; normal=n; kind=type; terrain=land;
         }
@@ -37,9 +42,11 @@ public partial class Track
         if(CourseId==Dunes && Sand==null) return false;
         float level=SurfaceWake.SurfaceAt(this,origin,x,out var kind);
         Vector3 normal=Vector3.up;
-        if (Sand!=null && kind==Surface.Sand)
-            normal=new Vector3(Sand.Ground(origin-Vector3.right)-Sand.Ground(origin+Vector3.right),
-                               2,Sand.Ground(origin-Vector3.forward)-Sand.Ground(origin+Vector3.forward)).normalized;
+        IHeightField terrain=Sand;
+        if(kind==Surface.Snow) terrain=Snow;
+        if (terrain!=null && kind is Surface.Sand or Surface.Snow)
+            normal=new Vector3(terrain.Ground(origin-Vector3.right)-terrain.Ground(origin+Vector3.right),
+                               2,terrain.Ground(origin-Vector3.forward)-terrain.Ground(origin+Vector3.forward)).normalized;
 
         // 同じ平面位置を橋の上下で飛べる。機体より上の床は無視する。
         void Test(Vector3 a,Vector3 b,Vector3 c,Surface type)
@@ -65,7 +72,7 @@ public partial class Track
         }
         if(origin.y-level>91) return false;
         origin.y=level;
-        floor=new CrashFloor(origin,normal,kind,Sand);
+        floor=new CrashFloor(origin,normal,kind,terrain);
         return true;
     }
 }
