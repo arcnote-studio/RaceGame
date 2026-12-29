@@ -5,7 +5,7 @@ public class ChaseCamera : MonoBehaviour
     public HoverShip ship;
     public GameBootstrap game;
     Camera cam;
-    float camYaw,camPitch,boostAmt,guardView;
+    float camYaw,camPitch,boostAmt,guardView,harbourBank;
     float courseFar;
     FlightGuide guide;
     Mesh previewHull;
@@ -218,6 +218,15 @@ public class ChaseCamera : MonoBehaviour
             var span=pos-b;
             var along=Vector3.Project(span,forward);
             pos=b+along+Vector3.ClampMagnitude(span-along,Track.TubeR-.56f);
+        }
+        if(track.CourseId==Track.Dragon)
+        {
+            // A small, damped bank hints at the next bend. Keep the sight line
+            // steady and release the bank before the wall-riding camera takes over.
+            float turn=track.CurvatureH(ship.Progress+ship.Speed*.24f)*ship.Speed;
+            float bank=ship.OnWall || track.InTube(ship.Progress,48) ? 0 : Mathf.Clamp(turn*3.5f,-3.1f,3.1f);
+            harbourBank=Mathf.Lerp(harbourBank,bank,1-Mathf.Exp(-4.4f*dt));
+            up=Quaternion.AngleAxis(-harbourBank,dir)*up;
         }
         var pose=Quaternion.LookRotation(look-pos,up);
         float fov=60+sn*7+boostAmt*10+surge*9.5f;

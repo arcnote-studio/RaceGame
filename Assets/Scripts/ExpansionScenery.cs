@@ -32,8 +32,12 @@ sealed partial class ExpansionScenery
         material.SetTexture("_Gneiss",Resources.Load<Texture2D>("JadeGneiss"));
         mesh=new LandscapeBatch(material,parent);
         if(id==Garden || id==Coral) trees=new Grove(parent,id);
-        if(id==Dragon) harbour=HarbourMaterial(parent);
-        ground=id==Runway?-26:-64;
+        if(id==Dragon)
+        {
+            harbour=HarbourMaterial(parent);
+            harbourGlow=new ScenicLights(parent);
+        }
+        ground=id==Runway?-26:Tide;
         var bounds=t.GetBounds();
         var c=bounds.center;
         c.y=ground;
@@ -116,6 +120,7 @@ sealed partial class ExpansionScenery
         trees?.Flush();
         mesh.Flush("Landmarks");
         harbour?.Flush("Harbour");
+        harbourGlow?.Flush();
         t.BuildHazardModels(material);
     }
 
@@ -217,6 +222,7 @@ sealed partial class ExpansionScenery
                 Beam(a,m,3.4f,gold); Beam(m,b,3.4f,gold); Beam(a,top,2,scarlet);
                 Beam(a,a-U*12,2,red);
                 Cone(a-U*16,4,4,9,scarlet,6);
+                harbourGlow.Light(a-U*12,scarlet,23);
             }
             w*=.9f;
         }
@@ -232,6 +238,7 @@ sealed partial class ExpansionScenery
             if(i!=0) Beam(prev,a,1.3f,gold);
             if(i==0 || i==12) Beam(a,new(a.x,ground,a.z),4,red);
             prev=a;
+            harbourGlow.Light(a-U*11,new Color32(255,103,40,Sign),37);
             Cone(a-U*16,6,7,8,scarlet);
             Cone(a-U*8,7,3,6,scarlet);
             Cone(a-U*18,3,5,3,gold);

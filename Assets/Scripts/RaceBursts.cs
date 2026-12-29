@@ -253,6 +253,29 @@ public sealed class RaceBursts : MonoBehaviour
             Ray(tip-dir*(reach*(2.6f-1.65f*t)),tip,.34f*size*alpha,color,alpha);
         }
         if (!hit.destroyed && !blast) return;
+        if(game.track.CourseId==Track.Dragon && hit.OnShip)
+        {
+            // A momentary horizontal flash followed by hot fragments that slow
+            // and fall behind the target. Reuse the same dynamic spark mesh.
+            float flash=Mathf.Clamp01(1-6*t);
+            float span=size*(hit.destroyed?11:6);
+            for(int side=-1;side<=1;side+=2)
+                Ray(center+view.right*(side*span),center,size*(.19f+flash*.54f),Gold,flash*.94f,0);
+            if(hit.destroyed)
+            {
+                var flow=hit.velocity*(age*age*.81f);
+                for(int j=0;j<15;j++)
+                {
+                    float a0=j*2.39996f+item.end;
+                    var fan=view.right*Mathf.Cos(a0)+view.up*Mathf.Sin(a0);
+                    float u=.43f+.57f*Mathf.Abs(Mathf.Sin(4.1f*j));
+                    var fling=fan*(size*(2+13*u*t*(2-t)));
+                    var ember=center+fling-flow*u-Vector3.up*(age*age*29);
+                    Ray(ember-fling*.19f+flow*.12f,ember,size*.155f,
+                        Color.Lerp(Gold,new Color(1,.054f,.006f),t),alpha*.89f);
+                }
+            }
+        }
         float radius=size*(2+5.7f*t);
         var a=center+view.right*radius;
         for (int i=1;i<=36;i++)

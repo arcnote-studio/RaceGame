@@ -30,8 +30,11 @@ sealed class CrystalEcho
     readonly Reflection[] walls;
     readonly AudioSource engine;
     float depth;
-    public CrystalEcho(GameObject owner,AudioClip motor)
+    readonly float first,second;
+    public CrystalEcho(GameObject owner,AudioClip motor,bool harbour=false)
     {
+        first=harbour?.061f:.103f;
+        second=harbour?.142f:.231f;
         walls=new[]{new Reflection(owner),new Reflection(owner),new Reflection(owner)};
         engine=owner.AddComponent<AudioSource>();
         engine.playOnAwake=false;
@@ -73,12 +76,12 @@ sealed class CrystalEcho
             if (fx<=0) { tap.clip=null; continue; }
             if(tap.clip==null) continue;
             float age=Time.time-tap.start;
-            if(age>=.103f && !tap.sent)
+            if(age>=first && !tap.sent)
             {
                 tap.Play(tap.near,.986f);
                 tap.sent=true;
             }
-            if(age>=.231f)
+            if(age>=second)
             {
                 tap.Play(tap.far,.957f);
                 tap.clip=null;

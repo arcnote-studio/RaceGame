@@ -12,6 +12,7 @@ public class SoundFx : MonoBehaviour
     const float RapidGain = .32f;
     AudioSource engine, wind, boost, skid, oneShot;
     CrystalEcho echo;
+    float harbourReturn;
     AudioClip hitClip, beepLow, beepHigh, lapClip, driftBoostClip;
     int lastSweep, lastSalvo, lastReport, lastImpact;
     int lastHits, lastDriftBoosts, lastCount = -1, lastLap;
@@ -253,7 +254,8 @@ public class SoundFx : MonoBehaviour
         radio.volume = VoiceGain;
         music.volume = MusicGain;
         engine = Loop(Read("Cruise"), 0f);
-        if(g.track.CourseId==Track.Prism) echo=new CrystalEcho(gameObject,engine.clip);
+        if(g.track.CourseId==Track.Prism || g.track.CourseId==Track.Dragon)
+            echo=new CrystalEcho(gameObject,engine.clip,g.track.CourseId==Track.Dragon);
         wind = Loop(Read("Wind"), 0f);
         boost = Loop(Read("Burn"), 0f);
         skid = Loop(Read("Brake"), 0f);
@@ -712,7 +714,19 @@ public class SoundFx : MonoBehaviour
         float skidTarget = ship.Drifting ? 0.28f : (ship.Braking && ship.Speed > 20f ? 0.12f : 0f);
         skid.volume = Mathf.Lerp(skid.volume, skidTarget * bed, 1f - Mathf.Exp(-12f * dt));
         skid.pitch = 0.8f + sn * 0.4f;
-        echo?.Step(finishPlayed ? 0 : PrismCavern.Depth(ship),engine,FxGain*(1-.68f*alert)*(speaking?.46f:1));
+        if(echo!=null)
+        {
+            float depth;
+            if(game.track.CourseId==Track.Dragon)
+            {
+                // The early reflections swell under cover and recede over open water.
+                float wall=game.track.InTube(ship.Progress,0) ? .73f : .27f;
+                harbourReturn=Mathf.Lerp(harbourReturn,wall,1-Mathf.Exp(-6*dt));
+                depth=harbourReturn;
+            }
+            else depth=PrismCavern.Depth(ship);
+            echo.Step(finishPlayed ? 0 : depth,engine,FxGain*(1-.68f*alert)*(speaking?.46f:1));
+        }
 
         if (finishPlayed) return;
         if (ship.Losses != lastLosses)

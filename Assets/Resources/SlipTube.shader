@@ -93,6 +93,20 @@ Shader "RaceGame/SlipTube"
                 col+=half3(.61,.845,1)*flank*(band*.7+.16*pool);
                 col+=half3(.27,.47,.71)*pool*panels*grazing;
                 col+=half3(.98,.48,.09)*seam(z*.125-.045,.004)*seam(u*16,.316);
+                if(abs(_Route-19)<.5)
+                {
+                    // Paired runs of recessed lights curl along the tunnel, leaving
+                    // the dark centre clear for the actual boost gates and opponents.
+                    float helix=4*u+.18*sin(s*.011);
+                    float edge=abs(frac(helix+.5)-.5);
+                    float lead=frac(s/144-_Time.y*.39);
+                    half pulse=.32+.68*smoothstep(.12,.84,lead)*(1-smoothstep(.84,1,lead));
+                    half3 glow=lerp(half3(.012,.63,1),half3(1,.064,.019),.5+.5*cos(3.141593*helix));
+                    col=col*half3(.54,.43,.80)+half3(.019,.004,.014);
+                    half ledLine=seam(helix,.012)*seam(s/18,.414);
+                    col+=glow*(ledLine*(.63+1.7*pulse)+exp2(-11*edge)*(.18+.44*pulse)*(.5+panels*2.9));
+                    col+=half3(.97,.29,.072)*seam(z*.25-.032,.006)*seam(az*.5,.27);
+                }
                 col=lerp(col,half3(.072,.215,.39),smoothstep(330,1340,dist));
                 return half4(col,1);
             }

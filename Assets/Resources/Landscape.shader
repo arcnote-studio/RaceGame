@@ -52,6 +52,10 @@ Shader "RaceGame/Landscape"
                     o.normal=normalize(float3(-dot(kx,slope),1,-dot(kz,slope)));
                 }
                 o.clip=TransformWorldToHClip(o.world);
+                // In the harbour the sea fills gaps between reflected facades.
+                // Keep its world-space coordinates for wave shading, with depth behind the skyline.
+                if(abs(_Route-19)<.5 && v.color.a>.7h && v.color.a<.9h)
+                    o.clip.z=lerp(o.clip.z,UNITY_RAW_FAR_CLIP_VALUE*o.clip.w,.999);
                 o.uv=v.uv;
                 o.color=v.color;
                 return o;
@@ -170,6 +174,7 @@ Shader "RaceGame/Landscape"
                     half3 ribbon=lerp(half3(.015,.49,.83),half3(.91,.028,.198),smoothstep(.33,.67,reflection));
                     half3 city=lights*lerp(half3(.78,.73,1.18),half3(1.06,.45,.58),port);
                     water=ink+city*(.5+fresnel*.43+chop*26)+ribbon*(.036+.23*smoothstep(.49,.85,wave)*swell);
+                    if(port>.5) water=half3(.002,.006,.021)+water*half3(.19,.45,.54);
                 }
                 else if(abs(_Route-18)<.5) water=half3(.65,.85,1)*(.76+.27*reflection);
                 else if(abs(_Route-13)<.5) {
@@ -246,7 +251,17 @@ Shader "RaceGame/Landscape"
                     }
                 }
                 else if(i.color.a<.3) col=glass(i.uv,i.world,albedo,n,v,d);
-                else if(i.color.a<.5) col=albedo*1.49;
+                else if(i.color.a<.5)
+                {
+                    col=albedo*1.49;
+                    if(abs(_Route-19)<.5)
+                    {
+                        // Light the lantern ribs and shaded eaves without bleaching the gold trim.
+                        half silk=1-smoothstep(.025,.13,albedo.g);
+                        half lamp=saturate(.44+.56*dot(n,half3(-.71,.51,.48)));
+                        col=albedo*(.58+.66*lamp)+silk*half3(.48,.13,.008)*lamp;
+                    }
+                }
                 else if(i.color.a<.7 && abs(_Route-20)<.5)
                 {
                     float2 slab=i.world.xz*float2(.044,.032);

@@ -102,6 +102,20 @@ Shader "RaceGame/AeroSurface"
                     if (mode>.55 && mode<.85) rgb*=_Route>7.5 ? half3(.61,.91,1.04):half3(.79,.64,1.01);
                     haze=smoothstep(113,976,d);
                 }
+                if (abs(_Route-19)<.5 && _Facility<.5 && mode<.85)
+                {
+                    // Cool light from the sky, warm signs below. Sweep the highlight
+                    // across the canopy and the banks of the wings as the ship rolls.
+                    float lane=dot(i.pos.xz,float2(.014,.023))+reflection.z*1.93+reflection.x*.85;
+                    float stripe=abs(frac(lane+.5)-.5);
+                    half3 sign=lerp(half3(.016,.65,1),half3(1,.035,.103),
+                        smoothstep(-.7,.7,sin(lane*2.73+reflection.x*3)));
+                    half glass=step(.33,mode)*(1-step(.55,mode));
+                    half hot=exp2(-14*stripe);
+                    half strength=(.14+.63*rim+.32*glass)*(.35+hot);
+                    rgb=rgb*half3(.65,.68,.91)+sign*strength+half3(.13,.21,.34)*rim;
+                    rgb+=half3(1,.34,.07)*saturate(-n.y)*.18;
+                }
                 if (abs(_Route-22)<.5 && mode<.85)
                 {
                     half bounce=saturate(.33-.72*n.y);
