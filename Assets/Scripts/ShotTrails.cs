@@ -125,6 +125,36 @@ public sealed class ShotTrails : MonoBehaviour
         }
     }
 
+    // 自機の噴射口に光を集め、解除できる瞬間だけ短い十字の光を開く。
+    // 点火後の放射・噴流とは分け、保持中は機体色の光芯だけを残す。
+    internal void DriftCharge(Airframe model,float charge,float age)
+    {
+        var tr=model.Body.transform;
+        var tint=model.ExhaustColor.linear;
+        float flash=age<0 ? 0 : 1-Mathf.SmoothStep(0,1,age/.19f);
+        Vector3 right=view.right,up=view.up;
+        foreach(var nozzle in model.Nozzles)
+        {
+            var p=tr.TransformPoint(nozzle)-tr.forward*.32f;
+            tint.a=.86f*charge;
+            Glow(p,.46f+.77f*charge+.55f*flash,tint);
+            if(flash<=0) continue;
+            tint.a=flash;
+            float reach=.64f+1.55f*flash;
+            Glint(right*reach,up*.145f);
+            Glint(up*(reach*.64f),right*.115f);
+
+            void Glint(Vector3 span,Vector3 width)
+            {
+                Color end=tint;
+                end.a=0;
+                Pair(p-span,width*.08f,end,0,0,false);
+                Pair(p,width,tint,0,0,true);
+                Pair(p+span,width*.08f,end,0,0,true);
+            }
+        }
+    }
+
     // 各ノズルから短い光の筋を放射し、収束時は先端を機体後方へ引き込む。
     internal void IgnitionBurst(Airframe model,bool turbo,bool player)
     {

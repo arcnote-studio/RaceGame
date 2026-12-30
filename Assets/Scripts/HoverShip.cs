@@ -236,6 +236,7 @@ public partial class HoverShip : MonoBehaviour
     bool queuedBoost;
     float driftDir, driftTime, driftEntry, driftArc;
     bool driftReady;
+    float driftCueAt=-1;
     float driftGrace;
     float apexUntil=-1;
     public bool ApexQueued => Time.time<apexUntil;
@@ -258,6 +259,12 @@ public partial class HoverShip : MonoBehaviour
     internal void DrawProtection(ShotTrails trails, bool player)
     {
         shield?.DrawArcs(trails,player);
+        if (player)
+        {
+            float charge=DriftChargeLight;
+            if (charge>=1 && driftCueAt<0) driftCueAt=Time.time;
+            if (charge>0) trails.DriftCharge(model,charge,charge>=1 ? Time.time-driftCueAt : -1);
+        }
         if (model.Ignition>0) trails.IgnitionBurst(model,DriftTurboActive,player);
         if (DriftTurboActive) trails.DriftWake(this,model.WingTip,player);
         if (model.Rolling) trails.RollWake(transform, model, player);
@@ -521,6 +528,7 @@ public partial class HoverShip : MonoBehaviour
         if (!Drifting && !driftReady && BarrierActive && Mathf.Abs(steer)>.6f && Speed>60f)
         {
             Drifting=true;
+            driftCueAt=-1;
             driftDir=Mathf.Sign(steer);
             driftTime=driftArc=driftTurn=0;
             driftEntry=Speed;
@@ -545,13 +553,28 @@ public partial class HoverShip : MonoBehaviour
             driftGrace=driftReady ? DriftBrakeGrace : 0;
         }
         if (BarrierActive) return;
-        if (driftReady && !Boosting && Energy+.0001f>=DriftTurboCost) ExitDrift();
+        if (driftReady && CanIgniteDrift) ExitDrift();
         driftReady=false;
         driftGrace=0;
     }
 
     internal bool DriftCharged => Drifting && driftTime+.00001f>=DriftChargeTime;
     bool CleanDrift => driftArc>.24f && Mathf.Abs(Yaw)<.39f && driftEntry>Speed;
+    bool CanIgniteDrift => !Boosting && Energy+.0001f>=DriftTurboCost;
+
+    // 入力を離す直前の判定。スティックを先に戻した時の成立も保持する。
+    // APEX待機中は解除でリングが先に点火するため、ターボの合図は出さない。
+    float DriftChargeLight
+    {
+        get
+        {
+            if ((!Drifting && !driftReady) || !BarrierActive || !controlEnabled || Recovering ||
+                DriftLocked || Speed<40f || Progress>=FinishDistance || ApexQueued ||
+                input.boost || !CanIgniteDrift || DriftTargetSpeed()<=Speed) return 0;
+            if (driftReady || DriftCharged || CleanDrift) return 1;
+            return .68f*Mathf.SmoothStep(0,1,driftTime/DriftChargeTime);
+        }
+    }
 
     // 衝突したまま離しても追加消費しない。既に点火した場合は再点火の制限だけ残す。
     void InterruptDrift()
@@ -561,13 +584,18 @@ public partial class HoverShip : MonoBehaviour
         driftGrace=driftTurboSpeed=0;
     }
 
-    void ExitDrift()
+    float DriftTargetSpeed()
     {
         // 直線の切り返しは小さく、実際に曲がった角度とイン側の走行で伸ばす。
         float bend=Mathf.SmoothStep(0,1,Mathf.InverseLerp(.012f,.055f,driftTurn));
         float bonus=CleanDrift ? 1f : 0f;
         float peak=boostMaxSpeed*(1.09f+.11f*bonus)*speedMul;
-        float target=Mathf.Lerp(maxSpeed+driftExitBoost,peak,bend);
+        return Mathf.Lerp(maxSpeed+driftExitBoost,peak,bend);
+    }
+
+    void ExitDrift()
+    {
+        float target=DriftTargetSpeed();
         if (target<=Speed) return;
         driftTurboSpeed=target;
         DriftExitUntil=Time.time+DriftTurboDuration;
