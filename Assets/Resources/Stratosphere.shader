@@ -2,6 +2,7 @@ Shader "RaceGame/Stratosphere"
 {
     Properties { _MainTex ("Clouds", 2D) = "white" {} _Route ("Route",Float) = 0
         _FlightVista ("Horizon", 2D)="black" {}
+        _PolarRange ("Snow range", 2D)="black" {}
     }
     SubShader
     {
@@ -14,6 +15,7 @@ Shader "RaceGame/Stratosphere"
             #pragma fragment frag
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             #include "RouteLight.hlsl"
+            #include "PolarLight.hlsl"
             float _Route;
             TEXTURE2D(_MainTex);
             SAMPLER(sampler_MainTex);
@@ -50,13 +52,7 @@ Shader "RaceGame/Stratosphere"
                     outSky=lerp(base,reef*half3(.86,.99,1.03)+base*.16,
                         .93*(1-smoothstep(.52,.79,abs(y))));
                 }
-                else if(abs(route-2)<.5)
-                {
-                    half3 polar=base*.53+StarMist(ray,lon+.59)*half3(.18,.32,.48);
-                    outSky=lerp(half3(.35,.47,.76),polar,smoothstep(-.02,.26,y));
-                    float moon=length(ray-normalize(float3(-.41,.265,1)));
-                    outSky+=half3(.64,.84,1)*(.27*exp2(-15*moon)+1.34*(1-smoothstep(.046,.048,moon)));
-                }
+                else if(abs(route-2)<.5) outSky=PolarSky(ray,lon,base);
                 else if(abs(route-4)<.5 || abs(route-17)<.5 || abs(route-18)<.5 || abs(route-24)<.5)
                 {
                     float v=.315+.87*y+min(.085,_WorldSpaceCameraPos.y*.00013);
@@ -92,24 +88,13 @@ Shader "RaceGame/Stratosphere"
                         outSky=lerp(base,cloud,lerp(coast?.9:.71,.03,sunlight)*mixSky);
                     }
                 }
-                if(route<2.5 || abs(route-15)<.5 || abs(route-23)<.5 || abs(route-26)<.5)
+                if(route<1.5 || abs(route-15)<.5 || abs(route-23)<.5 || abs(route-26)<.5)
                 {
                     // Broken sunlight above the cloud bank. Keep changes off the HUD and the gate meshes.
                     half height=smoothstep(-.12,.33,y);
                     half value=dot(outSky,half3(.23,.64,.13));
                     half silver=smoothstep(.4,.91,value)*(1-smoothstep(.9,1.18,value));
-                    if(abs(route-2)<.5)
-                    {
-                        float t=_Time.y*.11;
-                        float bend=ray.x*5+t;
-                        float band=y-.17-.067*sin(bend)-.053*cos(ray.z*9+.6*t);
-                        half veil=smoothstep(-.027,.012,band)*exp2(-9*max(0,band));
-                        half curtain=.69+.19*sin(37*ray.x+14*ray.z+t)+.12*cos(116*ray.x-9*ray.z+t);
-                        half fold=exp2(-32*abs(band-.07-.055*sin(bend*2)));
-                        outSky+=lerp(half3(.014,.89,.52),half3(.31,.076,.69),smoothstep(.01,.19,band))*
-                                (veil+.43*fold)*curtain*smoothstep(.03,.18,y);
-                    }
-                    else if(abs(route-23)<.5)
+                    if(abs(route-23)<.5)
                     {
                         outSky=outSky*half3(.68,.74,.95)+half3(.14,.21,.42)*silver;
                     }

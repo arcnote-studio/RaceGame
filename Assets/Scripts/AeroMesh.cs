@@ -93,6 +93,7 @@ public static class RaceArt
         Signals = Resources.Load<Texture2D>("FlightSignals");
         BarrierPad = Resources.Load<Texture2D>("BarrierPad");
         var sky = CourseMaterial("Stratosphere");
+        if(course==Track.PolarId) sky.SetTexture("_PolarRange",Resources.Load<Texture2D>("IceRange"));
         sky.mainTexture = env;
         sky.SetFloat("_Route", course);
         RenderSettings.skybox = sky;

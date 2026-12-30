@@ -6,17 +6,14 @@ public partial class Track
     internal PolarField Snow { get; set; }
 }
 
-// POLAR ARC。飛行断面を変えず、その下に風紋の雪原を敷く。
-// 撃墜と粉雪は描画した三角形と同じ高さを参照する。
+// POLAR ARC。山肌と雪原は連続した一枚の標高データ。
+// 画面、吹雪、撃墜時の着地、凍った湖への映り込みで同じ地形を参照する。
 sealed class PolarField : IHeightField
 {
-    const int Tile=40, Step=26;
+    const int Tile=42, Step=19;
     readonly Vector3 origin;
     readonly int width,depth;
     readonly float[] height;
-    float[] shade;
-    readonly System.Random rng=new(1803);
-    float Pick(float a,float b) => Lerp(a,b,(float)rng.NextDouble());
 
     public PolarField(Track track,Transform parent)
     {
@@ -25,67 +22,116 @@ sealed class PolarField : IHeightField
         int Size(float span)=>Tile*CeilToInt((span+4500)/(Tile*Step))+1;
         width=Size(bounds.size.x); depth=Size(bounds.size.z);
         height=new float[width*depth];
-        shade=new float[height.Length];
-        Sculpt(track);
+        var ice=new float[height.Length];
+        Sculpt(track,ice);
         var mat=RaceArt.CourseMaterial("PolarShelf");
         mat.SetTexture("_Grain",Resources.Load<Texture2D>("JadeGneiss"));
-        var ice=new LandscapeBatch(mat,parent);
-        Bridge(track,ice,.048f,1);
-        Bridge(track,ice,.708f,-1);
-        ice.Flush("Polar ice bridges");
-        Shelves(track,ice);
-        DrawSnow(mat,parent);
-        shade=null;
+        mat.SetTexture("_PolarRange",Resources.Load<Texture2D>("IceRange"));
+        DrawSnow(mat,parent,ice);
+        Outcrops(track,new LandscapeBatch(mat,parent));
     }
 
-    void Sculpt(Track track)
+    static float Noise(float x,float z) => PerlinNoise(x+83.42f,z+136.17f)-.5f;
+
+    // 尾根を少しずつ異なる角度で重ね、細かな支尾根ほど主峰から離れると低くする。
+    static float Relief(float x,float z)
     {
-        // 近景を平原のまま保ち、コース外周の遠景だけに雪の稜線を立てる。
-        var bounds=track.GetBounds();
-        // なだらかな吹きだまり。低い区間では左右端、機体の傾きと隣接頂点も含めて掘り下げる。
-        for(int z=0;z<depth;z++)
-        for(int x=0;x<width;x++)
+        float u=x*.00124f+.30f*Noise(.0023f*x,.0023f*z);
+        float v=z*.00124f+.28f*Noise(.002f*z-4,.0024f*x);
+        float sum=0,weight=1;
+        for(int j=0;j<5;j++)
         {
-            float u=origin.x+x*Step,v=origin.z+z*Step;
-            float wind=u*.008f+v*.016f+1.7f*Sin(u*.009f-v*.003f);
-            float drift=.5f+.5f*Sin(wind);
-            float outer=Max(Abs(u-bounds.center.x)-bounds.extents.x,Abs(v-bounds.center.z)-bounds.extents.z);
-            float ridge=0;
-            if(outer>600)
-            {
-                float spine=1-Abs(Sin(.0053f*u+.0037f*v+Sin(.0061f*v-.0043f*u)));
-                ridge=SmoothStep(0,1,(outer-600)/610)*(112+222*spine+68*Abs(Sin(wind*1.3f))
-                    +33*Cos(.053f*u-.039f*v)+23*Sin(.106f*v+.057f*u));
-            }
-            height[z*width+x]=ridge+2+32*Sin(.0039f*u+.0024f*v)+18*Cos(.0076f*v-.006f*u)
-                +29*drift*drift+5*Sin(.035f*v+.019f*u+.9f*Sin(wind));
+            float edge=Max(0,1-Abs(Noise(u,v))*2.7f);
+            sum+=edge*edge*weight;
+            weight*=.30f+.155f*edge;
+            float a=u;
+            u=1.81f*a+1.11f*v+4.3f;
+            v=1.81f*v-1.11f*a+17.1f;
         }
-        for(float s=0;s<track.Length;s+=16)
+        return sum;
+    }
+
+    void Sculpt(Track track,float[] ice)
+    {
+        // 飛行範囲と隣接する頂点も保護する。高低差の大きいカーブでは低い方の断面を優先。
+        var distance=new float[height.Length];
+        for(int i=0;i<height.Length;i++)
+        {
+            height[i]=1300;
+            distance[i]=1080;
+        }
+        for(float s=0;s<track.Length;s+=20)
         {
             track.Frame(s,out var p,out _,out _,out var up);
             var bd=track.Bounds2D(s);
             p-=origin;
-            float low=p.y-Max(bd.y,58)-13;
-            if(low>90) continue;
-            float reach=bd.x+Sqrt(Max(0,1-up.y*up.y))*bd.y+50;
+            float low=p.y-Max(bd.y,58)-14;
+            float reach=bd.x+Sqrt(Max(0,1-up.y*up.y))*bd.y+42;
             int cx=RoundToInt(p.x/Step),cz=RoundToInt(p.z/Step);
-            int span=CeilToInt((reach+405)/Step);
+            const int span=60;
             for(int z=cz-span;z<=cz+span;z++)
             for(int x=cx-span;x<=cx+span;x++)
             {
                 int i=z*width+x;
                 float dx=x*Step-p.x,dz=z*Step-p.z;
-                float d=Max(0,Sqrt(dx*dx+dz*dz)-reach);
-                float cap=low+.0011f*d*d;
-                height[i]=Min(height[i],cap);
+                float range=Sqrt(dx*dx+dz*dz);
+                float run=Max(0,range-reach);
+                distance[i]=Min(distance[i],range);
+                height[i]=Min(height[i],low+run*Min(1.85f,.16f+.0043f*run));
             }
         }
+
         for(int z=0;z<depth;z++)
         for(int x=0;x<width;x++)
         {
             int i=z*width+x;
             float u=origin.x+x*Step,v=origin.z+z*Step;
-            height[i]-=3.2f+2*Sin(v*.026f+u*.011f+Sin(v*.019f))+.95f*Cos(.043f*u-.025f*v);
+            float drift=Noise(u*.0037f,v*.0056f);
+            float field=10+61*drift+23*Noise(.007f*u,.011f*v);
+            float dist=distance[i];
+            float skirt=SmoothStep(0,1,(dist-157+96*drift)/570);
+            float snow=field;
+            if(skirt>0)
+            {
+                float mass=Clamp01(.54f+Noise(u*.00086f,v*.00092f));
+                float relief=Relief(u,v);
+                snow+=skirt*((145+244*mass)*(.19f+.705f*relief)+64*mass);
+            }
+            height[i]=Min(snow,height[i])-3-2*Sin(v*.026f+u*.011f+Sin(v*.019f));
+        }
+
+        // 谷底にだけ小さな凍結湖を残す。水際の高さと反射用のマスクを同時に決める。
+        Tarn(track,ice,.045f,72,174,316);
+        Tarn(track,ice,.266f,-27,206,270);
+        Tarn(track,ice,.643f,36,196,366);
+    }
+
+    void Tarn(Track track,float[] mask,float at,float offset,float rx,float rz)
+    {
+        track.Frame(at*track.Length,out var p,out _,out var right,out _);
+        var f=Vector3.Cross(right,Vector3.up);
+        var center=p+right*offset-origin;
+        center.y=0;
+        int cx=RoundToInt(center.x/Step),cz=RoundToInt(center.z/Step);
+        int span=CeilToInt(Max(rx,rz)*1.8f/Step);
+        float level=1000;
+        float Radius(int x,int z)
+        {
+            var delta=new Vector3(x*Step,0,z*Step)-center;
+            float a=Vector3.Dot(delta,right)/rx,b=Vector3.Dot(delta,f)/rz;
+            return Sqrt(a*a+b*b)+.26f*Noise(a*2.1f,b*1.9f);
+        }
+        for(int z=cz-span;z<=cz+span;z++)
+        for(int x=cx-span;x<=cx+span;x++)
+            if(Radius(x,z)<1.25f) level=Min(level,height[z*width+x]);
+        for(int z=cz-span;z<=cz+span;z++)
+        for(int x=cx-span;x<=cx+span;x++)
+        {
+            float r=Radius(x,z);
+            if(r>1.46f) continue;
+            int i=z*width+x;
+            height[i]=Min(height[i],Lerp(level-1,height[i],SmoothStep(0,1,(r-.94f)/.52f)));
+            mask[i]=1-SmoothStep(0,1,(r-.72f)/.22f);
         }
     }
 
@@ -98,28 +144,26 @@ sealed class PolarField : IHeightField
             (u+v-1)*height[i+width+1]+(1-v)*height[i+1]+(1-u)*height[i+width];
     }
 
-    // 左奥からの光。接地部の濃い青と長い半影を静的な頂点色にする。
-    void Shadow(Vector3 p,float radius,float h)
+    // 月側の地平線の仰角から、長い山影と稜線をかすめる半影を求める。
+    float Light(int x,int z)
     {
-        float r=radius*1.38f+18;
-        p-=origin;
-        for(int k=0;k<=4;k++)
+        float y=height[z*width+x],horizon=0;
+        for(int t=1;t<79 && t+z<depth;t+=1+t/9)
         {
-            float u=p.x+h*k*.18f,v=p.z-h*k*.12f;
-            for(int z=FloorToInt((v-r)/Step);z<=CeilToInt((v+r)/Step);z++)
-            for(int x=FloorToInt((u-r)/Step);x<=CeilToInt((u+r)/Step);x++)
-            {
-                float a=x*Step-u,b=z*Step-v;
-                int i=z*width+x;
-                shade[i]=Max(shade[i],(1-k*.16f)*(1-(a*a+b*b)/(r*r)));
-            }
+            int u=x-RoundToInt(t*.41f);
+            if(u<0) break;
+            horizon=Max(horizon,(height[(z+t)*width+u]-y)/(Step*t));
         }
+        return 1-SmoothStep(0,1,(horizon-.28f)/.56f);
     }
 
-    void DrawSnow(Material mat,Transform parent)
+    static byte Byte(float v) => (byte)RoundToInt(255*Clamp01(v));
+
+    void DrawSnow(Material mat,Transform parent,float[] ice)
     {
         var b=new MeshBuilder();
         var colors=new System.Collections.Generic.List<Color32>();
+        var samples=new Color32[height.Length];
         for(int z0=0;z0<depth-1;z0+=Tile)
         for(int x0=0;x0<width-1;x0+=Tile)
         {
@@ -127,11 +171,16 @@ sealed class PolarField : IHeightField
             for(int x=x0;x<=x0+Tile;x++)
             {
                 int i=z*width+x,j=b.verts.Count;
-                float dx=height[z*width+Max(0,x-1)]-height[z*width+Min(width-1,x+1)];
-                float dz=height[Max(0,z-1)*width+x]-height[Min(depth-1,z+1)*width+x];
+                float west=height[z*width+Max(0,x-1)],east=height[z*width+Min(width-1,x+1)];
+                float south=height[Max(0,z-1)*width+x],north=height[Min(depth-1,z+1)*width+x];
+                var n=new Vector3(west-east,2*Step,south-north).normalized;
+                float convex=(4*height[i]-west-east-south-north)/62;
+                float sun=Light(x,z);
                 b.verts.Add(origin+new Vector3(x*Step,height[i],z*Step));
-                b.normals.Add(new Vector3(dx,2*Step,dz).normalized);
-                colors.Add(new Color32((byte)(255*(1-shade[i])),0,0,0));
+                b.normals.Add(n);
+                colors.Add(new Color32(Byte(sun),Byte(ice[i]),Byte(.5f+convex),0));
+                // 高さと法線、日照を数値データとして送る。反射専用のカメラは不要。
+                samples[i]=new Color32(Byte((height[i]+100)/1250),Byte(n.x*.5f+.5f),Byte(n.z*.5f+.5f),Byte(sun));
                 if(x==x0+Tile || z==z0+Tile) continue;
                 int k=j+Tile+1;
                 b.tris.Add(j); b.tris.Add(k); b.tris.Add(j+1);
@@ -143,119 +192,44 @@ sealed class PolarField : IHeightField
             mesh.UploadMeshData(true);
             b.verts.Clear(); b.normals.Clear(); b.tris.Clear(); colors.Clear();
         }
+        var grid=RaceArt.Own(new Texture2D(width,depth,TextureFormat.RGBA32,false,true)
+            {name="Polar height and exposure",wrapMode=TextureWrapMode.Clamp,filterMode=FilterMode.Bilinear});
+        grid.SetPixels32(samples);
+        grid.Apply(false,true);
+        mat.SetTexture("_Relief",grid);
+        mat.SetVector("_Grid",new Vector4(origin.x-Step*.5f,origin.z-Step*.5f,1f/(width*Step),1f/(depth*Step)));
     }
 
-    // 色の赤は氷の透過光、緑は雪の被り、青は氷塊の個体差。αで地表と氷を区別。
-    static Color32 Ice(float light,float cap=0,float tint=.5f) =>
-        new((byte)(255*Clamp01(light)),(byte)(255*Clamp01(cap)),(byte)(255*tint),255);
-
-    void Shelves(Track track,LandscapeBatch batch)
+    // 青氷の露出は2区間の片側だけ。雪面と交差する短い傾いた断層にする。
+    void Outcrops(Track track,LandscapeBatch batch)
     {
-        // 始点は開けた平原、低いS字は割れた棚氷、最終区間は風で傾いた流氷群。
-        for(int i=0;i<80;i++)
+        for(int site=0;site<2;site++)
         {
-            float a=(i+.5f)/80;
-            track.Frame(track.Length*a,out var p,out _,out var r,out _);
-            bool shelf=a>.185f && a<.315f || a>.4f && a<.52f;
-            bool broken=a>.88f || a<.08f;
-            for(int side=-1;side<=1;side+=2)
+            int side=site==0 ? -1 : 1;
+            for(int j=0;j<6;j++)
             {
-                if(!shelf && !broken && rng.Next(4)!=0) continue;
-                float range=shelf ? Pick(290,446) : broken ? Pick(378,660) : Pick(462,723);
-                var middle=p+r*side*range;
-                float h=shelf ? Pick(112,315) : broken ? Pick(36,107) : Pick(64,231);
-                if(!shelf && !broken) h+=p.y*.21f;
-                if((side>0 && a<.08f) || (side<0 && a>.94f)) h*=.36f;
-                int n=shelf ? 7 : 5;
-                for(int j=0;j<n;j++)
-                {
-                    var q=middle+new Vector3(Pick(-107,107),0,Pick(-107,107));
-                    float radius=Min(Pick(55,131), (track.DistanceToTrackXZ(q)-199)*.76f);
-                    if(radius<14) continue;
-                    float high=h*Pick(.44f,1.13f)*Clamp01(radius/64);
-                    Floe(batch,q,radius,high);
-                }
+                float s=(site==0?.216f:.695f)*track.Length+j*37;
+                track.Frame(s,out var p,out _,out var r,out _);
+                var axis=Vector3.Cross(r,Vector3.up);
+                var foot=p+side*r*(251+16*Sin(j*2.6f));
+                if(track.DistanceToTrackXZ(foot)<255) continue;
+                foot.y=Ground(foot);
+                var inward=-side*r;
+                float h=27+27*Sin((j+1)*.44f)+8*Cos(j*4);
+                var head=foot+Vector3.up*(h*.71f)+inward*9;
+                var a=foot-Vector3.up*85;
+                var b=head-axis*27-inward*19;
+                var c=head+axis*21-inward*15+Vector3.up*13;
+                var d=head+axis*12+inward*12-Vector3.up*16;
+                var e=head-axis*18+inward*7-Vector3.up*3;
+                var tip=new Color32(235,0,0,255);
+                var heel=new Color32(58,0,0,255);
+                batch.Face(b,c,d,e,new Color32(255,255,0,255));
+                void Side(Vector3 l,Vector3 k) =>
+                    batch.Face(a+(l-head)*1.35f,l,k,a+(k-head)*1.35f,heel,tip);
+                Side(b,c); Side(c,d); Side(d,e); Side(e,b);
             }
-            if(i%8==7) batch.Flush("Blue ice shelf");
         }
-    }
-
-    void Floe(LandscapeBatch batch,Vector3 p,float radius,float h)
-    {
-        p.y=Ground(p);
-        Shadow(p,radius,h);
-        float yaw=Pick(0,PI),tilt=Pick(-.67f,.67f),tint=Pick(.12f,.96f);
-        var lean=new Vector3(radius*Pick(-.26f,.26f),0,radius*Pick(-.26f,.26f));
-        const int count=7;
-        Vector3 bottom=default,edge=default,lip=default,cap=default;
-        var top=p+lean+Vector3.up*(h+radius*.13f);
-        float bevel=.62f+.24f*Sin(yaw*3);
-        for(int i=0;i<=count;i++)
-        {
-            float a=yaw+(i%count)*(2*PI/count);
-            float size=radius*(.89f+.1f*Sin(3*a+.3f));
-            var d=new Vector3(Cos(a)*size,0,Sin(a)*size);
-            var b=p+d-Vector3.up*(radius+78);
-            var c=p+lean+d*bevel+Vector3.up*Max(5,h+tilt*d.x+.126f*radius*Sin(4*a));
-            var e=c-Vector3.up*(.19f*radius+2)+d*.048f;
-            var k=c-d*.105f+Vector3.up*(radius*.066f);
-            if(i>0)
-            {
-                batch.Face(bottom,edge,e,b,Ice(.09f,0,tint),Ice(.97f,0,tint));
-                batch.Face(edge,lip,c,e,Ice(.94f,0,tint),Ice(1,.52f,tint));
-                batch.Face(lip,cap,k,c,Ice(.98f,.93f));
-                batch.Triangle(cap,top,k,Ice(1,1));
-            }
-            bottom=b; edge=e; lip=c; cap=k;
-        }
-    }
-
-    // 二つの氷橋は飛行範囲の外で雪面までつなぐ。チューブと違い、下は開いたまま。
-    void Bridge(Track track,LandscapeBatch batch,float at,int sign)
-    {
-        track.Frame(at*track.Length,out var p,out _,out var right,out _);
-        var forward=Vector3.Cross(right,Vector3.up);
-        Vector3 a=default,b=default,c=default,d=default,l=default,m=default;
-        const int count=38;
-        for(int i=0;i<=count;i++)
-        {
-            float x=(i-count/2)*19f;
-            var mid=p+right*x+forward*(sign*Sin(.011f*x)*26);
-            float r=Abs(x)/220;
-            float open=161-35*r*r+7*Sin(x*.033f)+sign*x*.027f;
-            float drop=SmoothStep(0,1,(Abs(x)-220)/72);
-            float low=Lerp(p.y+open,Ground(mid)-150,drop);
-            float high=p.y+212+21*Sin(x*.016f+sign)+Pick(-9,9);
-            float front=Pick(48,65),back=Pick(28,55);
-            var u=mid-forward*front; u.y=low;
-            var v=mid+forward*back; v.y=low;
-            var w=mid+forward*(back+9); w.y=high-14;
-            var y=mid-forward*(front+4); y.y=high-14;
-            var t=w+Vector3.up*14-forward*6;
-            var q=y+Vector3.up*14+forward*6;
-            if(i>0)
-            {
-                batch.Face(a,u,v,b,Ice(.15f));
-                batch.Face(a,d,y,u,Ice(.39f),Ice(1,.18f));
-                batch.Face(b,c,w,v,Ice(.33f),Ice(.96f,.17f));
-                batch.Face(d,l,q,y,Ice(1,.89f));
-                batch.Face(c,m,t,w,Ice(1,.9f));
-                batch.Face(l,m,t,q,Ice(1,1));
-            }
-            if(i==0 || i==count)
-            {
-                batch.Face(u,v,w,y,Ice(.26f),Ice(.94f));
-                batch.Face(y,w,t,q,Ice(1,1));
-            }
-            a=u; b=v; c=w; d=y; l=q; m=t;
-            if(i%3==0) Shadow(mid,85,high-Ground(mid));
-        }
-        for(int side=-1;side<=1;side+=2)
-        for(int i=0;i<12;i++)
-        {
-            var foot=p+right*side*Pick(305,432)+forward*Pick(-116,114);
-            float radius=Min(Pick(67,116),(track.DistanceToTrackXZ(foot)-200)*.76f);
-            if(radius>18) Floe(batch,foot,radius,p.y-Ground(foot)+Pick(22,223));
-        }
+        batch.Flush("Blue ice shelf");
     }
 }
