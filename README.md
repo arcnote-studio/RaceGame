@@ -261,48 +261,48 @@ CPUは全コースで高得点の的や壊れかけの的を優先します。�
 
 ## コースごとのレース曲
 
-発進と同時に、選んだコースの専用曲が始まります。30曲のうち15曲をローカルの ACE-Step 1.5 Turbo で制作しました。HIGHRISE、STORM EYE、HELIX、METEOR、RUNWAY、FOUNDRY、STARDOCK、JADE RIFT、NEON BAY、ORBITAL CORE、CALDERA、MASS DRIVER、INFINITY TUBE には提供された音源を使っています。PRISM SEAの「Refraction」は `Tools/PrismMusic.py` に旋律・伴奏・音色と洞窟の反響を記述したオリジナル曲です。DRAGON LIGHTS の「Dragon Circuit」はSoundで制作した曲に弦のピチカートを重ねました。コース曲は24〜80小節でループします。BPMは使用区間の実測値です。
+発進と同時に、選んだコースの専用曲が始まります。全30曲のうち16曲をSoundで制作し、14曲には提供された音源を使用しています。コース曲は24〜80小節でループします。BPMは使用区間の実測値です。
 
 | コース | 曲名 | BPM | 聴きどころ |
 | --- | --- | ---: | --- |
-| SKYLINE | Updraft | 156 | 明るいギターの主旋律に重なる電子音と細かなドラム |
-| SUNSPIRE | Daybreak | 160 | 高く跳ねる鍵盤と、軽快な弦の刻み |
-| POLAR ARC | Iceblink | 170 | 高音を長く伸ばすギターと、重いスネアの対比 |
+| SKYLINE | Volt Breaker | 192 | 高速で刻むギターとシンセが掛け合い、ソロを経て主旋律に戻る |
+| SUNSPIRE | Solar Flare | 180 | 明るく伸びるシンセの旋律に、ギターが高音で応える |
+| POLAR ARC | Aurora Drift | 180 | 長く伸ばすギターと細かな電子音が雪原を駆ける |
 | NEON BAY | The Final Apex | 150 | 太いベースと細かく刻む電子音。静かな間を挟んで低音が一気に戻る |
 | JADE RIFT | Flight of the Jade Wing | 150 | 弦を弾く軽快なリズムと、跳ねるような笛のメロディー |
 | HELIX | Apex Pursuit | 150 | 鋭いシンセの旋律に弦が重なり、跳ねるベースへと切り替わります。 |
-| TIDAL RUN | Surfline | 176 | 波を追う明るいギターリフと、跳ねるシンセベース |
-| ECHO CAVE | Geode | 180 | 洞窟に反響するシンセの分散和音と、低く刻むギター |
-| ABYSS | Undertow | 190 | 低音を刻むシンセとギターの旋律が交互に迫る、深海トンネルのハードダンス |
+| TIDAL RUN | Apex Pursuit (TIDAL RUN) | 120 | シンセのサビから発進し、中盤で長いエレキギターのソロに移る |
+| ECHO CAVE | Crystal Resonance | 180 | 宝石のきらめきを思わせるベルの連なりと、洞窟に響く高い旋律 |
+| ABYSS | Pressure Drop | 192 | 深く刻む低音のリフと、鋭く跳ねる電子音が交互に迫る |
 | HIGHRISE | Hardline Pursuit | 150 | サビで発進。跳ねるベースから弦とドラムが盛り上がり、再びサビへ。 |
 | FOUNDRY | Thermal Overdrive | 150 | 弦の旋律に続いて、細かく刻むシンセと重いベースが入ります。 |
 | STARDOCK | Stellar Redline | 150 | 伸びやかなシンセの旋律から、跳ねるベースと細かな電子音へ |
 | METEOR | Scorched Orbit | 150 | 弾むような電子音と力強いベースが交互に響きます。 |
-| MIRAGE | Heat Haze | 190 | ツインギターが主旋律を引っ張り、シンセが追いかけるスピードロック |
-| CORAL REEF | Lagoon | 150 | 木琴を思わせる乾いた音色と明るい鍵盤 |
-| SKY GARDEN | Petal Rush | 160 | きらめく高音とドラムが一緒に駆け上がる旋律 |
-| CARGO PORT | Crane Dance | 157 | 音程を大きく揺らすリードと弾むベース |
-| FLOODGATE | Spillway | 168 | 厚い鍵盤の和音と水流を刻むようなドラム |
-| GLACIER PASS | Whiteout | 192 | 氷山を切り裂くツインギターと鋭いシンセリード |
+| MIRAGE | Sunstrike | 176 | 砂漠の揺らめきを思わせるギターのチョーキングと高速の旋律 |
+| CORAL REEF | Reef Racer | 168 | 弾むシンセと透明な高音にギターの速弾きが重なる |
+| SKY GARDEN | Petal Storm | 184 | ギターの細かい刻みと、花びらのように舞い上がるシンセ |
+| CARGO PORT | Steel Freight | 180 | 金属的なシンセの短い和音に、重いギターリフが応える |
+| FLOODGATE | Hydraulic Rush | 192 | 跳ねるシンセベースの上で鋭いギターとドラムが加速する |
+| GLACIER PASS | Frost Fang | 192 | 鋭く重なるギターに、氷のように澄んだ電子音とツーバスが続く |
 | DRAGON LIGHTS | Dragon Circuit | 168 | 伸びやかな二胡風の旋律に、高音と低音のピチカートが応えます。 |
 | RUNWAY | Ignition Point | 150 | 離陸からシンセのサビ。低音のビートに切り替わり、ドラムの連打でサビへ戻ります。 |
 | ORBITAL CORE | Throttle Lock | 160 | 機械的にうねるベースから、明るいシンセの旋律へと展開 |
 | CALDERA | Sulfur Overdrive | 150 | 重いキックに鋭いシンセとドラムの連打が重なる曲 |
 | STORM EYE | Iron Cockpit Inferno | 180 | ドラムの連打に歪んだギターと重い電子音が重なります。 |
-| SPLIT FALLS | Whitewater | 182 | 滝を流れ落ちるフレーズと交互に応えるギター |
+| SPLIT FALLS | Twin Torrent | 180 | 滝の流れのようにギターとシンセの旋律が交差する |
 | MASS DRIVER | Apex Overtake | 150 | うねる低音と細かく刻むドラムにシンセが重なる曲 |
-| PRISM SEA | Refraction | 180 | 結晶を思わせるベルの旋律と左右に反響する分散和音。中盤で洞窟の奥行きを聴かせ、四つ打ちに戻る |
+| PRISM SEA | Spectrum Drive | 176 | 跳ねる低音にきらめく電子音と明るいギターの旋律が重なる |
 | INFINITY TUBE | Maximum Pressure | 150 | 拍をずらした重いベースから、細かな連打を経て歪んだリードが飛び出す |
-| DUNE ARCH | Sirocco | 196 | 砂岩の峡谷を抜けるツインギターと、ツーバスで疾走するメロディックパワーメタル |
-| NIGHT RAID | Blackout | 180 | 細かなスネアと歪んだシンセベースに高音のフレーズが重なる |
+| DUNE ARCH | Sand Vortex | 192 | 砂岩のアーチを抜けるように、短調のギターとシンセが駆け上がる |
+| NIGHT RAID | Zero Hour | 192 | 暗い低音から素早いソロを経て、重厚なギターの主題に戻る |
 
-曲の割り当ては `Track.Courses` の `music`、生成条件と編集位置は `Tools/CourseMusic.json` にあります。制作時にのみ Python、NumPy、SciPy、SoundFile、FFmpeg を使用します。曲はすべて24 kHz・16 bit ステレオで収録し、再生時はUnityの音源だけを使います。
+曲の割り当ては `Track.Courses` の `music`、原音ファイル名、SHA-256、編集位置は `Tools/CourseMusic.json` にあります。制作時にのみ Python、NumPy、SciPy、SoundFile、FFmpeg を使用します。曲はすべて24 kHz・16 bit ステレオで収録し、再生時はUnityの音源だけを使います。
 
-- 保管した原音から全曲を書き出すには `python Tools/CourseMusic.py --source "<原音フォルダ>"` を実行します。生成曲の原音は曲のIDとシード値をつないだ名前の48 kHz WAVです。曲を絞る場合は `--track Whitewater --track Axial` のように指定します。
-- 提供音源は原音フォルダの `hardline_pursuit.mp3`（HIGHRISE、102.436秒から40小節を切り出し、9小節目から再生）、`iron_cockpit_inferno.mp3`（STORM EYE、106.718秒から40小節）、`apex_pursuit.mp3`（HELIX、6.435秒から48小節を切り出し、45小節目から再生）、`scorched_orbit.mp3`（METEOR、25.492秒から32小節）、`ignition_point.mp3`（RUNWAY、12.840秒から40小節を切り出し、25小節目から再生）、`thermal_overdrive.mp3`（FOUNDRY、115.241秒から24小節）、`stellar_redline.mp3`（STARDOCK、90.034秒から32小節）、`flight_of_the_jade_wing.mp3`（JADE RIFT、6.841秒から28小節）、`the_final_apex.mp3`（NEON BAY、25.647秒から40小節）、`throttle_lock.mp3`（ORBITAL CORE、12.006秒から32小節）、`sulfur_overdrive.mp3`（CALDERA、89.583秒から32小節）、`apex_overtake.mp4`（MASS DRIVER、3.632秒から30小節）、`maximum_pressure.mp3`（INFINITY TUBE、12.835秒から40小節）です。既存の音源IDを維持しているので、13曲のみの再出力には `--track Crosswind --track Fulminate --track Apogee --track Slingshot --track Cleared --track Redline --track Parallax --track Cascade --track NightShift --track Gyroscope --track Magma --track Railburst --track Axial` を指定してください。
+- 保管した原音から全曲を書き出すには `python Tools/CourseMusic.py --source "<原音フォルダ>"` を実行します。原音フォルダのファイル名は各曲の `recording` に合わせます。曲を絞る場合は `--track Whitewater --track Axial` のように指定します。
+- 提供音源は原音フォルダの `apex_pursuit_tidal_run.mp3`（TIDAL RUN、64.038秒から40小節）、`hardline_pursuit.mp3`（HIGHRISE、102.436秒から40小節を切り出し、9小節目から再生）、`iron_cockpit_inferno.mp3`（STORM EYE、106.718秒から40小節）、`apex_pursuit.mp3`（HELIX、6.435秒から48小節を切り出し、45小節目から再生）、`scorched_orbit.mp3`（METEOR、25.492秒から32小節）、`ignition_point.mp3`（RUNWAY、12.840秒から40小節を切り出し、25小節目から再生）、`thermal_overdrive.mp3`（FOUNDRY、115.241秒から24小節）、`stellar_redline.mp3`（STARDOCK、90.034秒から32小節）、`flight_of_the_jade_wing.mp3`（JADE RIFT、6.841秒から28小節）、`the_final_apex.mp3`（NEON BAY、25.647秒から40小節）、`throttle_lock.mp3`（ORBITAL CORE、12.006秒から32小節）、`sulfur_overdrive.mp3`（CALDERA、89.583秒から32小節）、`apex_overtake.mp4`（MASS DRIVER、3.632秒から30小節）、`maximum_pressure.mp3`（INFINITY TUBE、12.835秒から40小節）です。既存の音源IDを維持しているので、14曲のみの再出力には `--track Surfline --track Crosswind --track Fulminate --track Apogee --track Slingshot --track Cleared --track Redline --track Parallax --track Cascade --track NightShift --track Gyroscope --track Magma --track Railburst --track Axial` を指定してください。
 - DRAGON LIGHTS は原音フォルダの `Dragon Circuit.loop.wav` を使用します。168 BPM、80小節（114.286秒）の編集済みステレオ原音です。ループの前後をつないでから変換し、二重にフェードをかけないようにしています。単体音源は従来どおり公開リポジトリから除外しています。新しい環境ではUnityを開く前に `python Tools/CourseMusic.py --source "<原音フォルダ>" --track LanternRun` で復元します。
-- 「Refraction」は原音がなければ、`Tools/CourseMusic.py` が譜面から48 kHzのステレオ原音を復元します。
-- ACE-Stepで制作した曲を作り直す場合は、ACE-Step 1.5（ca1e85f）の仮想環境で空の原音フォルダを指定し、`--ace-root "<ACE-Stepのフォルダ>"` を付けます。モデルと重みはローカルに用意します。再生成時は環境によって仕上がりが変わるため、編集位置と音量を再確認してください。
+- SKYLINE は試聴用の「Volt Breaker」と同じ編集済みの `Volt Breaker.loop.wav` を使います。192 BPMで80小節（100秒）です。ほかのSoundの新曲14曲は48 kHzの原音からループを切り出し、必要に応じて `entry_bar` で発進時の開始小節を選んでいます。
+- TIDAL RUNとHELIXの「Apex Pursuit」は同名の別音源です。TIDAL RUNでは120 BPMの音源、HELIXでは従来の150 BPMの音源を使います。
 - 編曲のもとになる譜面と音源合成は `Tools/RaceScore.py` と `Tools/FlightMusic.py` に残しています。`python Tools/RaceAudio.py --race --stages` の書き出し先は `Library/CourseGuides` です。
 
 `python Tools/FlightEffects.py` で操作音、飛行・エンジン音、命中・爆発、射撃、警告などの効果音を再生成できます。射撃・ミサイル・ビームの3系統に、敵機への命中音と自機の被弾音があります。射撃が敵機に当たると、効果音ラボの6音から異なる2音を重ねた15通りのうち1つが鳴ります。音源の再配布を避けるため、[S27の手順](Tools/AudioSources/README.md)でローカル生成してからビルドしてください。通常の再生成では保持します。48 kHz・16 bit モノラルで、NOVA-Aの機関銃は50 ms間隔の発射判定を維持し、射撃音にはMK-46 30 mm機関砲の実射録音を元の速さで使っています。短押しは初弾、長押しでは初弾に続けて録音の連射区間を繰り返し、終了時に余韻を鳴らします。[音源クレジット](Assets/StreamingAssets/AudioCredits.txt)は配布データにも含まれます。的には短く鋭い金属音を使い、機体の撃墜時は着弾とは別に爆発音を鳴らします。空撃ちには機械の作動音と合成したクリック音を使っています。滝にはBigSoundBankの水音、拡散弾、ビーム起動、高威力弾、自機の被弾などにはOpenGameArtとKenneyのCC0素材を使い、WISP-Bは照射開始と持続ループを分けています。赤い加速ゲートは通過音と点火音を同時に鳴らすため、2音を小さめに再生します。[使用素材と変換手順](Tools/AudioSources/README.md)を参照してください。
